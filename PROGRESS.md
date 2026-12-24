@@ -9,7 +9,7 @@
 - [x] 0.4 Harsh approves Part 0 (2026-12-24)
 
 ## Part 1: story
-- [ ] 1.1 Story skill used on a first episode of a real show
+- [x] 1.1 Story skill used on a first episode of a real show (2026-12-24; script waits for approval)
 - [ ] 1.2 Script approved by Harsh; plan passes the check
 
 ## Part 2: cast
