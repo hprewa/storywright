@@ -6,6 +6,9 @@ SHOTS is one shot (s01) or several joined (s01+s02), which must have the same sp
 it only prints the words, the voice and the cost. With --go it makes one recording and measures it:
 a line that runs past its shot is reported as too long.
 
+A shot may set "delivery" (how to say this one line) and "wordless" (a sound with no words, such as
+"<chuckle>", for a shot with no narration; it is left out of the captions).
+
 The voice comes from the speaker's entry in cast.json: "voices" ({"en": "a voice name"}) and "voice"
 (how they speak). The narrator is the cast member named by the plan's narrator, "cast". --voice tries
 another voice, saved apart as EPISODE_DIR/audio/samples/<who>_<lang>_<voice>_take1.wav; real takes
@@ -63,7 +66,8 @@ def lines_of(plan, ids, lang):
     by_id = {s["id"]: s for s in plan["shots"]}
     who, text, secs = set(), [], 0
     for sid in ids:
-        line = episode.narration(by_id.get(sid, {}), lang, langs[0]).strip()
+        shot = by_id.get(sid, {})
+        line = episode.narration(shot, lang, langs[0]).strip() or shot.get("wordless", "")
         if not line:
             raise Refused(f"{sid}: no line in '{lang}'")
         who.add(by_id[sid].get("speaker", "narrator"))
@@ -103,6 +107,8 @@ def make(show, ep, ids, lang, voice=None, go=False, prices=None, transport=shots
     if not name:
         raise Refused(f"{who} has no voice chosen in '{lang}' (cast.json, voices)")
     style = f"{cast['voice']}. {LANGUAGE.get(lang, lang)}."
+    how = [s["delivery"] for s in plan["shots"] if s["id"] in ids and s.get("delivery")]
+    style += "".join(f" {h.rstrip('.')}." for h in how)
     said = {k: v for k, v in plan.get("pronounce", {}).items() if k in text}
     if said:
         style += " Say the names as: " + "; ".join(f"{k} = {v}" for k, v in said.items()) + "."

@@ -89,6 +89,18 @@ class Voices(unittest.TestCase):
         self.save()
         self.refuses("over budget")
 
+    def test_a_shot_can_have_its_own_delivery_or_a_sound_without_words(self):
+        shot = self.plan["shots"][0]
+        shot["delivery"] = "Whispered"
+        self.plan["shots"][1].pop("narration")
+        self.plan["shots"][1]["wordless"] = "<chuckle>"
+        self.save()
+        self.make()
+        self.make("s02")
+        self.assertIn("Whispered.", self.sent[0]["input"][0]["annotations"][0]["style"])
+        self.assertEqual(self.sent[1]["input"][0]["text"], "<chuckle>")
+        self.assertNotIn("Whispered", self.sent[1]["input"][0]["annotations"][0]["style"])
+
     def test_a_silent_shot_refuses(self):
         self.plan["shots"][0].pop("narration")
         self.save()
