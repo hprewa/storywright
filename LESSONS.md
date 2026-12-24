@@ -19,6 +19,12 @@ take teaches something new. Copied in part from Ludwright's animation lessons
   a realistic body beside big-headed characters; "copy its cartoon proportions exactly" fixed it. (24 Dec)
 - **Exact counts don't hold.** Asked twice for seven serpent heads, the model drew six, then five.
   Choose the count it draws the same in every view, and write that into the look line. (24 Dec)
+- **Dress the extras.** "Two guards" in an ancient prison came back in modern police uniforms. Give
+  everyone without a sheet their period and clothes. (24 Dec)
+- **Say eyes open or closed.** A child "lying under a quilt" was drawn asleep, and a king "looking up"
+  had his eyes shut. (24 Dec)
+- **Make the first still of a place, then attach it** to every later shot there. The room matched down
+  to the pots on the shelf. (24 Dec)
 - **Edit one view at a time.** An edit asked of a whole sheet came back unchanged.
 
 ## Shots (the video model)

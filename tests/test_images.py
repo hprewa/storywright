@@ -14,6 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+import cards  # noqa: E402
 import images  # noqa: E402
 
 PIXELS = b"not really a picture"
@@ -130,6 +131,16 @@ class Images(unittest.TestCase):
         self.assertIn("perched", prompt)
         self.assertIn("A younger one.", prompt)
         self.assertNotIn("do not draw the attached", prompt)
+
+    def test_a_still_can_follow_an_earlier_one(self):
+        plan = json.loads((self.ep / "episode.json").read_text())
+        plan["shots"][1]["still_refs"] = ["episodes/01/stills/s01_try1.png"]
+        (self.ep / "episode.json").write_text(json.dumps(plan))
+        self.refuses("missing attachment", who="s02")
+        self.make()
+        self.make(who="s02")
+        self.assertEqual(len(self.sent[-1][1]["contents"][0]["parts"]), 3)
+        self.assertIn("s01_try1.png", cards.cards(plan))
 
     def test_missing_sheet_refuses(self):
         (self.show / "cast" / "crow.png").unlink()

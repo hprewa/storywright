@@ -13,8 +13,8 @@
 - [x] 1.2 Script approved by Harsh; plan passes the check (2026-12-24)
 
 ## Part 2: cast
-- [ ] 2.1 `cast.json` and a sheet per character the episode needs
-- [ ] 2.2 Sheets approved by Harsh
+- [x] 2.1 `cast.json` and a sheet per character the episode needs
+- [x] 2.2 Sheets approved by Harsh (2026-12-24)
 
 ## Part 3: shots
 - [ ] 3.1 Start stills approved

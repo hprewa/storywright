@@ -14,6 +14,7 @@ is named by try (cast/dadi_try1.png, EPISODE_DIR/stills/s01_try1.png), so nothin
 Several can run at once: the check of the budget and each write to takes.json are done under a lock.
 A cast entry may set "pose" (default "standing") and "sheet_note", which replaces the line that
 tells the model the attached character is someone else (for a younger version of them, say).
+A shot may list "still_refs": earlier stills its picture must match, such as the same room.
 A call that breaks off after it was sent is recorded at full price, since it may have been billed.
 
 The key: a session whose network adds it to requests needs nothing; otherwise set GEMINI_API_KEY.
@@ -94,8 +95,9 @@ def job(kind, show, ep, who):
     shot = next((s for s in plan["shots"] if s["id"] == who), None)
     if not shot or shot.get("made_in", "video") != "video":
         raise Refused(f"'{who}' is not a shot that needs a still")
-    refs = [cast[w]["sheet"] for w in shot.get("cast", [])] + plan.get("style_refs", [])
-    prompt = f"{shot['still_prompt'].strip()} {plan['style'].strip()}"
+    refs = [cast[w]["sheet"] for w in shot.get("cast", [])] + shot.get("still_refs", []) + plan.get("style_refs", [])
+    prompt = (f"One single full-frame picture, not a reference sheet. {shot['still_prompt'].strip()} "
+              f"{plan['style'].strip()}")
     return "stills", prompt, [show / r for r in dict.fromkeys(refs)], ep / "stills" / who
 
 
