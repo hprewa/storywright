@@ -22,7 +22,8 @@ thinned. Sound under any voice is lowered while it speaks. --review also shows a
 still to come as its newest still, or as a card with its name. A recording whose words are no longer
 the plan's words is never used.
 
-Checks (exit 1 if any fails): length within 5% of the plan; loudness -14 LUFS, give or take 1.5;
+Checks (exit 1 if any fails): length within 5% of the plan; loudness -14 LUFS, give or take 1.5,
+with no peak above -1 dB;
 no black or frozen picture for more than half a second, title cards aside; every line inside its shot.
 """
 
@@ -38,7 +39,7 @@ import images  # noqa: E402
 import voices  # noqa: E402
 from images import Refused  # noqa: E402
 
-FPS, WIDTH, HEIGHT, LOUDNESS, LEAD = 24, 1280, 720, -14, 0.35
+FPS, WIDTH, HEIGHT, LOUDNESS, PEAK, LEAD = 24, 1280, 720, -14, -1, 0.35
 
 
 def seconds_of(path):
@@ -218,9 +219,15 @@ def ffmpeg(*args):
     return r.stderr
 
 
+def levels(path):
+    """(loudness in LUFS, highest true peak in dB) of the whole file."""
+    log = ffmpeg("-i", str(path), "-vn", "-af", "ebur128=peak=true", "-f", "null", "-")
+    return (float(re.findall(r"I:\s+(-?[\d.]+|-inf) LUFS", log)[-1]),
+            float(re.findall(r"Peak:\s+(-?[\d.]+|-inf) dBFS", log)[-1]))
+
+
 def loudness(path):
-    found = re.findall(r"I:\s+(-?[\d.]+|-inf) LUFS", ffmpeg("-i", str(path), "-vn", "-af", "ebur128", "-f", "null", "-"))
-    return float(found[-1])
+    return levels(path)[0]
 
 
 def faults(path, cuts):
@@ -229,9 +236,11 @@ def faults(path, cuts):
     got = seconds_of(path)
     if abs(got - plan) > 0.05 * plan:
         out.append(f"it is {got:.1f} s long; the plan says {plan:g} s")
-    level = loudness(path)
+    level, peak = levels(path)
     if abs(level - LOUDNESS) > 1.5:
         out.append(f"its loudness is {level:g} LUFS; it should be near {LOUDNESS}")
+    if peak > PEAK:
+        out.append(f"it peaks at {peak:g} dB; at most {PEAK}")
     cards = [(c["start"], c["start"] + c["seconds"]) for c in cuts if not c["take"]]
     log = ffmpeg("-i", str(path), "-an", "-vf", "blackdetect=d=0.5:pix_th=0.05,freezedetect=n=-60dB:d=0.5",
                  "-f", "null", "-")
@@ -258,7 +267,7 @@ def make(show, ep, lang, out, review=False):
                "-c:v", "libx264", "-crf", "20", "-preset", "fast", "-c:a", "aac", "-b:a", "256k", str(raw))
         gain = LOUDNESS - loudness(raw)
         ffmpeg("-i", str(raw), "-c:v", "copy", "-af",
-               f"volume={gain:.2f}dB,alimiter=limit=0.84:level=false", "-ar", "48000",
+               f"volume={gain:.2f}dB,alimiter=limit=0.79:level=false", "-ar", "48000",
                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out))
     finally:
         raw.unlink(missing_ok=True)

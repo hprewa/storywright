@@ -153,6 +153,9 @@ class Assemble(unittest.TestCase):
         wrong = " / ".join(assemble.faults(quiet, cuts))
         self.assertIn("3.0 s long; the plan says 5 s", wrong)
         self.assertIn("loudness", wrong)
+        loud = self.show / "loud.mp4"
+        run("-i", str(ep / "out.mp4"), "-af", "volume=20dB", str(loud))
+        self.assertIn("it peaks at", " / ".join(assemble.faults(loud, cuts)))
         black = self.show / "black.mp4"
         run("-f", "lavfi", "-i", "color=black:s=320x180:r=24:d=5", "-i", str(ep / "out.mp4"), "-map", "0:v",
             "-map", "1:a", "-pix_fmt", "yuv420p", str(black))
