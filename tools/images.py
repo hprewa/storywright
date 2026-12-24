@@ -38,7 +38,7 @@ import episode  # noqa: E402
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp",
-       "video/mp4": ".mp4"}
+       "video/mp4": ".mp4", "audio/wav": ".wav"}
 
 
 class Refused(Exception):
@@ -166,8 +166,10 @@ def afford(takes, cost, limit):
                       f"the budget is ${limit:.2f}")
 
 
-def paid_call(show, ep, step, who, model, cost, limit, stem, word, ask, find, **notes):
-    """Record one paid call, make it with `ask`, and save the file `find` takes from the reply."""
+def paid_call(show, ep, step, who, model, cost, limit, stem, word, ask, find, price=None, **notes):
+    """Record one paid call, make it with `ask`, and save the file `find` takes from the reply.
+
+    `price`, if given, works out the real cost from the reply, in place of the estimate."""
     with locked(ep) as takes:  # recorded before sending, so a crash can't hide a paid call
         afford(takes, cost, limit)
         n = 1 + sum(1 for c in takes["calls"] if c["step"] == step and c["id"] == who)
@@ -192,7 +194,8 @@ def paid_call(show, ep, step, who, model, cost, limit, stem, word, ask, find, **
         record(status=why)
         raise Refused(why) from None
     record(version=reply.get("modelVersion") or reply.get("model"),
-           usage=reply.get("usageMetadata") or reply.get("usage"))
+           usage=reply.get("usageMetadata") or reply.get("usage"),
+           cost=(price(reply) if price else None) or cost)
     try:
         mime, data = find(reply)
     except (Refused, OSError) as e:

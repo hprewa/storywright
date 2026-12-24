@@ -17,9 +17,9 @@
 - [x] 2.2 Sheets approved by Harsh (2026-12-24)
 
 ## Part 3: shots
-- [ ] 3.1 Start stills approved
+- [x] 3.1 Start stills approved (2026-12-24)
 - [ ] 3.2 Intake tool: checks takes and makes a contact sheet
-- [ ] 3.3 Every shot has a picked take in `takes.json`
+- [x] 3.3 Every shot has a picked take in `takes.json` (2026-12-24)
 
 ## Part 3b: audio
 - [x] 3b.1 `tools/narration.py`: timed script and captions per language (kickoff pack)
@@ -45,7 +45,7 @@
 
 ## Part 6: API route
 - [ ] 6.1 Spend limit set at the provider; key in the session environment only
-- [ ] 6.2 API route for narration (cheapest first), costs recorded in `takes.json`
+- [x] 6.2 API route for narration (`tools/voices.py`), costs recorded in `takes.json` (2026-12-24)
 - [x] 6.3a `tools/images.py`: sheets and stills by API, within the budget (2026-12-24)
 - [x] 6.3b `tools/shots.py`: shots by API, from approved stills only (2026-12-24)
 - [ ] 6.3c API route for music
