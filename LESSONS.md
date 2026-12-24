@@ -38,6 +38,10 @@ take teaches something new. Copied in part from Ludwright's animation lessons
 - **Half-circle turns and big body changes often fail.** Split them into two shots or cut away.
 - **A take can redraw a character** (thinner, older, other clothes). Check each take against the
   sheet before it goes in the cut.
+- **A moving camera invents what the still doesn't show.** Asked to rise along a palace's walls, the
+  model grew two huge new towers. For buildings, hold the camera and move the weather. (24 Dec)
+- **It can add jewellery to a character** halfway through. Say what stays bare "exactly as in the first
+  frame, for the whole shot". (24 Dec)
 - **"No dialogue"** in every prompt, unless a line is meant; narration is recorded separately so
   the voice never changes.
 - **No words in the picture.** Titles, captions and logos go in during the edit.
