@@ -38,7 +38,8 @@ import episode  # noqa: E402
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp",
-       "video/mp4": ".mp4", "audio/wav": ".wav"}
+       "video/mp4": ".mp4", "audio/wav": ".wav",
+       "audio/mpeg": ".mp3", "audio/mp3": ".mp3"}
 
 
 class Refused(Exception):

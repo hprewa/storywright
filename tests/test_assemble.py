@@ -74,6 +74,13 @@ class Assemble(unittest.TestCase):
         self.voice("v.wav", 2.5)
         self.refuses("runs 0.5 s past the shot")
 
+    def test_levels_set_in_the_plan_reach_the_mix(self):
+        self.plan["shots"][0]["voice_volume"] = 1.7
+        self.plan["shots"][2]["music_volume"] = 2.2
+        f = assemble.graph(self.cuts(), self.show, "m.mp3", length_of=lambda p: 2)[1]
+        self.assertIn("volume=1.7,adelay=350|350", f)
+        self.assertIn("volume='0.35*(1+(2.2-1)*clip((t-4.0)*2", f)
+
     @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
     def test_a_whole_cut_passes_and_a_bad_one_is_caught(self):
         for name, seconds in (("a.mp4", 2), ("b.mp4", 1)):  # b is short: its last frame has to hold

@@ -10,8 +10,8 @@ It reads episode.json for the order and lengths, and takes.json for what was pic
 Paths are relative to SHOW_DIR. --review fills a voice nobody has picked yet with the newest
 recording that fits, so a cut can be watched before its voices are approved.
 
-A shot may set "ambience" (the volume of the take's own sound: 1 is as filmed, 0 mutes it) and, when
-it is made in the edit, "card" (the words on a black title card). A cast member's "effect": "echo"
+A shot may set "ambience" (the volume of the take's own sound: 1 is as filmed, 0 mutes it),
+"voice_volume" and "music_volume" (1 is the usual level for each) and, when it is made in the edit, "card" (the words on a black title card). A cast member's "effect": "echo"
 puts an echo on their voice. Sound under a voice is lowered while it speaks.
 
 Checks (exit 1 if any fails): length within 5% of the plan; loudness -14 LUFS, give or take 1.5;
@@ -54,6 +54,7 @@ def cutting_list(show, plan, takes, cast, lang, review=False):
     for shot in plan["shots"]:
         sid, secs = shot["id"], shot["seconds"]
         item = {"id": sid, "start": t, "seconds": secs, "ambience": shot.get("ambience", 1),
+                "voice_volume": shot.get("voice_volume", 1), "music_volume": shot.get("music_volume", 1),
                 "card": shot.get("card", "") if shot.get("made_in") == "edit" else None,
                 "take": None, "voice": None, "echo": False, "trim": picks.get("trims", {}).get(sid)}
         t += secs
@@ -114,13 +115,16 @@ def graph(cuts, show, music=None, length_of=seconds_of):
             inputs.append(["-i", str(show / c["voice"])])
             echo = "aecho=0.8:0.7:180|360:0.35|0.2," if c["echo"] else ""
             at = int(c["voice_at"] * 1000)
-            f.append(f"[{i}:a:0]aresample=48000,aformat=channel_layouts=stereo,{echo}adelay={at}|{at}[n{c['id']}]")
+            f.append(f"[{i}:a:0]aresample=48000,aformat=channel_layouts=stereo,{echo}volume={c['voice_volume']},adelay={at}|{at}[n{c['id']}]")
             spoken.append(f"[n{c['id']}]")
     bed = "[scene]"
     if music:
         i = len(inputs)
+        level = "0.35" + "".join(  # each change eases in and out over half a second
+            f"*(1+({c['music_volume']}-1)*clip((t-{c['start']})*2,0,1)*clip(({c['start'] + c['seconds']}-t)*2,0,1))"
+            for c in cuts if c["music_volume"] != 1)
         inputs.append(["-stream_loop", "-1", "-i", str(show / music)])
-        f.append(f"[{i}:a:0]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{total},volume=0.35,"
+        f.append(f"[{i}:a:0]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{total},volume='{level}':eval=frame,"
                  f"afade=t=in:d=1.5,afade=t=out:st={total - 2}:d=2[music]")
         f.append("[scene][music]amix=inputs=2:duration=first:normalize=0[bed]")
         bed = "[bed]"

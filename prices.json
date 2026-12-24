@@ -23,6 +23,6 @@
   "music": {
     "model": "lyria-4",
     "per_request": 0.10,
-    "source": "https://www.neoteo.com/en/google-lyria-4-launch-whats-available-and-what-it-costs"
+    "source": "https://github.com/google-gemini/cookbook/blob/main/quickstarts/Get_started_Lyria.ipynb"
   }
 }

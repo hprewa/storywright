@@ -23,7 +23,7 @@
 
 ## Part 3b: audio
 - [x] 3b.1 `tools/narration.py`: timed script and captions per language (kickoff pack)
-- [ ] 3b.2 The narrator's voice chosen per language, in the show's bible
+- [x] 3b.2 The narrator's voice chosen per language, in the show's `cast.json` (English; 2026-12-24)
 - [ ] 3b.3 Primary-language narration approved; music and effects track made
 
 ## Part 4: assemble
@@ -48,5 +48,5 @@
 - [x] 6.2 API route for narration (`tools/voices.py`), costs recorded in `takes.json` (2026-12-24)
 - [x] 6.3a `tools/images.py`: sheets and stills by API, within the budget (2026-12-24)
 - [x] 6.3b `tools/shots.py`: shots by API, from approved stills only (2026-12-24)
-- [ ] 6.3c API route for music
+- [x] 6.3c API route for music (`tools/music.py`) (2026-12-24)
 - [ ] 6.4 One episode fully by API; real cost within 20% of the estimate
