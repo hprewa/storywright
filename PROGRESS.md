@@ -5,7 +5,7 @@
 - [x] 0.2 `tools/episode.py check` and `tools/cards.py`, with tests and planted faults
 - [x] 0.2b `tools/budget.py` and `prices.json`: cost per step on the chosen routes
 - [x] 0.2c Director skill, skill symlinks, plugin manifests and `tests/test_skills.py`
-- [ ] 0.3 Repo created (private), CI green on main
+- [x] 0.3 Repo created (private), CI green on main (2026-12-24)
 - [ ] 0.4 Harsh approves Part 0
 
 ## Part 1: story
