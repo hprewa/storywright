@@ -15,6 +15,10 @@ take teaches something new. Copied in part from Ludwright's animation lessons
   around the view it draws well instead of fighting it.
 - **Check arms and legs.** The model often swings the arm and leg on the same side together.
 - **Name every loose part** (hair, scarf, feather, prop) and where it is, or it moves or vanishes.
+- **Ask for the build as well as the style.** With only "the same art style", one adult came back with
+  a realistic body beside big-headed characters; "copy its cartoon proportions exactly" fixed it. (24 Dec)
+- **Exact counts don't hold.** Asked twice for seven serpent heads, the model drew six, then five.
+  Choose the count it draws the same in every view, and write that into the look line. (24 Dec)
 - **Edit one view at a time.** An edit asked of a whole sheet came back unchanged.
 
 ## Shots (the video model)
