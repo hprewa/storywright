@@ -60,3 +60,8 @@ Append-only, newest at the bottom.
   Why: the same shape works from chat in any show's repo, and a test checks every skill loads;
   two skills' descriptions held an unquoted ": ", which YAML can't parse, so they would not
   have loaded at all.
+- 2026-12-24: The API route for images is built first, ahead of Parts 2 and 3 (tools/images.py). Why:
+  the first show runs every step by API, so its sheets and stills can't be made without it.
+- 2026-12-24: The image tool makes one image a call, only with --go, never retries by itself, and
+  refuses when the spend recorded in takes.json plus this call is over the budget. Why: it spends
+  real money; an estimate alone doesn't stop a loop or a run of bad tries.

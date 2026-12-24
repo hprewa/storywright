@@ -10,7 +10,7 @@
 
 ## Part 1: story
 - [x] 1.1 Story skill used on a first episode of a real show (2026-12-24; script waits for approval)
-- [ ] 1.2 Script approved by Harsh; plan passes the check
+- [x] 1.2 Script approved by Harsh; plan passes the check (2026-12-24)
 
 ## Part 2: cast
 - [ ] 2.1 `cast.json` and a sheet per character the episode needs
@@ -46,5 +46,6 @@
 ## Part 6: API route
 - [ ] 6.1 Spend limit set at the provider; key in the session environment only
 - [ ] 6.2 API route for narration (cheapest first), costs recorded in `takes.json`
-- [ ] 6.3 API route for stills, then shots, then music
+- [x] 6.3a `tools/images.py`: sheets and stills by API, within the budget (2026-12-24)
+- [ ] 6.3b API route for shots, then music
 - [ ] 6.4 One episode fully by API; real cost within 20% of the estimate
