@@ -79,3 +79,6 @@ Append-only, newest at the bottom.
 - 2026-12-24: A grand voice ("effect": "sky") keeps its words dry: the weight is a quiet lower copy
   underneath, the echo is short and far below. Why: with the echo on the words, speech recognisers
   misheard them; the same recording without it was heard word for word.
+- 2026-12-24: A take may be repaired by hand (a slip painted out, a smeared frame replaced). It is saved
+  under its own name, next to the take it came from, and logged at no cost with what was changed. Why: a
+  retake costs money and can bring a new flaw, and the log still shows what the model made.
