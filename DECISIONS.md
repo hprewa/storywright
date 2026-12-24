@@ -1,0 +1,62 @@
+# Decisions
+
+Append-only, newest at the bottom.
+
+- 2026-12-24: Storywright is its own repo beside Ludwright, public under MIT. Why: making the
+  videos is a different job from making the game (scripts, shots, edit, publishing), and it can
+  serve shows with no game. Shows and their media stay in their own repos and Drive.
+- 2026-12-24: The art steps (style line, reference sheets, lessons) are copied from Ludwright
+  for now, and pulled into a shared module once both repos use them the same way. Why: a shared
+  module from day one would slow both repos down before we know what is really shared.
+- 2026-12-24: Shots are made in Google Flow by hand to start with, from prompt cards; the API
+  comes in Part 6. Why: the subscription already covers Veo in Flow, so the first episodes cost
+  nothing extra, and the cards are exactly what the API requests will need later.
+- 2026-12-24: The quality bar is consistency and story, not polish: the same faces, one recorded
+  narrator, and a clear story. Why: the aim is to get traction fast on a small budget.
+- 2026-12-24: `episode.json` holds the plan and tools check it: shots of 8 s or less, narration
+  at 2.5 words a second at most, the total within 10% of the target. Why: the agent writes the
+  story; whether it fits is counted, not judged.
+- 2026-12-24: Sound is kept as separate tracks: narration per language, and one music-and-effects
+  track shared by all. Why: a new language then needs only a new voice track and captions, and
+  a fix to the music never means re-recording a voice.
+- 2026-12-24: One video carries every language (extra audio tracks, captions, titles), not a
+  channel per language. Why: views, comments and the algorithm's learning stay on one video,
+  and YouTube lets a creator upload their own dubbed tracks to it.
+- 2026-12-24: Narration is a map of language to text in episode.json, checked against each
+  language's own pace (words a second), and words are counted by spaces. Why: Hindi and other
+  Indic scripts have combining marks a regex word count splits wrongly.
+- 2026-12-24: The audience is the world, reached in phases: English and Hindi, then Spanish,
+  Portuguese and Indonesian, then Simplified Chinese, then four Indian languages, then by data.
+  Why: each phase is done well (translation checked, voice approved) before the next, and the
+  order follows audience size and the game's sales: Chinese is Steam's second language.
+- 2026-12-24: China goes through Bilibili, not Douyin. Why: Douyin is bigger (about 700 million
+  daily users) but short-form; Bilibili is China's home of long-form animation and games, closest
+  to YouTube, and in August 2026 its international app dropped the passport check that kept
+  overseas creators out. Douyin can carry Shorts later if an account is possible.
+- 2026-12-24: Platforms are described by how they take languages: "tracks" (one video, a track
+  per language: YouTube) or "per_language" (one upload per language: Bilibili). Why: the
+  assemble step then knows whether to make one master or one per language.
+- 2026-12-24: The China cut tells the story as myth and adventure, with no worship, prayer or
+  ritual on screen, and every upload carries Bilibili's AI label. Why: China's rules require
+  labels on AI-made content, and its 2022 rules bar overseas individuals from posting religious
+  content.
+- 2026-12-24: The whole production runs from chat, and every model step has two routes: API
+  (the agent calls the model and pays per use) or hand (the agent writes cards, the person runs
+  them on their subscription and brings the files back). The route is set per step in the show's
+  production.json and can change per episode. Why: budgets differ from show to show and month to
+  month; the same files and checks serve both routes, so switching costs nothing.
+- 2026-12-24: Costs are counted by a tool from dated prices in prices.json, not guessed. Why:
+  the route choice is a money decision, and prices change; a dated, sourced price file is easy
+  to refresh and to check.
+- 2026-12-24: No on-screen dialogue and no lip-sync, for now. Every voice is off screen: the
+  narrator, or a character heard but not seen speaking ("speaker" on a shot). The style line
+  must ask for no dialogue, so the video model never adds voices. Why: lip-sync is a production
+  of its own in every language; without it a new language stays a voice track and captions.
+- 2026-12-24: The repo starts private, not public (this supersedes the first entry's "public").
+  Why: Harsh's call, to keep the process to himself while it is young; the MIT licence stays in
+  the repo for if it is ever shared.
+- 2026-12-24: Storywright is packaged like Ludwright: skills in .agents/skills/, symlinked into
+  .claude/skills/, and a Claude Code plugin manifest, with a director skill as the entry point.
+  Why: the same shape works from chat in any show's repo, and a test checks every skill loads;
+  two skills' descriptions held an unquoted ": ", which YAML can't parse, so they would not
+  have loaded at all.

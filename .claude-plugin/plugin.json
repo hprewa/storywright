@@ -1,0 +1,11 @@
+{
+  "name": "storywright",
+  "description": "Make animated story videos with your coding agent, from chat: the director runs story, cast, shots, intake, audio, assemble and publish one checked stage at a time, each model step by API or by hand on your own subscriptions within the show's budget, with a phased launch in many languages.",
+  "author": {
+    "name": "hprewa"
+  },
+  "homepage": "https://github.com/hprewa/storywright",
+  "repository": "https://github.com/hprewa/storywright",
+  "license": "MIT",
+  "skills": "./.agents/skills/"
+}

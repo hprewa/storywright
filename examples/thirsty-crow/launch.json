@@ -1,0 +1,63 @@
+{
+  "show": "Folk Tales",
+  "primary": "en",
+  "active_phase": 1,
+  "platforms": {
+    "youtube": {
+      "audio": "tracks"
+    },
+    "bilibili": {
+      "audio": "per_language",
+      "ai_label": true
+    }
+  },
+  "phases": [
+    {
+      "id": 1,
+      "name": "Launch",
+      "languages": [
+        "en",
+        "hi"
+      ],
+      "platforms": [
+        "youtube"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "World",
+      "languages": [
+        "es",
+        "pt-BR",
+        "id"
+      ],
+      "platforms": [
+        "youtube"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "China",
+      "languages": [
+        "zh-Hans"
+      ],
+      "platforms": [
+        "bilibili",
+        "youtube"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "India",
+      "languages": [
+        "ta",
+        "te",
+        "bn",
+        "mr"
+      ],
+      "platforms": [
+        "youtube"
+      ]
+    }
+  ]
+}

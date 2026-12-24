@@ -1,0 +1,116 @@
+{
+  "show": "Folk Tales",
+  "episode": 1,
+  "title": "The Thirsty Crow",
+  "target_seconds": 32,
+  "style": "Stylised 2D animated cartoon in the style of the attached sheets, not a photo, not realistic, soft painted backgrounds, warm light, gentle camera, no text, no subtitles, no logos, no dialogue.",
+  "settings": {
+    "aspect": "16:9",
+    "resolution": "720p while trying, 1080p for the final"
+  },
+  "style_refs": [],
+  "cast": [
+    {
+      "id": "crow",
+      "sheet": "cast/crow.png",
+      "look": "a small black crow with a grey neck and bright eyes",
+      "voice": "none"
+    }
+  ],
+  "shots": [
+    {
+      "id": "s01",
+      "seconds": 6,
+      "picture": "A crow flies over dry fields under a hot sun.",
+      "cast": [
+        "crow"
+      ],
+      "still_prompt": "A small black crow with a grey neck flies over cracked, dry fields under a blazing sun.",
+      "video_prompt": "The crow flaps slowly across the sky, tired, looking down at the dry land. Heat shimmers. Slow side track. No dialogue.",
+      "narration": {
+        "en": "One hot summer, a crow searched everywhere for water.",
+        "hi": "एक गर्मी के दिन, एक कौआ हर जगह पानी ढूँढ रहा था।"
+      }
+    },
+    {
+      "id": "s02",
+      "seconds": 7,
+      "picture": "The crow lands by a clay pot and looks in.",
+      "cast": [
+        "crow"
+      ],
+      "still_prompt": "The crow lands beside a tall clay pot in a village yard.",
+      "video_prompt": "The crow hops onto the rim and peers down. Far below, a little water glints. It tries to reach and cannot. Close-up. No dialogue.",
+      "narration": {
+        "en": "At last it found a pot, but the water was far too low.",
+        "hi": "आखिर उसे एक घड़ा मिला, पर पानी बहुत नीचे था।"
+      }
+    },
+    {
+      "id": "s03",
+      "seconds": 8,
+      "picture": "The crow drops pebbles into the pot, one by one.",
+      "cast": [
+        "crow"
+      ],
+      "still_prompt": "The crow holds a small pebble in its beak beside the pot, a pile of pebbles on the ground.",
+      "video_prompt": "The crow drops pebble after pebble into the pot. Each one splashes and the water climbs a little. Steady, patient rhythm. No dialogue.",
+      "narration": {
+        "en": "So it picked up a pebble, and another, and another.",
+        "hi": "तो उसने एक कंकड़ उठाया, फिर एक और, फिर एक और।"
+      }
+    },
+    {
+      "id": "s04",
+      "seconds": 7,
+      "picture": "The water reaches the top and the crow drinks.",
+      "cast": [
+        "crow"
+      ],
+      "still_prompt": "Water brimming at the top of the clay pot, the crow leaning in to drink.",
+      "video_prompt": "The water rises to the rim. The crow drinks happily, then shakes its feathers and looks up at the sky. Warm light. No dialogue.",
+      "narration": {
+        "en": "Slowly the water rose, and the crow drank its fill.",
+        "hi": "धीरे-धीरे पानी ऊपर आया, और कौए ने जी भर के पानी पिया।"
+      }
+    },
+    {
+      "id": "s05",
+      "seconds": 4,
+      "picture": "Title card and the moral.",
+      "made_in": "edit",
+      "narration": {
+        "en": "Where there is a will, there is a way.",
+        "hi": "जहाँ चाह, वहाँ राह।"
+      }
+    }
+  ],
+  "narrator": {
+    "voice": "warm storyteller, recorded once per episode",
+    "voices": {
+      "en": "warm storyteller, slow and gentle",
+      "hi": "warm storyteller in Hindi, slow and gentle"
+    }
+  },
+  "languages": [
+    "en",
+    "hi"
+  ],
+  "rules": {
+    "max_words_per_second": {
+      "en": 2.5,
+      "hi": 2.8
+    }
+  },
+  "pronounce": {},
+  "publish": {
+    "en": {
+      "title": "The Thirsty Crow | Folk Tales for Kids",
+      "description": "A thirsty crow finds a pot with too little water. What can a small bird do? A short animated folk tale about patience and clever thinking."
+    },
+    "hi": {
+      "title": "प्यासा कौआ | बच्चों की लोक कथाएँ",
+      "description": "एक प्यासे कौए को घड़ा मिलता है, पर पानी बहुत कम है। एक छोटी चिड़िया क्या कर सकती है? धैर्य और समझदारी की एक छोटी एनिमेटेड लोक कथा।"
+    }
+  }
+}

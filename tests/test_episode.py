@@ -1,0 +1,159 @@
+"""The episode check passes the example and catches each planted fault with its own message."""
+
+import copy
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import cards  # noqa: E402
+import episode  # noqa: E402
+import narration  # noqa: E402
+
+EXAMPLE = ROOT / "examples" / "thirsty-crow" / "episode.json"
+
+
+def example():
+    return json.loads(EXAMPLE.read_text(encoding="utf-8"))
+
+
+def planted(change):
+    plan = example()
+    change(plan)
+    return episode.problems(plan)
+
+
+class Example(unittest.TestCase):
+    def test_example_passes(self):
+        self.assertEqual(episode.problems(example()), [])
+
+    def test_cli_exit_codes(self):
+        ok = subprocess.run([sys.executable, str(ROOT / "tools" / "episode.py"), "check", str(EXAMPLE)],
+                            capture_output=True, text=True)
+        self.assertEqual(ok.returncode, 0, ok.stdout)
+
+
+class PlantedFaults(unittest.TestCase):
+    """Each fault must fail, and the message must say what is wrong."""
+
+    def expect(self, change, words):
+        found = planted(change)
+        self.assertTrue(found, "the planted fault was not caught")
+        self.assertTrue(any(words in line for line in found), f"no message with {words!r}: {found}")
+
+    def test_shot_too_long(self):
+        self.expect(lambda p: p["shots"][0].update(seconds=12), "longer than one generation")
+
+    def test_too_many_words(self):
+        self.expect(lambda p: p["shots"][1]["narration"].update(en="word " * 40), "at most 17 fit")
+
+    def test_missing_language(self):
+        self.expect(lambda p: p["shots"][2]["narration"].pop("hi"), "s03: no narration in 'hi'")
+
+    def test_unlisted_language(self):
+        self.expect(lambda p: p["shots"][0]["narration"].update(ta="ஒரு காகம்"), "not in the episode's languages")
+
+    def test_each_language_has_its_own_pace(self):
+        def change(p):
+            p["rules"]["max_words_per_second"]["hi"] = 1.0
+        self.expect(change, "s01: 12 words of narration (hi) in 6 s; at most 6 fit")
+
+    def test_plain_string_is_the_primary_language(self):
+        def change(p):
+            p["languages"] = ["en"]
+            for shot in p["shots"]:
+                shot["narration"] = shot["narration"]["en"]
+        self.assertEqual(planted(change), [])
+
+    def test_unknown_cast(self):
+        self.expect(lambda p: p["shots"][2].update(cast=["fox"]), "'fox' is not in the cast")
+
+    def test_missing_video_prompt(self):
+        self.expect(lambda p: p["shots"][0].pop("video_prompt"), "needs a video_prompt")
+
+    def test_total_off_target(self):
+        self.expect(lambda p: p.update(target_seconds=60), "the target is 60 s")
+
+    def test_duplicate_id(self):
+        self.expect(lambda p: p["shots"][1].update(id="s01"), "id used twice")
+
+    def test_bad_id(self):
+        self.expect(lambda p: p["shots"][1].update(id="shot2"), "id must look like s01")
+
+    def test_style_allows_text(self):
+        self.expect(lambda p: p.update(style="Painted cartoon, no dialogue."), "must ask for 'no text'")
+
+    def test_style_allows_dialogue(self):
+        self.expect(lambda p: p.update(style="Painted cartoon, no text."), "must ask for 'no dialogue'")
+
+    def test_unknown_speaker(self):
+        self.expect(lambda p: p["shots"][1].update(speaker="fox"), "speaker 'fox' must be")
+
+    def test_cast_member_can_speak_off_screen(self):
+        def change(p):
+            p["shots"][1]["speaker"] = "crow"
+            p["cast"][0]["voice"] = "a small, croaky voice"
+        self.assertEqual(planted(change), [])
+        plan = example()
+        change(plan)
+        text = narration.script(plan, "en")
+        self.assertIn("spoken by crow, off screen", text)
+        self.assertIn("Voice of crow: a small, croaky voice", text)
+
+    def test_missing_picture(self):
+        self.expect(lambda p: p["shots"][3].update(picture=""), "needs a picture")
+
+    def test_edit_shot_needs_no_prompts(self):
+        self.assertEqual(planted(lambda p: p["shots"][4].pop("narration")), [])
+
+
+class Words(unittest.TestCase):
+    def test_hindi_words_counted_by_spaces(self):
+        self.assertEqual(episode.words("एक गर्मी के दिन, एक कौआ"), 6)
+        self.assertEqual(episode.words("One hot summer — a crow."), 5)
+
+
+class Narration(unittest.TestCase):
+    def test_captions_sit_on_their_shots(self):
+        srt = narration.captions(example(), "hi")
+        self.assertIn("00:00:06,000 --> 00:00:13,000", srt)
+        self.assertIn("00:00:28,000 --> 00:00:32,000\nजहाँ चाह, वहाँ राह।", srt)
+
+    def test_script_per_language(self):
+        text = narration.script(example(), "en")
+        self.assertIn("[s03] 13.0-21.0 s (at most 8.0 s)", text)
+        self.assertIn("Voice: warm storyteller, slow and gentle", text)
+
+
+class Cards(unittest.TestCase):
+    def test_one_card_per_video_shot(self):
+        text = cards.cards(example())
+        self.assertEqual(text.count("\n## s"), 4)
+        self.assertIn("s03_take2.mp4", text)
+        self.assertIn("Hand route: run these on your own subscription", text)
+        self.assertIn("Made in the edit, no cards: s05", text)
+
+    def test_style_added_to_every_prompt(self):
+        plan = example()
+        text = cards.cards(plan)
+        self.assertEqual(text.count(plan["style"]), 8)
+
+    def test_refuses_a_failing_plan(self):
+        bad = copy.deepcopy(example())
+        bad["shots"][0]["seconds"] = 20
+        path = ROOT / "tests" / "_bad_plan.json"
+        path.write_text(json.dumps(bad), encoding="utf-8")
+        try:
+            run = subprocess.run([sys.executable, str(ROOT / "tools" / "cards.py"), str(path)],
+                                 capture_output=True, text=True)
+        finally:
+            path.unlink()
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("does not pass the check", run.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

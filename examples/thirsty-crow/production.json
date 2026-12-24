@@ -1,0 +1,19 @@
+{
+  "show": "Folk Tales",
+  "budget_per_episode": 15.0,
+  "routes": {
+    "cast": "hand",
+    "stills": "hand",
+    "shots": "hand",
+    "narration": "api",
+    "music": "hand"
+  },
+  "new_sheets": 0,
+  "tries_per_sheet": 2,
+  "stills_per_shot": 2,
+  "image_size": "2k",
+  "takes_per_shot": 2,
+  "resolution": {"try": "360p", "final": "1080p"},
+  "narration_takes": 2,
+  "music_requests": 3
+}

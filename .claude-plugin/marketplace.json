@@ -1,0 +1,14 @@
+{
+  "name": "storywright",
+  "description": "Storywright: make animated story videos with your coding agent, from chat, one checked stage at a time, by API or by hand on your own subscriptions.",
+  "owner": {
+    "name": "hprewa"
+  },
+  "plugins": [
+    {
+      "name": "storywright",
+      "source": "./",
+      "description": "Make animated story videos with your coding agent, from chat, one checked stage at a time, by API or by hand on your own subscriptions."
+    }
+  ]
+}

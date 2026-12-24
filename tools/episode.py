@@ -1,0 +1,179 @@
+"""Check an episode plan (episode.json) before any shot is made.
+
+    python3 tools/episode.py check PATH/episode.json      # exit 0 if the plan holds
+    python3 tools/episode.py summary PATH/episode.json    # one line per shot
+
+The agent writes the story; this decides whether it fits. Each problem is one line naming the
+shot and what is wrong. Rules (SPEC.md, Part 1):
+
+- every shot has a unique id like s01, a length, a picture, and who appears in it;
+- a shot made by a video model (the default) is 1 to max_shot_seconds long and has a still
+  prompt and a video prompt; a shot made in the edit ("made_in": "edit") needs neither;
+- narration fits its shot: at most max_words_per_second words a second, in every language the
+  episode is made in ("languages", primary first; narration is then a map of language to text,
+  and max_words_per_second can be a map too, since languages differ in pace);
+- every cast member a shot names is in the episode's cast;
+- the shots add up to target_seconds, within tolerance (10% by default);
+- the style line is set, and asks for no text and no dialogue: titles go in the edit, and
+  every voice comes from the audio step, so no character speaks on screen (no lip-sync);
+- a shot's "speaker" (who voices its line, off screen) is "narrator" or a cast member.
+"""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+DEFAULTS = {"max_shot_seconds": 8, "max_words_per_second": 2.5, "tolerance": 0.10}
+SHOT_ID = re.compile(r"^s\d{2,3}$")
+MADE_IN = {"video", "edit"}
+
+
+def words(text):
+    """Words in `text`, split on spaces, so scripts with combining marks (Devanagari) count right."""
+    return sum(1 for t in (text or "").split() if any(ch.isalnum() for ch in t))
+
+
+def languages(plan):
+    """The episode's languages, primary first (one, "en", if the plan names none)."""
+    return list(plan.get("languages") or ["en"])
+
+
+def narration(shot, lang, primary):
+    """The shot's narration in `lang`: a plain string counts as the primary language."""
+    text = shot.get("narration")
+    if isinstance(text, dict):
+        return text.get(lang) or ""
+    return (text or "") if lang == primary else ""
+
+
+def rate(rules, lang):
+    limit = rules["max_words_per_second"]
+    if isinstance(limit, dict):
+        return limit.get(lang, DEFAULTS["max_words_per_second"])
+    return limit
+
+
+def problems(plan):
+    """Every reason `plan` (a parsed episode.json) is not ready, as lines of text."""
+    out = []
+    if not isinstance(plan, dict):
+        return ["the plan is not a JSON object"]
+    rules = {**DEFAULTS, **plan.get("rules", {})}
+    for key in ("show", "episode", "title", "target_seconds", "style", "cast", "shots"):
+        if key not in plan:
+            out.append(f"missing '{key}'")
+    if out:
+        return out
+    style = plan["style"] or ""
+    if not style.strip():
+        out.append("the style line is empty")
+    else:
+        if "no text" not in style.lower():
+            out.append("the style line must ask for 'no text' (titles and captions go in the edit)")
+        if "no dialogue" not in style.lower():
+            out.append("the style line must ask for 'no dialogue' (voices come from the audio step; "
+                       "no one speaks on screen)")
+    cast = {c.get("id") for c in plan["cast"] if isinstance(c, dict)}
+    for c in plan["cast"]:
+        if not isinstance(c, dict) or not c.get("id") or not c.get("sheet"):
+            out.append(f"cast entry {c!r} needs an id and a sheet")
+    seen, total = set(), 0.0
+    shots = plan["shots"]
+    langs = languages(plan)
+    if len(set(langs)) != len(langs):
+        out.append("a language is listed twice")
+    if not shots:
+        out.append("the episode has no shots")
+    for i, shot in enumerate(shots):
+        sid = shot.get("id", f"shot #{i + 1}")
+        if not SHOT_ID.match(str(shot.get("id", ""))):
+            out.append(f"{sid}: id must look like s01")
+        if sid in seen:
+            out.append(f"{sid}: id used twice")
+        seen.add(sid)
+        made_in = shot.get("made_in", "video")
+        if made_in not in MADE_IN:
+            out.append(f"{sid}: made_in must be one of {sorted(MADE_IN)}")
+        secs = shot.get("seconds")
+        if not isinstance(secs, (int, float)) or secs <= 0:
+            out.append(f"{sid}: needs a length in seconds")
+            continue
+        total += secs
+        if made_in == "video":
+            if secs > rules["max_shot_seconds"]:
+                out.append(f"{sid}: {secs} s is longer than one generation "
+                           f"({rules['max_shot_seconds']} s); split it into two shots")
+            for key in ("still_prompt", "video_prompt"):
+                if not (shot.get(key) or "").strip():
+                    out.append(f"{sid}: needs a {key}")
+        if not (shot.get("picture") or "").strip():
+            out.append(f"{sid}: needs a picture (one line on what we see)")
+        for who in shot.get("cast", []):
+            if who not in cast:
+                out.append(f"{sid}: '{who}' is not in the cast")
+        speaker = shot.get("speaker", "narrator")
+        if speaker != "narrator" and speaker not in cast:
+            out.append(f"{sid}: speaker '{speaker}' must be 'narrator' or in the cast")
+        text = shot.get("narration")
+        if isinstance(text, dict):
+            for lang in text:
+                if lang not in langs:
+                    out.append(f"{sid}: narration in '{lang}', which is not in the episode's languages")
+        spoken = any(narration(shot, lang, langs[0]) for lang in langs)
+        for lang in langs:
+            line = narration(shot, lang, langs[0])
+            if spoken and not line.strip():
+                out.append(f"{sid}: no narration in '{lang}'")
+            n = words(line)
+            if n and n / secs > rate(rules, lang):
+                fits = int(rate(rules, lang) * secs)
+                tag = f" ({lang})" if len(langs) > 1 else ""
+                out.append(f"{sid}: {n} words of narration{tag} in {secs} s; at most {fits} fit")
+    target = plan["target_seconds"]
+    if isinstance(target, (int, float)) and target > 0 and shots:
+        if abs(total - target) > rules["tolerance"] * target:
+            out.append(f"the shots add up to {total:g} s; the target is {target:g} s "
+                       f"(within {rules['tolerance']:.0%})")
+    return out
+
+
+def load(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def summary(plan):
+    lines = [f"{plan['show']} episode {plan['episode']}: {plan['title']}"]
+    total = 0
+    for s in plan["shots"]:
+        total += s["seconds"]
+        lines.append(f"  {s['id']}  {s['seconds']:>4g} s  {s.get('made_in', 'video'):5}  "
+                     f"{words(narration(s, languages(plan)[0], languages(plan)[0])):>2} words  "
+                     f"{s['picture'][:60]}")
+    lines.append(f"  total {total:g} s of {plan['target_seconds']:g} s")
+    return "\n".join(lines)
+
+
+def main(argv):
+    if len(argv) != 3 or argv[1] not in ("check", "summary"):
+        print(__doc__.strip().splitlines()[0])
+        print("usage: episode.py check|summary PATH/episode.json")
+        return 2
+    try:
+        plan = load(argv[2])
+    except (OSError, json.JSONDecodeError) as e:
+        print(f"cannot read the plan: {e}")
+        return 1
+    if argv[1] == "summary":
+        print(summary(plan))
+        return 0
+    found = problems(plan)
+    for line in found:
+        print(line)
+    if not found:
+        print(f"ok: {len(plan['shots'])} shots, {sum(s['seconds'] for s in plan['shots']):g} s")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

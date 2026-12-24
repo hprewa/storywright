@@ -1,0 +1,50 @@
+# Progress
+
+## Part 0: kickoff
+- [x] 0.1 Spec, rules, skills and lessons written (kickoff pack, 2026-12-24)
+- [x] 0.2 `tools/episode.py check` and `tools/cards.py`, with tests and planted faults
+- [x] 0.2b `tools/budget.py` and `prices.json`: cost per step on the chosen routes
+- [x] 0.2c Director skill, skill symlinks, plugin manifests and `tests/test_skills.py`
+- [ ] 0.3 Repo created (private), CI green on main
+- [ ] 0.4 Harsh approves Part 0
+
+## Part 1: story
+- [ ] 1.1 Story skill used on a first episode of a real show
+- [ ] 1.2 Script approved by Harsh; plan passes the check
+
+## Part 2: cast
+- [ ] 2.1 `cast.json` and a sheet per character the episode needs
+- [ ] 2.2 Sheets approved by Harsh
+
+## Part 3: shots
+- [ ] 3.1 Start stills approved
+- [ ] 3.2 Intake tool: checks takes and makes a contact sheet
+- [ ] 3.3 Every shot has a picked take in `takes.json`
+
+## Part 3b: audio
+- [x] 3b.1 `tools/narration.py`: timed script and captions per language (kickoff pack)
+- [ ] 3b.2 The narrator's voice chosen per language, in the show's bible
+- [ ] 3b.3 Primary-language narration approved; music and effects track made
+
+## Part 4: assemble
+- [ ] 4.1 Assemble tool: master and 9:16 crop
+- [ ] 4.2 Length, loudness and black-frame checks
+- [ ] 4.3 Episode and two Shorts approved
+
+## Part 5: publish
+- [ ] 5.1 Publish package and checklist
+- [ ] 5.2 First episode posted by Harsh; first week logged
+
+## Part 5b: phased launch in many languages
+- [x] 5b.0 `tools/launch.py`: checks a show's phases and an episode against them (kickoff pack)
+- [ ] 5b.1 Phase 1, Launch (English, Hindi; YouTube): three episodes out, four weeks logged
+- [ ] 5b.2 Phase 2, World (Spanish, Portuguese, Indonesian; YouTube tracks)
+- [ ] 5b.3 Phase 3, China (Simplified Chinese; Bilibili account, AI label, China cut checked)
+- [ ] 5b.4 Phase 4, India (Tamil, Telugu, Bengali, Marathi; YouTube tracks)
+- [ ] 5b.5 Phase 5 languages chosen from the log
+
+## Part 6: API route
+- [ ] 6.1 Spend limit set at the provider; key in the session environment only
+- [ ] 6.2 API route for narration (cheapest first), costs recorded in `takes.json`
+- [ ] 6.3 API route for stills, then shots, then music
+- [ ] 6.4 One episode fully by API; real cost within 20% of the estimate

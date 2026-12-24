@@ -1,0 +1,18 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 tools/episode.py check examples/thirsty-crow/episode.json
+      - run: python3 tools/launch.py check examples/thirsty-crow/launch.json examples/thirsty-crow/episode.json
+      - run: python3 tools/budget.py examples/thirsty-crow/production.json examples/thirsty-crow/episode.json examples/thirsty-crow/launch.json
