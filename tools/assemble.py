@@ -11,8 +11,13 @@ Paths are relative to SHOW_DIR. --review fills a voice nobody has picked yet wit
 recording that fits, so a cut can be watched before its voices are approved.
 
 A shot may set "ambience" (the volume of the take's own sound: 1 is as filmed, 0 mutes it),
-"voice_volume" and "music_volume" (1 is the usual level for each) and, when it is made in the edit, "card" (the words on a black title card). A cast member's "effect": "echo"
-puts an echo on their voice. Sound under a voice is lowered while it speaks.
+"voice_volume" and "music_volume" (1 is the usual level for each), and "continues": true when it goes
+straight on from the shot before in the same take, so the sound has no dip at the join. A shot made in
+the edit can have a "card" (the words on a black title card), "card_at" (when they appear, in seconds)
+and "sound_from" (a shot whose sound carries on under it). A cast member's "effect": "sky" keeps their
+words dry and clear, with a quiet lower copy under them and a short, quiet echo behind; the hum of the
+scene is thinned while they speak. Sound under any voice is lowered while it speaks. --review also
+puts a card with the shot's name where a take is still to come.
 
 Checks (exit 1 if any fails): length within 5% of the plan; loudness -14 LUFS, give or take 1.5;
 no black or frozen picture for more than half a second, title cards aside; every line inside its shot.
@@ -56,12 +61,21 @@ def cutting_list(show, plan, takes, cast, lang, review=False):
         item = {"id": sid, "start": t, "seconds": secs, "ambience": shot.get("ambience", 1),
                 "voice_volume": shot.get("voice_volume", 1), "music_volume": shot.get("music_volume", 1),
                 "card": shot.get("card", "") if shot.get("made_in") == "edit" else None,
-                "take": None, "voice": None, "echo": False, "trim": picks.get("trims", {}).get(sid)}
+                "card_at": shot.get("card_at", 0), "sound": None, "continues": bool(shot.get("continues")),
+                "take": None, "voice": None, "effect": None, "trim": picks.get("trims", {}).get(sid)}
         t += secs
         if shot.get("made_in", "video") == "video":
             item["take"] = picks.get("shots", {}).get(sid)
-            if not item["take"] or not (show / item["take"]).is_file():
+            if not item["take"] and review:
+                item["card"] = f"{sid} to come"
+            elif not item["take"] or not (show / item["take"]).is_file():
                 missing.append(f"{sid}: no picked take")
+        elif shot.get("sound_from"):
+            other = shot["sound_from"]
+            item["sound"] = picks.get("shots", {}).get(other)
+            item["trim"] = picks.get("trims", {}).get(other)
+            if not item["sound"] or not (show / item["sound"]).is_file():
+                missing.append(f"{sid}: no picked take for the sound of '{other}'")
         if episode.narration(shot, lang, primary).strip() or shot.get("wordless"):
             item["voice"] = picks.get("voices", {}).get(lang, {}).get(sid)
             if not item["voice"] and review:
@@ -72,9 +86,10 @@ def cutting_list(show, plan, takes, cast, lang, review=False):
                 long = voices.length((show / item["voice"]).read_bytes())
                 if long > secs + 0.01:
                     missing.append(f"{sid}: its line runs {long - secs:.1f} s past the shot")
+                item["voice_seconds"] = long
                 item["voice_at"] = round(item["start"] + min(LEAD, max(0, secs - long) / 2), 3)
             who = shot.get("speaker", "narrator")
-            item["echo"] = cast.get(who, {}).get("effect") == "echo"
+            item["effect"] = cast.get(who, {}).get("effect")
         out.append(item)
     if missing:
         raise Refused("; ".join(missing))
@@ -83,9 +98,12 @@ def cutting_list(show, plan, takes, cast, lang, review=False):
 
 def graph(cuts, show, music=None, length_of=seconds_of):
     """(ffmpeg inputs, filter graph) for the cut."""
-    inputs, f, joined, spoken = [], [], "", []
-    for c in cuts:
+    inputs, f, joined, spoken, hums = [], [], "", [], []
+    for n, c in enumerate(cuts):
         i, sid, secs = len(inputs), c["id"], c["seconds"]
+        rise = "" if c["continues"] else "afade=t=in:d=0.08,"
+        fall = ("" if n + 1 < len(cuts) and cuts[n + 1]["continues"]
+                else f"afade=t=out:st={secs - 0.12:.3f}:d=0.12,")
         frames = round(secs * FPS)
         if c["take"]:
             inputs.append(["-i", str(show / c["take"])])
@@ -97,15 +115,23 @@ def graph(cuts, show, music=None, length_of=seconds_of):
                      f"setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=2,trim=end_frame={frames},"
                      f"setpts=PTS-STARTPTS[v{sid}]")
             f.append(f"[{i}:a:0]atrim={a}:{b},asetpts=PTS-STARTPTS,atempo={speed:.5f},aresample=48000,"
-                     f"aformat=channel_layouts=stereo,volume={c['ambience']},afade=t=in:d=0.08,apad,"
-                     f"atrim=0:{secs},afade=t=out:st={secs - 0.12:.3f}:d=0.12,asetpts=PTS-STARTPTS[a{sid}]")
+                     f"aformat=channel_layouts=stereo,volume={c['ambience']},{rise}apad,"
+                     f"atrim=0:{secs},{fall}asetpts=PTS-STARTPTS[a{sid}]")
         else:
             inputs.append(["-f", "lavfi", "-t", str(secs), "-i", f"color=black:s={WIDTH}x{HEIGHT}:r={FPS}"])
             text = re.sub(r"[^\w .!?-]", "", c["card"] or "")
             words = (f"drawtext=text='{text}':fontsize=150:fontcolor=0xF8C43D:x=(w-tw)/2:y=(h-th)/2,"
-                     f"fade=t=in:d=0.6,fade=t=out:st={secs - 0.7:.2f}:d=0.6," if text else "")
+                     f"fade=t=in:st={c['card_at']}:d=0.4,fade=t=out:st={secs - 0.7:.2f}:d=0.6," if text else "")
             f.append(f"[{i}:v:0]{words}setsar=1,format=yuv420p,trim=end_frame={frames},setpts=PTS-STARTPTS[v{sid}]")
-            f.append(f"anullsrc=r=48000:cl=stereo,atrim=0:{secs}[a{sid}]")
+            if c["sound"]:
+                trim, k = c["trim"] or {}, len(inputs)
+                inputs.append(["-i", str(show / c["sound"])])
+                a, b = trim.get("from", 0), trim.get("to") or length_of(show / c["sound"])
+                f.append(f"[{k}:a:0]atrim={a}:{b},asetpts=PTS-STARTPTS,aresample=48000,"
+                         f"aformat=channel_layouts=stereo,aloop=loop=-1:size={int((b - a) * 48000)},"
+                         f"volume={c['ambience']},{rise}atrim=0:{secs},{fall}asetpts=PTS-STARTPTS[a{sid}]")
+            else:
+                f.append(f"anullsrc=r=48000:cl=stereo,atrim=0:{secs}[a{sid}]")
         joined += f"[v{sid}][a{sid}]"
     total = sum(c["seconds"] for c in cuts)
     f.append(f"{joined}concat=n={len(cuts)}:v=1:a=1[v][scene]")
@@ -113,9 +139,17 @@ def graph(cuts, show, music=None, length_of=seconds_of):
         if c["voice"]:
             i = len(inputs)
             inputs.append(["-i", str(show / c["voice"])])
-            echo = "aecho=0.8:0.7:180|360:0.35|0.2," if c["echo"] else ""
-            at = int(c["voice_at"] * 1000)
-            f.append(f"[{i}:a:0]aresample=48000,aformat=channel_layouts=stereo,{echo}volume={c['voice_volume']},adelay={at}|{at}[n{c['id']}]")
+            at, sid, source = int(c["voice_at"] * 1000), c["id"], f"[{i}:a:0]"
+            if c["effect"] == "sky":
+                f.append(f"{source}aresample=48000,asplit=3[dry{sid}][deep{sid}][far{sid}]")
+                f.append(f"[deep{sid}]asetrate=36000,aresample=48000,atempo=1.33333,lowpass=f=500,"
+                         f"volume=0.3[low{sid}]")
+                f.append(f"[far{sid}]adelay=140,highpass=f=300,lowpass=f=2500,volume=0.1[back{sid}]")
+                f.append(f"[dry{sid}][low{sid}][back{sid}]amix=inputs=3:duration=longest:normalize=0[sky{sid}]")
+                source = f"[sky{sid}]"
+                hums.append(f"equalizer=f=620:t=h:w=560:g=-12:enable='between(t,{c['voice_at']},"
+                            f"{c['voice_at'] + c['voice_seconds']:.2f})'")
+            f.append(f"{source}aresample=48000,aformat=channel_layouts=stereo,volume={c['voice_volume']},adelay={at}|{at}[n{c['id']}]")
             spoken.append(f"[n{c['id']}]")
     bed = "[scene]"
     if music:
@@ -131,6 +165,9 @@ def graph(cuts, show, music=None, length_of=seconds_of):
     if spoken:
         f.append(f"{''.join(spoken)}amix=inputs={len(spoken)}:duration=longest:normalize=0,apad,"
                  f"atrim=0:{total},asplit=2[voice][key]")
+        if hums:
+            f.append(f"{bed}{','.join(hums)}[thin]")
+            bed = "[thin]"
         f.append(f"{bed}[key]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=500[low]")
         f.append("[low][voice]amix=inputs=2:duration=first:normalize=0[mix]")
         bed = "[mix]"

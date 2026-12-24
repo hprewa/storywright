@@ -6,7 +6,7 @@
 The agent writes the story; this decides whether it fits. Each problem is one line naming the
 shot and what is wrong. Rules (SPEC.md, Part 1):
 
-- every shot has a unique id like s01, a length, a picture, and who appears in it;
+- every shot has a unique id like s01 (or s01b, for one added later), a length, a picture, and who appears in it;
 - a shot made by a video model (the default) is 1 to max_shot_seconds long and has a still
   prompt and a video prompt; a shot made in the edit ("made_in": "edit") needs neither;
 - narration fits its shot: at most max_words_per_second words a second, in every language the
@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 DEFAULTS = {"max_shot_seconds": 8, "max_words_per_second": 2.5, "tolerance": 0.10}
-SHOT_ID = re.compile(r"^s\d{2,3}$")
+SHOT_ID = re.compile(r"^s\d{2,3}[a-z]?$")
 MADE_IN = {"video", "edit"}
 
 

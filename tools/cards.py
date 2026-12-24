@@ -17,8 +17,8 @@ import episode  # noqa: E402
 
 def card(plan, shot):
     sheets = {c["id"]: c["sheet"] for c in plan["cast"]}
-    attach = [sheets[w] for w in shot.get("cast", [])]
-    attach += shot.get("still_refs", []) + plan.get("style_refs", [])
+    attach = shot.get("attach_only") or ([sheets[w] for w in shot.get("cast", [])] +
+                                         shot.get("still_refs", []) + plan.get("style_refs", []))
     attach = list(dict.fromkeys(attach)) or ["(none)"]
     style = plan["style"].strip()
     settings = plan.get("settings", {})

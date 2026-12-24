@@ -36,7 +36,7 @@ class Assemble(unittest.TestCase):
         for name in ("a.mp4", "b.mp4"):
             (self.show / name).write_bytes(b"x")
         self.voice("v.wav", 1.0)
-        self.cast = {"sky": {"id": "sky", "effect": "echo"}}
+        self.cast = {"sky": {"id": "sky", "effect": "sky"}}
 
     def voice(self, name, seconds):
         with wave.open(str(self.show / name), "wb") as w:
@@ -56,11 +56,29 @@ class Assemble(unittest.TestCase):
     def test_shots_and_lines_are_placed_in_order(self):
         cuts = self.cuts()
         self.assertEqual([c["start"] for c in cuts], [0, 2, 4])
-        self.assertEqual((cuts[0]["voice_at"], cuts[0]["echo"], cuts[2]["card"]), (0.35, True, "HI"))
+        self.assertEqual((cuts[0]["voice_at"], cuts[0]["effect"], cuts[2]["card"]), (0.35, "sky", "HI"))
 
     def test_a_missing_take_refuses(self):
         del self.takes["picks"]["shots"]["s02"]
         self.refuses("s02: no picked take")
+
+    def test_a_take_still_to_come_shows_as_a_card_only_in_a_review(self):
+        del self.takes["picks"]["shots"]["s02"]
+        self.assertEqual(self.cuts(review=True)[1]["card"], "s02 to come")
+
+    def test_a_card_can_carry_on_the_sound_of_a_shot(self):
+        self.plan["shots"][2]["sound_from"] = "s01"
+        self.assertEqual(self.cuts()[2]["sound"], "a.mp4")
+        self.plan["shots"][2]["sound_from"] = "s09"
+        self.refuses("no picked take for the sound of 's09'")
+
+    def test_a_shot_that_continues_the_last_has_no_dip_in_its_sound(self):
+        self.plan["shots"][1]["continues"] = True
+        f = assemble.graph(self.cuts(), self.show, length_of=lambda p: 2)[1]
+        first, second = (next(x for x in f.split(";") if x.endswith(f"[as0{n}]")) for n in (1, 2))
+        self.assertIn("afade=t=in", first)
+        self.assertNotIn("afade=t=out", first)
+        self.assertNotIn("afade=t=in", second)
 
     def test_an_unpicked_voice_refuses_but_can_be_reviewed(self):
         self.takes["picks"]["voices"] = {}
@@ -94,6 +112,8 @@ class Assemble(unittest.TestCase):
         def make():
             (ep / "takes.json").write_text(json.dumps(self.takes))
             return assemble.make(self.show, ep, "en", ep / "out.mp4")[1]
+        self.plan["shots"][2].update(sound_from="s01", card_at=0.3)
+        (ep / "episode.json").write_text(json.dumps(self.plan))
         self.assertEqual(make(), ["the picture is frozen at 3.0 s"])
         self.takes["picks"]["trims"] = {"s02": {"from": 0, "to": 1}}  # slowed to fill the shot
         self.assertEqual(make(), [])

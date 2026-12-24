@@ -97,7 +97,8 @@ def job(kind, show, ep, who):
     shot = next((s for s in plan["shots"] if s["id"] == who), None)
     if not shot or shot.get("made_in", "video") != "video":
         raise Refused(f"'{who}' is not a shot that needs a still")
-    refs = [cast[w]["sheet"] for w in shot.get("cast", [])] + shot.get("still_refs", []) + plan.get("style_refs", [])
+    refs = shot.get("attach_only") or ([cast[w]["sheet"] for w in shot.get("cast", [])] +
+                                       shot.get("still_refs", []) + plan.get("style_refs", []))
     prompt = (f"One single full-frame picture, not a reference sheet. {shot['still_prompt'].strip()} "
               f"{plan['style'].strip()}")
     return "stills", prompt, [show / r for r in dict.fromkeys(refs)], ep / "stills" / who
