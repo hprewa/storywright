@@ -23,7 +23,9 @@ while shots are still to come. Its header lists the picks it reads and the level
 4. Add the title and any cards (the shots marked `"made_in": "edit"`).
 5. Make the Shorts: the strongest 30 to 60 seconds, cropped to 9:16 around the action, with
    captions burned in and a last line that sends viewers to the full episode.
-6. Run the checks, then send Harsh the files.
+6. Look at every cut: the last frame of each shot beside the first frame of the next. Anyone in both must
+   be in the same place and face the same way. If not, take a shot out or put another scene between.
+7. Run the checks, then send Harsh the files.
 
 ## Rules
 

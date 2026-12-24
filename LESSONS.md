@@ -75,5 +75,8 @@ take teaches something new. Copied in part from Ludwright's animation lessons
 
 - **Two or three takes at most.** If a shot fails twice, rewrite the shot, not the prompt.
 - **Try at low resolution, finish at 1080p**, and only for shots that made the rough cut.
+- **Check every cut as well as every shot.** Two good shots of the same room jumped: a child lay on the bed
+  facing us, then sat with their back to us. Plan where each person is and which way they face from one
+  shot to the next, and look at both sides of every cut. (24 Dec)
 - **Every take gets a look before it's used.** One file in a batch of twelve was a duplicate, and
   one was the wrong shot.
