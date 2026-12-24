@@ -11,13 +11,18 @@ image, and never retries by itself. It refuses to start when:
 
 Every call is written to EPISODE_DIR/takes.json: step, id, file, model, version, cost. The file
 is named by try (cast/dadi_try1.png, EPISODE_DIR/stills/s01_try1.png), so nothing is overwritten.
+Several can run at once: the check of the budget and each write to takes.json are done under a lock.
+A cast entry may set "pose" (default "standing") and "sheet_note", which replaces the line that
+tells the model the attached character is someone else (for a younger version of them, say).
 A call that breaks off after it was sent is recorded at full price, since it may have been billed.
 
 The key: a session whose network adds it to requests needs nothing; otherwise set GEMINI_API_KEY.
 """
 
 import base64
+import contextlib
 import datetime
+import fcntl
 import json
 import os
 import sys
@@ -47,6 +52,20 @@ def load_takes(ep):
     return read(path) if path.exists() else {"calls": []}
 
 
+@contextlib.contextmanager
+def locked(ep):
+    """takes.json, read fresh and written back on leaving, with no other run in between."""
+    path = Path(ep) / "takes.json"
+    with open(Path(ep) / ".takes.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        takes = load_takes(ep)
+        yield takes
+        text = json.dumps(takes, indent=2, ensure_ascii=False) + "\n"
+        part = path.with_suffix(".part")
+        part.write_text(text, encoding="utf-8")
+        part.replace(path)
+
+
 def spent(takes):
     return sum(c["cost"] for c in takes["calls"])
 
@@ -64,10 +83,11 @@ def job(kind, show, ep, who):
             raise Refused(f"'{who}' is not in cast.json")
         c = cast[who]
         refs = read(show / "production.json").get("sheet_refs", [])
+        note = c.get("sheet_note", "do not draw the attached character.")
         prompt = (f"Character reference sheet for {c['name']}: {c['look']}. Draw this new character in "
-                  "exactly the same art style as the attached sheet; do not draw the attached character. "
+                  f"exactly the same art style as the attached sheet; {note} "
                   "Exactly four full-body views in a row: front, three-quarter, side and back, the same "
-                  "character, clothes and size in each, standing, on a plain light grey background. "
+                  f"character, clothes and size in each, {c.get('pose', 'standing')}, on a plain light grey background. "
                   "Flat cel-shaded cartoon, clean dark outline, one darker shade per colour, not a photo, "
                   "not realistic, no text, no labels.")
         return "cast", prompt, [show / r for r in refs], show / "cast" / who
@@ -125,49 +145,55 @@ def make(kind, show, ep, who, go=False, prices=None, transport=send):
     size = prod.get("image_size", "2k")
     cost = prices["image"]["per_image"][size]
     model = prices["image"]["model"].split()[0]
-    takes, limit = load_takes(ep), prod["budget_per_episode"]
-    if spent(takes) + cost > limit + 1e-9:
-        raise Refused(f"over budget: ${spent(takes):.2f} spent, this costs ${cost:.2f}, the budget is ${limit:.2f}")
+    limit = prod["budget_per_episode"]
+
+    def afford(takes):
+        if spent(takes) + cost > limit + 1e-9:
+            raise Refused(f"over budget: ${spent(takes):.2f} spent, this costs ${cost:.2f}, "
+                          f"the budget is ${limit:.2f}")
+
+    takes = load_takes(ep)
+    afford(takes)
     lines = [f"{step} {who}: {model}, {size}, ${cost:.3f}; ${spent(takes):.2f} of ${limit:.2f} spent so far",
              "attach: " + (", ".join(str(p) for p in attachments) or "(none)"), "prompt: " + prompt]
     if not go:
         return lines + ["not made: add --go to make it"]
 
-    n = 1 + sum(1 for c in takes["calls"] if c["step"] == step and c["id"] == who)
-    call = {"at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-            "step": step, "id": who, "try": n, "file": None, "model": model, "version": None,
-            "cost": cost, "status": "sent"}
-
-    def record():
-        ep.joinpath("takes.json").write_text(json.dumps(takes, indent=2, ensure_ascii=False) + "\n",
-                                             encoding="utf-8")
-
     body = request_body(prompt, attachments, plan_aspect(ep), size)
-    takes["calls"].append(call)
-    record()  # before sending, so a crash can't hide a paid call
+    with locked(ep) as takes:  # recorded before sending, so a crash can't hide a paid call
+        afford(takes)
+        n = 1 + sum(1 for c in takes["calls"] if c["step"] == step and c["id"] == who)
+        takes["calls"].append({
+            "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+            "step": step, "id": who, "try": n, "file": None, "model": model, "version": None,
+            "cost": cost, "status": "sent"})
+
+    def record(**changes):
+        with locked(ep) as takes:
+            next(c for c in takes["calls"]
+                 if (c["step"], c["id"], c["try"]) == (step, who, n)).update(changes)
+            return spent(takes)
+
     try:
         reply = transport(model, body)
     except urllib.error.HTTPError as e:
-        call.update(status=f"refused by the API: HTTP {e.code}", cost=0)
-        record()
+        record(status=f"refused by the API: HTTP {e.code}", cost=0)
         raise Refused(f"HTTP {e.code}: {e.read().decode(errors='replace')[:600]}") from None
     except (OSError, ValueError) as e:
-        call["status"] = f"broke off, counted at full price: {e}"
-        record()
-        raise Refused(call["status"]) from None
-    call.update(version=reply.get("modelVersion"), usage=reply.get("usageMetadata"))
+        why = f"broke off, counted at full price: {e}"
+        record(status=why)
+        raise Refused(why) from None
+    record(version=reply.get("modelVersion"), usage=reply.get("usageMetadata"))
     try:
         mime, data = image_in(reply)
     except Refused as e:
-        call["status"] = str(e)
-        record()
+        record(status=str(e))
         raise
     out = stem.with_name(f"{stem.name}_try{n}{EXT.get(mime, '.png')}")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(data)
-    call.update(status="ok", file=str(out.relative_to(show)) if out.is_relative_to(show) else str(out))
-    record()
-    return lines + [f"wrote {out} ({len(data) // 1024} KB); ${spent(takes):.2f} of ${limit:.2f} spent"]
+    total = record(status="ok", file=str(out.relative_to(show)) if out.is_relative_to(show) else str(out))
+    return lines + [f"wrote {out} ({len(data) // 1024} KB); ${total:.2f} of ${limit:.2f} spent"]
 
 
 def plan_aspect(ep):

@@ -6,8 +6,10 @@ import json
 import shutil
 import sys
 import tempfile
+import threading
 import unittest
 import urllib.error
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -96,6 +98,38 @@ class Images(unittest.TestCase):
         self.make()
         self.refuses("over budget")
         self.assertEqual(len(self.sent), 1)
+
+    def test_runs_at_once_keep_every_record_and_the_budget(self):
+        self.prod["budget_per_episode"] = 0.6  # room for four images at $0.134
+        self.write_prod(self.prod)
+        gate = threading.Barrier(4, timeout=5)
+
+        def transport(model, body):
+            gate.wait()  # all four are in flight together
+            return GOOD
+
+        def run(_):
+            try:
+                images.make("still", self.show, self.ep, "s01", go=True, transport=transport)
+                return "made"
+            except images.Refused as e:
+                return str(e)
+        with ThreadPoolExecutor(6) as pool:
+            got = list(pool.map(run, range(6)))
+        self.assertEqual(got.count("made"), 4)
+        self.assertEqual(sum("over budget" in g for g in got), 2)
+        self.assertEqual(sorted(c["try"] for c in self.calls()), [1, 2, 3, 4])
+        self.assertTrue(all(c["status"] == "ok" for c in self.calls()))
+
+    def test_a_sheet_can_set_its_pose(self):
+        cast = json.loads((self.show / "cast.json").read_text())
+        cast["cast"][0].update(pose="perched", sheet_note="A younger one.")
+        (self.show / "cast.json").write_text(json.dumps(cast))
+        self.make("sheet", "crow")
+        prompt = self.sent[0][1]["contents"][0]["parts"][-1]["text"]
+        self.assertIn("perched", prompt)
+        self.assertIn("A younger one.", prompt)
+        self.assertNotIn("do not draw the attached", prompt)
 
     def test_missing_sheet_refuses(self):
         (self.show / "cast" / "crow.png").unlink()
