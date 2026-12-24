@@ -47,5 +47,6 @@
 - [ ] 6.1 Spend limit set at the provider; key in the session environment only
 - [ ] 6.2 API route for narration (cheapest first), costs recorded in `takes.json`
 - [x] 6.3a `tools/images.py`: sheets and stills by API, within the budget (2026-12-24)
-- [ ] 6.3b API route for shots, then music
+- [x] 6.3b `tools/shots.py`: shots by API, from approved stills only (2026-12-24)
+- [ ] 6.3c API route for music
 - [ ] 6.4 One episode fully by API; real cost within 20% of the estimate

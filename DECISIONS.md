@@ -65,3 +65,6 @@ Append-only, newest at the bottom.
 - 2026-12-24: The image tool makes one image a call, only with --go, never retries by itself, and
   refuses when the spend recorded in takes.json plus this call is over the budget. Why: it spends
   real money; an estimate alone doesn't stop a loop or a run of bad tries.
+- 2026-12-24: The video step (tools/shots.py) only animates a still named under picks in takes.json,
+  and an agent adds one there only once Harsh has approved it. Why: "still first, then video" was a
+  rule to remember; now the tool checks it, before the step that costs most.

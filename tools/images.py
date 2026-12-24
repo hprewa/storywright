@@ -37,7 +37,8 @@ import episode  # noqa: E402
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
-EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
+EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp",
+       "video/mp4": ".mp4"}
 
 
 class Refused(Exception):
@@ -148,27 +149,32 @@ def make(kind, show, ep, who, go=False, prices=None, transport=send):
     cost = prices["image"]["per_image"][size]
     model = prices["image"]["model"].split()[0]
     limit = prod["budget_per_episode"]
-
-    def afford(takes):
-        if spent(takes) + cost > limit + 1e-9:
-            raise Refused(f"over budget: ${spent(takes):.2f} spent, this costs ${cost:.2f}, "
-                          f"the budget is ${limit:.2f}")
-
     takes = load_takes(ep)
-    afford(takes)
+    afford(takes, cost, limit)
     lines = [f"{step} {who}: {model}, {size}, ${cost:.3f}; ${spent(takes):.2f} of ${limit:.2f} spent so far",
              "attach: " + (", ".join(str(p) for p in attachments) or "(none)"), "prompt: " + prompt]
     if not go:
         return lines + ["not made: add --go to make it"]
-
     body = request_body(prompt, attachments, plan_aspect(ep), size)
+    return lines + [paid_call(show, ep, step, who, model, cost, limit, stem, "try",
+                              lambda: transport(model, body), image_in)]
+
+
+def afford(takes, cost, limit):
+    if spent(takes) + cost > limit + 1e-9:
+        raise Refused(f"over budget: ${spent(takes):.2f} spent, this costs ${cost:.2f}, "
+                      f"the budget is ${limit:.2f}")
+
+
+def paid_call(show, ep, step, who, model, cost, limit, stem, word, ask, find, **notes):
+    """Record one paid call, make it with `ask`, and save the file `find` takes from the reply."""
     with locked(ep) as takes:  # recorded before sending, so a crash can't hide a paid call
-        afford(takes)
+        afford(takes, cost, limit)
         n = 1 + sum(1 for c in takes["calls"] if c["step"] == step and c["id"] == who)
         takes["calls"].append({
             "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
             "step": step, "id": who, "try": n, "file": None, "model": model, "version": None,
-            "cost": cost, "status": "sent"})
+            "cost": cost, "status": "sent", **notes})
 
     def record(**changes):
         with locked(ep) as takes:
@@ -177,7 +183,7 @@ def make(kind, show, ep, who, go=False, prices=None, transport=send):
             return spent(takes)
 
     try:
-        reply = transport(model, body)
+        reply = ask()
     except urllib.error.HTTPError as e:
         record(status=f"refused by the API: HTTP {e.code}", cost=0)
         raise Refused(f"HTTP {e.code}: {e.read().decode(errors='replace')[:600]}") from None
@@ -185,17 +191,18 @@ def make(kind, show, ep, who, go=False, prices=None, transport=send):
         why = f"broke off, counted at full price: {e}"
         record(status=why)
         raise Refused(why) from None
-    record(version=reply.get("modelVersion"), usage=reply.get("usageMetadata"))
+    record(version=reply.get("modelVersion") or reply.get("model"),
+           usage=reply.get("usageMetadata") or reply.get("usage"))
     try:
-        mime, data = image_in(reply)
-    except Refused as e:
-        record(status=str(e))
+        mime, data = find(reply)
+    except (Refused, OSError) as e:
+        record(status=str(e), reply_id=reply.get("id"))
         raise
-    out = stem.with_name(f"{stem.name}_try{n}{EXT.get(mime, '.png')}")
+    out = stem.with_name(f"{stem.name}_{word}{n}{EXT.get(mime, '.bin')}")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(data)
     total = record(status="ok", file=str(out.relative_to(show)) if out.is_relative_to(show) else str(out))
-    return lines + [f"wrote {out} ({len(data) // 1024} KB); ${total:.2f} of ${limit:.2f} spent"]
+    return f"wrote {out} ({len(data) // 1024} KB); ${total:.2f} of ${limit:.2f} spent"
 
 
 def plan_aspect(ep):
