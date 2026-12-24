@@ -9,7 +9,9 @@ description: "Cut the picked takes into the episode with narration, music and ca
 **Out:** a 16:9 master, captions (SRT from the narration), and 9:16 Shorts of 30 to 60 seconds.
 For a platform that takes one language per upload (`launch.py uploads` says which), one master
 per language, each with that language's mix and captions.
-**Checked by:** a tool, built in Part 4 (SPEC.md): length within 5% of the plan, loudness near
+**Made by:** `python3 tools/assemble.py SHOW_DIR EPISODE_DIR LANG OUT.mp4`; add `--review` for a draft
+while shots are still to come. Its header lists the picks it reads and the levels a shot can set.
+**Checked by:** the same tool: length within 5% of the plan, loudness near
 -14 LUFS, no black or frozen stretch over half a second.
 **Approved by:** Harsh, on the master and each Short.
 

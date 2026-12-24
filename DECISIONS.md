@@ -68,3 +68,14 @@ Append-only, newest at the bottom.
 - 2026-12-24: The video step (tools/shots.py) only animates a still named under picks in takes.json,
   and an agent adds one there only once Harsh has approved it. Why: "still first, then video" was a
   rule to remember; now the tool checks it, before the step that costs most.
+- 2026-12-24: The voice step logs the exact words of every recording, and the edit refuses one whose
+  words are no longer the plan's. Why: a script changed after its lines were recorded, and the old
+  lines still fitted their shots, so nothing else would have noticed them in the cut.
+- 2026-12-24: The edit can make a draft before every shot is filmed (`--review`): a missing shot shows
+  as its newest still, or a card, marked "to come". Without it a missing take refuses. Why: the story,
+  the voices and the sound can be judged early, and a draft can't pass for the finished cut.
+- 2026-12-24: Two voices over one take are two shots of that take ("continues"), not two lines in one
+  shot. Why: one line and one speaker per shot keeps the word count, captions and retakes simple.
+- 2026-12-24: A grand voice ("effect": "sky") keeps its words dry: the weight is a quiet lower copy
+  underneath, the echo is short and far below. Why: with the echo on the words, speech recognisers
+  misheard them; the same recording without it was heard word for word.

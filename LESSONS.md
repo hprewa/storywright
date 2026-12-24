@@ -25,6 +25,10 @@ take teaches something new. Copied in part from Ludwright's animation lessons
   had his eyes shut. (24 Dec)
 - **Make the first still of a place, then attach it** to every later shot there. The room matched down
   to the pots on the shelf. (24 Dec)
+- **The sheet doesn't carry every part.** With the sheet attached but the hair bun and feather not
+  named, a still came back without them. Name each one in the prompt as well. (24 Dec)
+- **Say "nothing modern".** Asked for lamplight in an ancient hut, the model hung glass lanterns. On a
+  plain wall a slip like that can be painted out for nothing; check the background first. (24 Dec)
 - **Edit one view at a time.** An edit asked of a whole sheet came back unchanged.
 
 ## Shots (the video model)
@@ -42,9 +46,23 @@ take teaches something new. Copied in part from Ludwright's animation lessons
   model grew two huge new towers. For buildings, hold the camera and move the weather. (24 Dec)
 - **It can add jewellery to a character** halfway through. Say what stays bare "exactly as in the first
   frame, for the whole shot". (24 Dec)
+- **Keep hands clear of things.** A hand reaching into a pot was drawn passing through it, in both
+  takes. Film the moment after: the hand already out, away from the pot. (24 Dec)
 - **"No dialogue"** in every prompt, unless a line is meant; narration is recorded separately so
   the voice never changes.
 - **No words in the picture.** Titles, captions and logos go in during the edit.
+
+## Voices (the speech model)
+
+- **Check every take with a speech recogniser, better two.** They hear a swallowed word or a slurred
+  name that a script on screen hides. Check the finished mix the same way. (24 Dec)
+- **Echo hides words.** See the "sky" effect in `tools/assemble.py` for weight without it. (24 Dec)
+- **Give a name in its own script** as well as spelled by sound: the model says it more truly. (24 Dec)
+- **Listen for a name that lands near a rude word** in another language. Take it again, or reword the
+  line so the name isn't last. (24 Dec)
+- **Trim the silence before asking for a faster read.** Asked for "about four seconds", the model still
+  took five; half a second of that was quiet. (24 Dec)
+- **Ten recordings a minute** is the first paid tier's limit; more are refused, at no cost. (24 Dec)
 
 ## Working
 

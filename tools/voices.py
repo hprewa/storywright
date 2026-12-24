@@ -15,6 +15,7 @@ another voice, saved apart as EPISODE_DIR/audio/samples/<who>_<lang>_<voice>_tak
 are EPISODE_DIR/audio/<lang>/s01_take1.wav. The budget, cost log and refusals are those of images.py.
 """
 
+import array
 import base64
 import io
 import json
@@ -52,10 +53,22 @@ def audio_in(reply):
 
 
 def length(data):
-    """Seconds of sound, counted from the bytes there (a streamed header can state a wrong length)."""
+    """Seconds until the last word ends; quiet after it doesn't count.
+
+    Counted from the bytes there, since a streamed header can state a wrong length."""
     with wave.open(io.BytesIO(data), "rb") as w:
-        frame = w.getnchannels() * w.getsampwidth()
-        return len(w.readframes(w.getnframes())) / frame / w.getframerate()
+        frame, rate = w.getnchannels() * w.getsampwidth(), w.getframerate()
+        sound, wide = w.readframes(w.getnframes()), w.getsampwidth() == 2
+    whole = len(sound) / frame / rate
+    if not wide or not sound:
+        return whole
+    samples = array.array("h", sound[:len(sound) // 2 * 2])
+    if sys.byteorder == "big":
+        samples.byteswap()
+    step = max(1, rate * frame // 200)  # a hundredth of a second
+    loud = [max(map(abs, samples[i:i + step])) for i in range(0, len(samples), step)]
+    last = max((i for i, v in enumerate(loud) if v > max(loud) * 0.02), default=None)
+    return whole if last is None else min(whole, (last + 1) * step * 2 / frame / rate)
 
 
 def lines_of(plan, ids, lang):
@@ -137,7 +150,7 @@ def make(show, ep, ids, lang, voice=None, go=False, prices=None, transport=shots
         return mime, data
 
     done = images.paid_call(show, ep, "narration", label, sp["model"], cost, limit, stem, "take",
-                            lambda: transport(body), find, price=price, voice=name)
+                            lambda: transport(body), find, price=price, voice=name, words=text)
     got = fits["seconds"]
     verdict = "fits" if got <= secs else f"TOO LONG by {got - secs:.1f} s"
     return out + [f"{done}; {got:g} s of {secs:g} s: {verdict}"]

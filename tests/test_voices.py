@@ -59,6 +59,7 @@ class Voices(unittest.TestCase):
         self.assertTrue((self.ep / "audio" / "en" / "s01_take1.wav").read_bytes().startswith(b"RIFF"))
         call = images.load_takes(self.ep)["calls"][0]
         self.assertEqual((call["voice"], call["cost"], call["status"]), ("Kore", 0.0009, "ok"))
+        self.assertEqual(call["words"], self.plan["shots"][0]["narration"]["en"])
         part = self.sent[0]["input"][0]
         self.assertEqual(part["text"], self.plan["shots"][0]["narration"]["en"])  # only words are spoken
         self.assertIn("crow = kroh", part["annotations"][0]["style"])
@@ -66,6 +67,18 @@ class Voices(unittest.TestCase):
 
     def test_a_line_that_runs_past_its_shot_is_reported(self):
         self.assertIn("TOO LONG by 1.5 s", self.make(seconds=7.5))
+
+    def test_quiet_after_the_last_word_does_not_count(self):
+        def wav(seconds, quiet):
+            out = voices.io.BytesIO()
+            with voices.wave.open(out, "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(24000)
+                w.writeframes(b"\x00\x20\x00\xe0" * int(12000 * seconds) + b"\x10\x00" * int(24000 * quiet))
+            return out.getvalue()
+        self.assertAlmostEqual(voices.length(wav(2, 0.5)), 2, places=2)
+        self.assertAlmostEqual(voices.length(wav(2, 0)), 2, places=2)
 
     def test_a_sample_is_kept_apart_from_the_takes(self):
         self.assertIn("of 13 s: fits", self.make("s01+s02", voice="Leda"))

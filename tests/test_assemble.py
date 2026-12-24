@@ -58,6 +58,18 @@ class Assemble(unittest.TestCase):
         self.assertEqual([c["start"] for c in cuts], [0, 2, 4])
         self.assertEqual((cuts[0]["voice_at"], cuts[0]["effect"], cuts[2]["card"]), (0.35, "sky", "HI"))
 
+    def test_a_line_and_a_title_can_be_timed_by_hand(self):
+        self.plan["shots"][0]["voice_at"] = 0.8
+        self.assertEqual(self.cuts()[0]["voice_at"], 0.8)
+        self.plan["shots"][0]["voice_at"] = 1.7  # too late for a one-second line in two seconds
+        self.assertEqual(self.cuts()[0]["voice_at"], 1.0)
+        self.assertIn("fade=t=out:st=0.30", assemble.graph(self.cuts(), self.show, length_of=lambda p: 2)[1])
+        self.plan["shots"][2]["card_at"] = 0.4
+        title = next(x for x in assemble.graph(self.cuts(), self.show, length_of=lambda p: 2)[1].split(";")
+                     if x.endswith("[vs03]"))
+        self.assertIn("fade=t=in:st=0.4", title)
+        self.assertNotIn("t=out", title)  # it stays to the last frame
+
     def test_a_missing_take_refuses(self):
         del self.takes["picks"]["shots"]["s02"]
         self.refuses("s02: no picked take")
@@ -65,6 +77,10 @@ class Assemble(unittest.TestCase):
     def test_a_take_still_to_come_shows_as_a_card_only_in_a_review(self):
         del self.takes["picks"]["shots"]["s02"]
         self.assertEqual(self.cuts(review=True)[1]["card"], "s02 to come")
+        self.refuses("s02: no picked take")
+        (self.show / "still.jpg").write_bytes(b"x")
+        self.takes["calls"] = [{"step": "stills", "id": "s02", "status": "ok", "file": "still.jpg"}]
+        self.assertEqual(self.cuts(review=True)[1]["still"], "still.jpg")
 
     def test_a_card_can_carry_on_the_sound_of_a_shot(self):
         self.plan["shots"][2]["sound_from"] = "s01"
@@ -87,6 +103,20 @@ class Assemble(unittest.TestCase):
                                for f in ("v.wav", "long.wav")]
         self.refuses("s01: no picked voice")
         self.assertEqual(self.cuts(review=True)[0]["voice"], "v.wav")  # the newest one is too long
+
+    def test_a_recording_of_old_words_is_never_used(self):
+        self.takes["calls"] = [{"step": "narration", "id": "s01_en", "status": "ok", "file": "v.wav",
+                                "words": "one two"}]
+        self.cuts()
+        self.takes["calls"][0]["words"] = "an older line"
+        self.refuses("s01: its picked voice says other words than the plan")
+        self.takes["picks"]["voices"] = {}
+        self.refuses("s01: no picked voice", review=True)
+
+    def test_the_scene_drops_only_under_a_voice_from_the_sky(self):
+        self.assertIn("[low9]", assemble.graph(self.cuts(), self.show, length_of=lambda p: 2)[1])
+        self.cast["sky"].pop("effect")
+        self.assertNotIn("[low9]", assemble.graph(self.cuts(), self.show, length_of=lambda p: 2)[1])
 
     def test_a_line_past_its_shot_refuses(self):
         self.voice("v.wav", 2.5)
@@ -123,6 +153,10 @@ class Assemble(unittest.TestCase):
         wrong = " / ".join(assemble.faults(quiet, cuts))
         self.assertIn("3.0 s long; the plan says 5 s", wrong)
         self.assertIn("loudness", wrong)
+        black = self.show / "black.mp4"
+        run("-f", "lavfi", "-i", "color=black:s=320x180:r=24:d=5", "-i", str(ep / "out.mp4"), "-map", "0:v",
+            "-map", "1:a", "-pix_fmt", "yuv420p", str(black))
+        self.assertIn("the picture is black at 0.0 s", assemble.faults(black, cuts))
 
 
 if __name__ == "__main__":

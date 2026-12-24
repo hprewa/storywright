@@ -27,9 +27,13 @@
 - [ ] 3b.3 Primary-language narration approved; music and effects track made
 
 ## Part 4: assemble
-- [ ] 4.1 Assemble tool: master and 9:16 crop
-- [ ] 4.2 Length, loudness and black-frame checks
+- [x] 4.1 `tools/assemble.py`: the 16:9 master, and a marked draft before every shot is filmed (2026-12-24)
+- [ ] 4.1b 9:16 crop for Shorts, with captions
+- [x] 4.2 Length, loudness, black-frame and frozen-picture checks, each shown failing (2026-12-24)
 - [ ] 4.3 Episode and two Shorts approved
+- [ ] 4.4 Speech check: a recogniser hears every word of the finished mix (by hand on the first episode)
+- [ ] 4.5 Game export: the picture with effects and no narration as .ogv, one full-length narration (.ogg)
+      and captions (.srt) per language
 
 ## Part 5: publish
 - [ ] 5.1 Publish package and checklist

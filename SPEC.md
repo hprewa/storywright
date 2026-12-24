@@ -101,7 +101,8 @@ Each part has "done when" criteria. "Looks fine" does not move it forward.
 ### Part 3b: audio
 - Skill `audio`: narration per language (a text-to-speech model with the show's chosen voice,
   or a person reading), a music-and-effects track shared by all languages, and a mix per
-  language. `tools/narration.py` writes each language's timed script and captions.
+  language. `tools/narration.py` writes each language's timed script and captions;
+  `tools/voices.py` records the lines and `tools/music.py` the music, on the API route.
 - **Done when:** the first episode has a narration track in its primary language that Harsh has
   listened to and approved, with every line ending inside its shot.
 
@@ -109,8 +110,8 @@ Each part has "done when" criteria. "Looks fine" does not move it forward.
 - Skill `assemble`: ffmpeg cut from `episode.json` and `takes.json`: trims, cross-fades, the
   narration track, a music bed ducked under the voice, captions from the narration, a 16:9 master
   and a 9:16 crop for Shorts.
-- Checks: length within 5% of the plan, loudness near -14 LUFS, no black or frozen stretch longer
-  than half a second.
+- Checks (in `tools/assemble.py`): length within 5% of the plan, loudness near -14 LUFS, no black or
+  frozen stretch longer than half a second, every line inside its shot and saying the plan's words.
 - **Done when:** the first episode's master and two Shorts pass the checks and Harsh approves them.
 
 ### Part 5: publish

@@ -10,7 +10,8 @@ language, how to say the names), and the picked takes (their own ambience).
 **Out:** for each language a narration track and a final mix; one music-and-effects track
 shared by every language; captions per language.
 **Made by:** `python3 tools/narration.py episodes/NN-slug/episode.json episodes/NN-slug/audio/`
-for the timed scripts and captions; the voice, music and mix steps below.
+for the timed scripts and captions; `tools/voices.py` and `tools/music.py` on the API route; the mix is
+`tools/assemble.py`.
 **Approved by:** Harsh, by listening to each language's narration before the mix.
 
 ## Routes
@@ -46,7 +47,7 @@ Keep them apart until the last step, so changing a language never means re-mixin
    platform. Record its source and licence in `takes.json`.
 5. **Effects.** Keep the takes' own ambience; add effects only where a shot is silent.
 6. **Mix:** narration on top, the music ducked under it, the whole episode near -14 LUFS.
-   The check comes with the assemble tool (SPEC.md, Part 4).
+   `tools/assemble.py` checks it.
 
 ## Languages
 
