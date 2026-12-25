@@ -55,6 +55,10 @@ take teaches something new. Copied in part from Ludwright's animation lessons
   necklace, bangles and forehead mark of a thousand paintings, however the prompt was worded: forbidding them and
   never mentioning them both failed, and so did an edit of the finished take. A clean picture for the exact last
   frame as well as the first (`ends` in `tools/shots.py`) stopped it, in all three shots tried. (25 Dec)
+- **A giant shrinks to fit the picture.** Asked to stand up, it came back a third smaller, in the take and again in a
+  still that asked for its legs "exactly as big as they are". Asking for less worked: the body stays where it is, cut
+  off by the edge, and only the neck and head move. Its sheet was left out, since that shows the whole figure. With
+  that picture as the exact last frame, the next take held the size. (25 Dec)
 - **Put the last frame far from the first.** With two poses close together, a great leap came back as a small hop.
   (25 Dec)
 - **Say what the shot before left behind.** A door that was shut in one shot stood open in the next. (25 Dec)
