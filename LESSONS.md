@@ -85,6 +85,9 @@ take teaches something new. Copied in part from Ludwright's animation lessons
   `--audio-driver Dummy`) and can record each sound bus. Compare the recordings, not the clocks: that sound
   driver runs slow, a virtual sound card adds a delay of its own, and saving a screenshot stalls the
   picture. (25 Dec)
+- **Test a browser game in a browser, slowed down.** On the desktop all was well. In the browser build a slow
+  machine broke up the picture's own sound, a stall of a second left the voice that far ahead, and a start
+  without a tap left it seconds behind. The assemble skill has the cure for each. (25 Dec)
 - **A cut sounds sudden before it looks sudden.** Let each scene's sound run on under the next, and leave
   about a second between two lines that sit on either side of a change of place. (25 Dec)
 - **Plan the transitions before filming, and film a second more than the shot needs.** A dissolve uses film

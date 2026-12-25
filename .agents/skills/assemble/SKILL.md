@@ -34,7 +34,28 @@ and a file that phones play.
    be in the same place and face the same way. If not, take a shot out or put another scene between.
 7. Run the checks, then send Harsh the files.
 8. For a game, once the cut is approved, make its files in every language it has, with ffmpeg 8 or newer.
-   Play them in the engine itself before handing them over.
+   Play them in the engine itself, in the kind of build players get, before handing them over (see "In a
+   Godot game").
+
+## In a Godot game
+
+- Start the picture (VideoStreamPlayer) and the narration (AudioStreamPlayer) in the same frame, both at full
+  volume, and in a browser from a tap or a key: until the player touches the page it holds the voice back.
+- The picture moves by the game's frames, the voice by the clock. Load the next level before the film, and
+  bring the voice back to the picture if the game stalls:
+
+      var before := 0
+      var stalled := false
+
+      func _process(_delta: float) -> void:
+          var now := Time.get_ticks_msec()
+          if stalled:
+              voice.seek(film.stream_position)
+          stalled = film.is_playing() and now - before > 130
+          before = now
+
+- For a browser game set `audio/driver/output_latency.web` to 150 in the project settings. At the usual 50 the
+  picture's own sound breaks up on a slow device.
 
 ## Rules
 

@@ -14,7 +14,8 @@ name every language the game has, and make all the files again when one is added
 and the others' lines are brought to it.
 
 Godot moves a video by the game's frames and its sound by the clock, so if the game stalls while the film plays
-(loading a level, say), the picture stays behind from then on. Load first, or in the background.
+(loading a level, say), the picture stays behind from then on. The assemble skill says how a game keeps them
+together, and what a browser needs.
 
 The picture is Ogg Theora with Vorbis sound, the only video Godot plays without an add-on, made with the
 settings in its docs ("Playing videos"). Those docs also say to use a daily build of ffmpeg for it.
