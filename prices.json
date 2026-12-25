@@ -1,11 +1,11 @@
 {
-  "as_of": "2026-12-24",
+  "as_of": "2026-12-25",
   "currency": "USD",
   "note": "Prices change. Refresh each entry from Google's own pricing page before a budget decision rests on it, and update as_of.",
   "image": {
-    "model": "gemini-3-pro-image (Nano Banana Pro)",
-    "per_image": {"1k": 0.134, "2k": 0.134, "4k": 0.24},
-    "source": "https://aistudio.google.com/docs/models/gemini-3-pro-image"
+    "model": "gemini-nano-banana-3 (Nano Banana 3)",
+    "per_image": {"1k": 0.0336, "2k": 0.0504, "4k": 0.113},
+    "source": "https://aistudio.google.com/docs/models/gemini-nano-banana-3"
   },
   "video": {
     "model": "gemini-omni-1.2-flash",

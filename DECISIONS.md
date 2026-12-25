@@ -117,3 +117,6 @@ Append-only, newest at the bottom.
   look (a game's art) has to stay as it is.
 - 2026-12-25: Faces, or a pose with the wings spread, are a second picture made from the first, not more figures
   on one sheet. Why: a sheet of eight poses came back with four of them wrong.
+- 2026-12-25: Pictures by API use Nano Banana 3, not Nano Banana Pro, and the tests carry a price list of their own.
+  Why: it is Google's newer image model at well under half the price ($0.05 against $0.13 at 2K). Four tests had
+  yesterday's price baked in, so refreshing a price looked like a fault.

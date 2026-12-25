@@ -14,8 +14,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+import budget  # noqa: E402
 import cards  # noqa: E402
 import images  # noqa: E402
+
+budget.PRICES = ROOT / "tests" / "prices.json"  # fixed, so refreshing a price can't change what these show
 
 PIXELS = b"not really a picture"
 

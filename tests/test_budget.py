@@ -16,7 +16,8 @@ def load(name):
     return json.loads((EXAMPLE / name).read_text(encoding="utf-8"))
 
 
-PRICES = json.loads((ROOT / "prices.json").read_text(encoding="utf-8"))
+PRICES = json.loads((ROOT / "tests" / "prices.json").read_text(encoding="utf-8"))  # a list that never changes
+REAL = json.loads((ROOT / "prices.json").read_text(encoding="utf-8"))
 
 
 def costs(prod=None, launch=None):
@@ -25,7 +26,7 @@ def costs(prod=None, launch=None):
 
 
 class Sums(unittest.TestCase):
-    """Worked by hand from prices.json: 4 video shots of 6, 7, 8 and 7 s (28 s), 32 s narrated."""
+    """Worked by hand from tests/prices.json: 4 video shots of 6, 7, 8 and 7 s (28 s), 32 s narrated."""
 
     def test_stills(self):
         self.assertAlmostEqual(costs()["stills"], 8 * 0.134, places=4)
@@ -82,10 +83,15 @@ class OverBudget(unittest.TestCase):
 
 class PricesFile(unittest.TestCase):
     def test_every_price_has_a_source_and_date(self):
-        self.assertRegex(PRICES["as_of"], r"^\d{4}-\d{2}-\d{2}$")
+        self.assertRegex(REAL["as_of"], r"^\d{4}-\d{2}-\d{2}$")
         for key in ("image", "video", "speech", "music"):
-            self.assertTrue(PRICES[key].get("source"), key)
-            self.assertTrue(PRICES[key].get("model"), key)
+            self.assertTrue(REAL[key].get("source"), key)
+            self.assertTrue(REAL[key].get("model"), key)
+
+    def test_the_real_list_prices_an_episode(self):
+        self.assertEqual(budget.problems(load("production.json"), REAL), [])
+        rows = budget.estimate(load("production.json"), load("episode.json"), REAL)
+        self.assertTrue(all(cost > 0 for step, _, cost, _ in rows if step != "cast"), rows)
 
 
 if __name__ == "__main__":
