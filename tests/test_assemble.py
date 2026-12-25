@@ -168,6 +168,29 @@ class Assemble(unittest.TestCase):
         self.assertIn("volume=1.7,adelay=350|350", f)
         self.assertIn("volume='0.35*(1+(2.2-1)*clip((t-4.0)*2", f)
 
+    def test_the_plan_sets_how_the_music_sits(self):
+        f = assemble.graph(self.cuts(), self.show, "m.mp3", length_of=lambda p: 2)[1]
+        self.assertIn("volume='0.35':eval=frame,afade=t=in:d=1.5,afade=t=out:st=3:d=2[music]", f)  # under a narrator
+        self.plan["music_mix"] = {"volume": 0.8, "fade_in": 0, "fade_out": 0.5}
+        f = assemble.graph(self.cuts(), self.show, "m.mp3", length_of=lambda p: 2)[1]
+        self.assertIn("volume='0.8':eval=frame,afade=t=out:st=4.5:d=0.5[music]", f)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_a_sound_effect_lands_when_the_plan_says(self):
+        for shot in self.plan["shots"][:2]:
+            shot["ambience"] = 0  # so that only the effect is heard
+        del self.plan["shots"][0]["narration"]
+        self.plan["shots"][1]["sounds"] = [{"file": "hit.wav", "at": 0.5, "volume": 0.6}]
+        self.refuses("s02: no sound file 'hit.wav'")
+        run("-f", "lavfi", "-i", "sine=f=300:d=0.25", str(self.show / "hit.wav"))
+        out, _ = self.film({n: "testsrc=s=320x180:r=24:d=2,format=yuv420p" + MARKED for n in ("a.mp4", "b.mp4")})
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-ac", "1", "-ar", "1000", "-f", "s16le", "-"],
+                             capture_output=True, check=True).stdout
+        loud = [i / 1000 for i, x in enumerate(memoryview(raw).cast("h")) if abs(x) > 1500]
+        self.assertAlmostEqual(loud[0], 2.5, delta=0.03)
+        self.assertAlmostEqual(loud[-1], 2.75, delta=0.03)
+        self.assertIn("volume=0.6,", assemble.graph(self.cuts(), self.show, length_of=lambda p: 2)[1])
+
     @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
     def test_a_whole_cut_passes_and_a_bad_one_is_caught(self):
         for name, seconds in (("a.mp4", 2), ("b.mp4", 1)):  # b is short: its last frame has to hold

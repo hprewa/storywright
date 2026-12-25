@@ -22,7 +22,10 @@ shot and what is wrong. Rules (SPEC.md, Part 1):
 - a shot's "speaker" (who voices its line, off screen) is "narrator" or a cast member;
 - "film_seconds", how long to film it, is at least the shot's length and at most one generation;
   "video_refs" (whose sheets go with the start still) names cast the shot shows; and "move", an
-  action a person films for the shot to copy, says "who" makes it on screen and what to "do".
+  action a person films for the shot to copy, says "who" makes it on screen and what to "do";
+- each of a shot's "sounds" (its effects) has a "file", when it starts ("at", in seconds from the cut;
+  it may ring on past the shot's end) and, if not as recorded, a "volume";
+- "music_mix" (how the music sits) sets any of "volume", "fade_in" and "fade_out", each 0 or more.
 """
 
 import json
@@ -92,6 +95,20 @@ def transition_problems(shots):
     return out
 
 
+def sound_problems(shot, secs):
+    """What is wrong with a shot's sound effects, as lines of text."""
+    out, sid = [], shot.get("id")
+    for s in shot.get("sounds", []):
+        name, at = s.get("file"), s.get("at")
+        if not name:
+            out.append(f"{sid}: a sound needs a 'file'")
+        elif not isinstance(at, (int, float)) or not 0 <= at < secs:
+            out.append(f"{sid}: the sound '{name}' must start from 0 to {secs:g} s")
+        elif s.get("volume", 1) < 0:
+            out.append(f"{sid}: the sound '{name}' has a volume below 0")
+    return out
+
+
 def problems(plan):
     """Every reason `plan` (a parsed episode.json) is not ready, as lines of text."""
     out = []
@@ -112,6 +129,11 @@ def problems(plan):
         if "no dialogue" not in style.lower():
             out.append("the style line must ask for 'no dialogue' (voices come from the audio step; "
                        "no one speaks on screen)")
+    for key, value in plan.get("music_mix", {}).items():
+        if key not in ("volume", "fade_in", "fade_out"):
+            out.append(f"music_mix has '{key}'; it takes volume, fade_in and fade_out")
+        elif not isinstance(value, (int, float)) or value < 0:
+            out.append(f"music_mix: {key} must be 0 or more")
     cast = {c.get("id") for c in plan["cast"] if isinstance(c, dict)}
     for c in plan["cast"]:
         if not isinstance(c, dict) or not c.get("id") or not c.get("sheet"):
@@ -157,6 +179,7 @@ def problems(plan):
             out.append(f"{sid}: film_seconds must be from {secs:g} to {rules['max_shot_seconds']:g}")
         if "move" in shot and not all(str(shot["move"].get(k) or "").strip() for k in ("who", "do")):
             out.append(f"{sid}: a move needs 'who' and 'do'")
+        out += sound_problems(shot, secs)
         speaker = shot.get("speaker", "narrator")
         if speaker != "narrator" and speaker not in cast:
             out.append(f"{sid}: speaker '{speaker}' must be 'narrator' or in the cast")

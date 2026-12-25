@@ -6,7 +6,7 @@ It reads episode.json for the order and lengths, and takes.json for what was pic
   picks.shots    {"s01": "path"}            the take for each shot made by a video model
   picks.voices   {"en": {"s01": "path"}}    the recording of each line
   picks.trims    {"s01": {"from": 0, "to": 4.7}}   the good part of a take, retimed to the shot
-  picks.music    "path"                     optional: looped under everything
+  picks.music    "path"                     optional: looped under everything, as "music_mix" in episode.json says
 Paths are relative to SHOW_DIR. --review fills a voice nobody has picked yet with the newest
 recording that fits, so a cut can be watched before its voices are approved.
 
@@ -22,6 +22,10 @@ seconds, if not just after the cut), and "continues": true when it goes straight
 the same take, so the two play as one, with no join in picture or sound. A shot made in the edit can have a
 "card" (the words on a black title card), "card_at" (when they appear, in seconds; they then stay to the last
 frame) and "sound_from" (a shot whose sound rises under it, full as the words appear, and runs to its end).
+The plan's "music_mix" sets how the music sits: "volume" (0.35 of its own, to stay under a narrator), "fade_in"
+(1.5 s) and "fade_out" (2 s).
+A shot's "sounds" are its effects: [{"file": "path", "at": 0.5, "volume": 1}], each heard from that many
+seconds after the cut until it ends, on into the next shots if it is long.
 A cast member's "effect": "sky" keeps their words dry and clear, with a quiet lower copy under them and
 a short, quiet echo behind; while they speak the scene drops 9 dB and its hum (350 to 900 Hz) is
 thinned. Sound under any voice is lowered while it speaks. --review also shows a shot whose take is
@@ -54,6 +58,7 @@ OVERLAP = 1.0  # seconds that two scenes' sounds share at a cut
 SLOWEST = 0.8  # how far a take may be slowed to cover its transitions
 PLAYS = ["h264", "yuv420p", "aac"]  # what every phone and browser opens
 COLOURS = ("color_range", "color_space", "color_transfer", "color_primaries")  # how a file marks its colours
+MUSIC = {"volume": 0.35, "fade_in": 1.5, "fade_out": 2}  # how it sits, unless the plan's "music_mix" says otherwise
 EDGES = (0.1, 0.03)  # left out at the start of a take's sound (a model's starts a blink late), and at its end
 
 
@@ -91,7 +96,9 @@ def cutting_list(show, plan, takes, cast, lang, review=False):
                 "card_at": shot.get("card_at", 0), "sound": None, "still": None, "pending": False,
                 "continues": bool(shot.get("continues")), "transition": episode.transition(shot),
                 "head": 0, "tail": 0, "rise": 0, "sink": 0, "early": 0, "late": 0,
-                "take": None, "voice": None, "effect": None, "trim": picks.get("trims", {}).get(sid)}
+                "sounds": shot.get("sounds", []), "mix": {**MUSIC, **plan.get("music_mix", {})},
+                "take": None, "voice": None, "effect": None,
+                "trim": picks.get("trims", {}).get(sid)}
         t += secs
         if shot.get("made_in", "video") == "video":
             item["take"] = picks.get("shots", {}).get(sid)
@@ -105,6 +112,7 @@ def cutting_list(show, plan, takes, cast, lang, review=False):
             item["trim"] = picks.get("trims", {}).get(other)
             if not item["sound"] or not (show / item["sound"]).is_file():
                 missing.append(f"{sid}: no picked take for the sound of '{other}'")
+        missing += [f"{sid}: no sound file '{s['file']}'" for s in item["sounds"] if not (show / s["file"]).is_file()]
         words = episode.narration(shot, lang, primary).strip() or shot.get("wordless")
         if words:
             item["voice"] = picks.get("voices", {}).get(lang, {}).get(sid)
@@ -250,16 +258,25 @@ def scenes(cuts, show, music=None, length_of=seconds_of, marks=""):
             pictures.append(f"[x{sid}]")
         pictures.append(f"[on_{sid}]")
     f.append(f"{''.join(pictures)}concat=n={len(pictures)}:v=1:a=0,format=yuv420p[v]")
+    for c in cuts:
+        for s in c["sounds"]:
+            i = len(inputs)
+            inputs.append(["-i", str(show / s["file"])])
+            sounds.append(f"[{i}:a:0]aresample={RATE},aformat=channel_layouts=stereo,volume={s.get('volume', 1)},"
+                          f"adelay={round((c['start'] + s['at']) * RATE)}S:all=1[fx{i}]")
+            heard.append(f"[fx{i}]")
     bed = "[scene]" if music else "[bed]"
     sounds.append(f"{''.join(heard)}amix=inputs={len(heard)}:duration=first:normalize=0{bed}")
     if music:
-        i = len(inputs)
-        level = "0.35" + "".join(  # each change eases in and out over half a second
+        i, mix = len(inputs), cuts[0]["mix"]
+        level = f"{mix['volume']:g}" + "".join(  # each change eases in and out over half a second
             f"*(1+({c['music_volume']}-1)*clip((t-{c['start']})*2,0,1)*clip(({c['start'] + c['seconds']}-t)*2,0,1))"
             for c in cuts if c["music_volume"] != 1)
         inputs.append(["-stream_loop", "-1", "-i", str(show / music)])
+        fades = (f",afade=t=in:d={mix['fade_in']:g}" if mix["fade_in"] else "") + (
+            f",afade=t=out:st={total - mix['fade_out']:g}:d={mix['fade_out']:g}" if mix["fade_out"] else "")
         sounds.append(f"[{i}:a:0]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{total},"
-                      f"volume='{level}':eval=frame,afade=t=in:d=1.5,afade=t=out:st={total - 2}:d=2[music]")
+                      f"volume='{level}':eval=frame{fades}[music]")
         sounds.append("[scene][music]amix=inputs=2:duration=first:normalize=0[bed]")
     return inputs, f, sounds
 

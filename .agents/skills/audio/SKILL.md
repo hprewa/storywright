@@ -48,8 +48,12 @@ A game takes the first two as they are and plays them together: `tools/gamefiles
    pronunciation notes, not by changing the words.
 4. **Music.** A licensed bed: generated (a music model) or from a library that allows it on the
    platform. Record its source and licence in `takes.json`.
-5. **Effects.** Keep the takes' own ambience; add effects only where a shot is silent.
-6. **Mix:** narration on top, the music ducked under it, the whole episode near -14 LUFS.
+5. **Effects.** Keep the takes' own ambience, and add effects where a shot is silent or a blow needs weight. Find the
+   frame where the blow lands, and place the effect on it in the plan (the shot's `sounds`: a file, when it starts,
+   how loud). They come from a CC0 library, or are made from noise and tones with a few lines of code.
+6. **Mix:** narration on top, the music ducked under it, the whole episode near -14 LUFS. The music sits low, for a
+   narrator; a film without one sets `music_mix` in the plan. Measure the takes, the effects and the music apart:
+   a loud take can bury the music where it matters most.
    `tools/assemble.py` checks it.
 
 ## Languages

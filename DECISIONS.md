@@ -128,3 +128,6 @@ Append-only, newest at the bottom.
   Why: a still made again from its prompt changes everything, also what was right.
 - 2026-12-25: A person's filmed move is a guide for the movement alone, and the clip stays out of the show's repo.
   Why: it shows a real person, and nothing but the movement belongs in the film.
+- 2026-12-25: Sound effects are placed in the plan, by the second from their shot's cut, and the plan can say how the
+  music sits (`sounds`, `music_mix`). Why: a blow has to sound on the frame where it lands, also after the shots around
+  it change length; and music kept low for a narrator is too weak for a film without one.

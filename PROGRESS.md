@@ -39,6 +39,7 @@
 - [ ] 4.1b 9:16 crop for Shorts, with captions
 - [x] 4.1c Softer cuts: dissolves, page turns and dips set in the plan, and scene sound that carries over
       every cut; a gap in it is now a fault, and so is a file phones can't play (2026-12-25)
+- [ ] 4.1d Sound effects on their frames, and how the music sits, set in the plan. Built and tested; waiting for Harsh
 - [x] 4.2 Length, loudness, black-frame and frozen-picture checks, each shown failing (2026-12-24)
 - [ ] 4.3 Episode and two Shorts approved (the first episode's cut is, 2026-12-25; it opens a game, so it has
       no Shorts)

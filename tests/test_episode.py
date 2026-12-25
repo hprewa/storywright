@@ -117,6 +117,23 @@ class PlantedFaults(unittest.TestCase):
         self.assertEqual(planted(lambda p: p["shots"][0].update(
             film_seconds=7, video_refs=["crow"], move={"who": "the crow", "do": "Flap twice."})), [])
 
+    def test_how_the_music_sits_is_checked(self):
+        def mix(**kw):
+            return lambda p: p.update(music_mix=kw)
+        self.expect(mix(loudness=1), "music_mix has 'loudness'; it takes volume, fade_in and fade_out")
+        self.expect(mix(volume="loud"), "music_mix: volume must be 0 or more")
+        self.expect(mix(fade_out=-1), "music_mix: fade_out must be 0 or more")
+        self.assertEqual(planted(mix(volume=0.8, fade_in=0)), [])
+
+    def test_a_sound_effect_needs_a_file_and_a_time_in_its_shot(self):
+        def sounds(*found):
+            return lambda p: p["shots"][0].update(sounds=list(found))
+        self.expect(sounds({"at": 1}), "s01: a sound needs a 'file'")
+        for at in (-0.1, 6, "soon", None):
+            self.expect(sounds({"file": "a.wav", "at": at}), "s01: the sound 'a.wav' must start from 0 to 6 s")
+        self.expect(sounds({"file": "a.wav", "at": 1, "volume": -1}), "s01: the sound 'a.wav' has a volume below 0")
+        self.assertEqual(planted(sounds({"file": "a.wav", "at": 0}, {"file": "a.wav", "at": 5.9, "volume": 2})), [])
+
     def test_cast_member_can_speak_off_screen(self):
         def change(p):
             p["shots"][1]["speaker"] = "crow"

@@ -89,6 +89,17 @@ take teaches something new. Copied in part from Ludwright's animation lessons
   name was misheard even in the best recording. (25 Dec)
 - **Ten recordings a minute** is the first paid tier's limit; more are refused, at no cost. (24 Dec)
 
+## Music and effects
+
+- **Plan the cuts on a beat.** Shots of whole and half seconds suit 120 beats a minute, half a second each. Asked for
+  exactly that, with what happens at each time, the music model kept both: the drums stopped and came back within a
+  third of a second of the plan. (25 Dec)
+- **The last phrase may be cut off.** The track is exactly as long as asked, wherever the tune has got to. (25 Dec)
+- **A beat is easy to move by a little.** Lengthen a held note, or take out two beats where the music around them sounds
+  most alike, and the big hit lands on its frame. (25 Dec)
+- **A small speech detector finds words nobody asked for** in a take or a track, offline and for nothing (Silero).
+  First let it hear a film with a narrator, so that you know it works. (25 Dec)
+
 ## Working
 
 - **Two or three takes at most.** If a shot fails twice, rewrite the shot, not the prompt.
