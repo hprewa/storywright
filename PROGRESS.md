@@ -6,30 +6,38 @@
 - [x] 0.2b `tools/budget.py` and `prices.json`: cost per step on the chosen routes
 - [x] 0.2c Director skill, skill symlinks, plugin manifests and `tests/test_skills.py`
 - [x] 0.3 Repo created (private), CI green on main (2026-12-24)
-- [ ] 0.4 Harsh approves Part 0
+- [x] 0.4 Harsh approves Part 0 (2026-12-24)
 
 ## Part 1: story
-- [ ] 1.1 Story skill used on a first episode of a real show
-- [ ] 1.2 Script approved by Harsh; plan passes the check
+- [x] 1.1 Story skill used on a first episode of a real show (2026-12-24; script waits for approval)
+- [x] 1.2 Script approved by Harsh; plan passes the check (2026-12-24)
 
 ## Part 2: cast
-- [ ] 2.1 `cast.json` and a sheet per character the episode needs
-- [ ] 2.2 Sheets approved by Harsh
+- [x] 2.1 `cast.json` and a sheet per character the episode needs
+- [x] 2.2 Sheets approved by Harsh (2026-12-24)
 
 ## Part 3: shots
-- [ ] 3.1 Start stills approved
+- [x] 3.1 Start stills approved (2026-12-24)
 - [ ] 3.2 Intake tool: checks takes and makes a contact sheet
-- [ ] 3.3 Every shot has a picked take in `takes.json`
+- [x] 3.3 Every shot has a picked take in `takes.json` (2026-12-24)
 
 ## Part 3b: audio
 - [x] 3b.1 `tools/narration.py`: timed script and captions per language (kickoff pack)
-- [ ] 3b.2 The narrator's voice chosen per language, in the show's bible
-- [ ] 3b.3 Primary-language narration approved; music and effects track made
+- [x] 3b.2 The narrator's voice chosen per language, in the show's `cast.json` (English; 2026-12-24)
+- [x] 3b.3 Primary-language narration approved, in the finished cut; music and effects track made, as part of
+      the game files (2026-12-25)
 
 ## Part 4: assemble
-- [ ] 4.1 Assemble tool: master and 9:16 crop
-- [ ] 4.2 Length, loudness and black-frame checks
-- [ ] 4.3 Episode and two Shorts approved
+- [x] 4.1 `tools/assemble.py`: the 16:9 master, and a marked draft before every shot is filmed (2026-12-24)
+- [ ] 4.1b 9:16 crop for Shorts, with captions
+- [x] 4.1c Softer cuts: dissolves, page turns and dips set in the plan, and scene sound that carries over
+      every cut; a gap in it is now a fault, and so is a file phones can't play (2026-12-25)
+- [x] 4.2 Length, loudness, black-frame and frozen-picture checks, each shown failing (2026-12-24)
+- [ ] 4.3 Episode and two Shorts approved (the first episode's cut is, 2026-12-25; it opens a game, so it has
+      no Shorts)
+- [ ] 4.4 Speech check: a recogniser hears every word of the finished mix (by hand on the first episode)
+- [x] 4.5 A game's files (`tools/gamefiles.py`): the picture with effects and no narration as .ogv, one
+      full-length narration (.ogg) and captions (.srt) per language; played in Godot 4.8 (2026-12-25)
 
 ## Part 5: publish
 - [ ] 5.1 Publish package and checklist
@@ -45,6 +53,8 @@
 
 ## Part 6: API route
 - [ ] 6.1 Spend limit set at the provider; key in the session environment only
-- [ ] 6.2 API route for narration (cheapest first), costs recorded in `takes.json`
-- [ ] 6.3 API route for stills, then shots, then music
+- [x] 6.2 API route for narration (`tools/voices.py`), costs recorded in `takes.json` (2026-12-24)
+- [x] 6.3a `tools/images.py`: sheets and stills by API, within the budget (2026-12-24)
+- [x] 6.3b `tools/shots.py`: shots by API, from approved stills only (2026-12-24)
+- [x] 6.3c API route for music (`tools/music.py`) (2026-12-24)
 - [ ] 6.4 One episode fully by API; real cost within 20% of the estimate

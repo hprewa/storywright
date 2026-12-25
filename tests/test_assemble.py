@@ -1,0 +1,266 @@
+"""The edit step: it refuses a cut with something missing, and its checks catch a bad master."""
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import assemble  # noqa: E402
+import images  # noqa: E402
+
+STYLE = "cartoon, no text, no dialogue"
+MARKED = ",setparams=range=tv:color_primaries=bt709:color_trc=iec61966-2-1:colorspace=smpte170m"
+
+
+def run(*args):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *args], check=True)
+
+
+class Assemble(unittest.TestCase):
+    def setUp(self):
+        self.show = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.show)
+        self.plan = {"show": "T", "episode": 1, "title": "T", "target_seconds": 5, "style": STYLE,
+                     "cast": [{"id": "sky", "sheet": "none"}], "shots": [
+                         {"id": "s01", "seconds": 2, "picture": "a", "still_prompt": "a", "video_prompt": "a",
+                          "narration": {"en": "one two"}, "speaker": "sky"},
+                         {"id": "s02", "seconds": 2, "picture": "b", "still_prompt": "b", "video_prompt": "b"},
+                         {"id": "s03", "seconds": 1, "picture": "card", "made_in": "edit", "card": "HI"}]}
+        self.takes = {"picks": {"shots": {"s01": "a.mp4", "s02": "b.mp4"}, "voices": {"en": {"s01": "v.wav"}}},
+                      "calls": []}
+        for name in ("a.mp4", "b.mp4"):
+            (self.show / name).write_bytes(b"x")
+        self.voice("v.wav", 1.0)
+        self.cast = {"sky": {"id": "sky", "effect": "sky"}}
+
+    def voice(self, name, seconds):
+        with wave.open(str(self.show / name), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(24000)
+            w.writeframes(b"\x00\x20\x00\xe0" * int(12000 * seconds))
+
+    def cuts(self, **kw):
+        return assemble.cutting_list(self.show, self.plan, self.takes, self.cast, "en", **kw)
+
+    def refuses(self, text, **kw):
+        with self.assertRaises(images.Refused) as e:
+            self.cuts(**kw)
+        self.assertIn(text, str(e.exception))
+
+    def test_shots_and_lines_are_placed_in_order(self):
+        cuts = self.cuts()
+        self.assertEqual([c["start"] for c in cuts], [0, 2, 4])
+        self.assertEqual((cuts[0]["voice_at"], cuts[0]["effect"], cuts[2]["card"]), (0.35, "sky", "HI"))
+
+    def test_a_line_and_a_title_can_be_timed_by_hand(self):
+        self.plan["shots"][0]["voice_at"] = 0.8
+        self.assertEqual(self.cuts()[0]["voice_at"], 0.8)
+        self.plan["shots"][0]["voice_at"] = 1.7  # too late for a one-second line in two seconds
+        self.assertEqual(self.cuts()[0]["voice_at"], 1.0)
+        self.assertIn("fade=t=out:st=0.30", assemble.graph(self.cuts(), self.show, length_of=lambda p: 2)[1])
+        self.plan["shots"][2]["card_at"] = 0.4
+        title = next(x for x in assemble.graph(self.cuts(), self.show, length_of=lambda p: 2)[1].split(";")
+                     if x.endswith("[vs03]"))
+        self.assertIn("fade=t=in:st=0.4", title)
+        self.assertNotIn("t=out", title)  # it stays to the last frame
+
+    def test_a_missing_take_refuses(self):
+        del self.takes["picks"]["shots"]["s02"]
+        self.refuses("s02: no picked take")
+
+    def test_a_take_still_to_come_shows_as_a_card_only_in_a_review(self):
+        del self.takes["picks"]["shots"]["s02"]
+        self.assertEqual(self.cuts(review=True)[1]["card"], "s02 to come")
+        self.refuses("s02: no picked take")
+        (self.show / "still.jpg").write_bytes(b"x")
+        self.takes["calls"] = [{"step": "stills", "id": "s02", "status": "ok", "file": "still.jpg"}]
+        self.assertEqual(self.cuts(review=True)[1]["still"], "still.jpg")
+
+    def test_a_card_can_carry_on_the_sound_of_a_shot(self):
+        self.plan["shots"][2]["sound_from"] = "s01"
+        self.assertEqual(self.cuts()[2]["sound"], "a.mp4")
+        self.plan["shots"][2]["sound_from"] = "s09"
+        self.refuses("no picked take for the sound of 's09'")
+
+    def test_a_shot_that_continues_the_last_has_no_dip_in_its_sound(self):
+        self.plan["shots"][1]["continues"] = True
+        f = assemble.graph(self.cuts(), self.show, length_of=lambda p: 2)[1]
+        first, second = (next(x for x in f.split(";") if x.endswith(f"[as0{n}]")) for n in (1, 2))
+        self.assertIn("afade=t=in", first)
+        self.assertNotIn("afade=t=out", first)
+        self.assertNotIn("afade=t=in", second)
+
+    def test_a_shot_that_goes_on_in_the_same_take_is_one_piece_of_film(self):
+        self.takes["picks"].update(shots={"s01": "a.mp4", "s02": "a.mp4"},
+                                   trims={"s01": {"from": 0, "to": 2}, "s02": {"from": 2, "to": 4}})
+        self.plan["shots"][1].update(continues=True, ambience=0.5)
+        f = assemble.graph(self.cuts(), self.show, length_of=lambda p: 9)[1]
+        self.assertIn("[0:v:0]trim=0:4,setpts=(PTS-STARTPTS)/1.00000", f)
+        self.assertNotIn("s02]", f)  # no second piece, so nothing to join
+        self.assertIn("[on_s01][on_s03]concat=n=2:v=1", f)
+        self.assertIn("volume='1*gte(t,0)+-0.5*gte(t,2)':eval=frame", f)
+
+    def test_the_scenes_sounds_overlap_at_every_cut(self):
+        f = assemble.graph(self.cuts(), self.show, length_of=lambda p: 2)[1].split(";")
+        first, second = (next(x for x in f if x.endswith(f"[as0{n}]")) for n in (1, 2))
+        self.assertIn("afade=t=out:st=1.500:d=1.000:curve=qsin", first)
+        self.assertIn("afade=t=in:d=1.000:curve=qsin", second)
+        self.assertIn("adelay=72000S", second)  # heard half a second before it is seen
+
+    def test_a_transition_moves_nothing_and_slows_a_take_only_as_far_as_it_must(self):
+        self.plan["shots"][1].update(transition="dissolve")
+        self.assertEqual([c["start"] for c in self.cuts()], [0, 2, 4])
+        f = assemble.graph(self.cuts(), self.show, length_of=lambda p: 2)[1]
+        self.assertIn("[outs01]trim=start_frame=42:end_frame=54", f)  # the half second around the cut, at 48
+        self.assertIn("[ins02]trim=start_frame=0:end_frame=12", f)
+        self.assertIn("[out_s01][in_s02]xfade=transition=fade:duration=0.50000:offset=0", f)
+        self.assertEqual(f.count("setpts=(PTS-STARTPTS)/0.88889"), 2)  # two seconds of film over 2.25
+        f = assemble.graph(self.cuts(), self.show, length_of=lambda p: 3)[1]
+        self.assertEqual(f.count("setpts=(PTS-STARTPTS)/1.00000"), 2)  # film to spare: nothing is slowed
+
+    def test_a_take_too_short_for_its_transitions_refuses(self):
+        self.plan["shots"][1].update(transition="page")
+        with self.assertRaises(images.Refused) as e:
+            assemble.graph(self.cuts(), self.show, length_of=lambda p: 1.8)
+        self.assertIn("s01: 1.8 s of film can't cover 2.41667 s, transitions included: it would play at 74%",
+                      str(e.exception))
+        self.takes["picks"]["trims"] = {"s01": {"from": 0, "to": 1.2}}  # slowed to 60% on purpose already
+        self.assertIn("/0.50000", assemble.graph(self.cuts(), self.show, length_of=lambda p: 2)[1])
+
+    def test_an_unpicked_voice_refuses_but_can_be_reviewed(self):
+        self.takes["picks"]["voices"] = {}
+        self.voice("long.wav", 3)
+        self.takes["calls"] = [{"step": "narration", "id": "s01_en", "status": "ok", "file": f}
+                               for f in ("v.wav", "long.wav")]
+        self.refuses("s01: no picked voice")
+        self.assertEqual(self.cuts(review=True)[0]["voice"], "v.wav")  # the newest one is too long
+
+    def test_a_recording_of_old_words_is_never_used(self):
+        self.takes["calls"] = [{"step": "narration", "id": "s01_en", "status": "ok", "file": "v.wav",
+                                "words": "one two"}]
+        self.cuts()
+        self.takes["calls"][0]["words"] = "an older line"
+        self.refuses("s01: its picked voice says other words than the plan")
+        self.takes["picks"]["voices"] = {}
+        self.refuses("s01: no picked voice", review=True)
+
+    def test_the_scene_drops_only_under_a_voice_from_the_sky(self):
+        self.assertIn("[low9]", assemble.graph(self.cuts(), self.show, length_of=lambda p: 2)[1])
+        self.cast["sky"].pop("effect")
+        self.assertNotIn("[low9]", assemble.graph(self.cuts(), self.show, length_of=lambda p: 2)[1])
+
+    def test_a_line_past_its_shot_refuses(self):
+        self.voice("v.wav", 2.5)
+        self.refuses("runs 0.5 s past the shot")
+
+    def test_levels_set_in_the_plan_reach_the_mix(self):
+        self.plan["shots"][0]["voice_volume"] = 1.7
+        self.plan["shots"][2]["music_volume"] = 2.2
+        f = assemble.graph(self.cuts(), self.show, "m.mp3", length_of=lambda p: 2)[1]
+        self.assertIn("volume=1.7,adelay=350|350", f)
+        self.assertIn("volume='0.35*(1+(2.2-1)*clip((t-4.0)*2", f)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_a_whole_cut_passes_and_a_bad_one_is_caught(self):
+        for name, seconds in (("a.mp4", 2), ("b.mp4", 1)):  # b is short: its last frame has to hold
+            run("-f", "lavfi", "-i", f"testsrc=s=320x180:r=24:d={seconds}", "-f", "lavfi", "-i",
+                f"sine=f=300:d={seconds}", "-shortest", "-pix_fmt", "yuv420p", str(self.show / name))
+        (self.show / "cast.json").write_text(json.dumps({"cast": list(self.cast.values())}))
+        ep = self.show / "ep"
+        ep.mkdir()
+        (ep / "episode.json").write_text(json.dumps(self.plan))
+
+        def make():
+            (ep / "takes.json").write_text(json.dumps(self.takes))
+            return assemble.make(self.show, ep, "en", ep / "out.mp4")[1]
+        self.plan["shots"][2].update(sound_from="s01", card_at=0.3)
+        (ep / "episode.json").write_text(json.dumps(self.plan))
+        self.assertEqual(make(), ["the picture is frozen at 3.0 s"])
+        self.takes["picks"]["trims"] = {"s02": {"from": 0, "to": 1}}  # slowed to fill the shot
+        self.assertEqual(make(), [])
+        cuts = self.cuts()
+        quiet = self.show / "quiet.mp4"
+        run("-i", str(ep / "out.mp4"), "-af", "volume=-12dB", "-t", "3", str(quiet))
+        wrong = " / ".join(assemble.faults(quiet, cuts))
+        self.assertIn("3.0 s long; the plan says 5 s", wrong)
+        self.assertIn("loudness", wrong)
+        loud = self.show / "loud.mp4"
+        run("-i", str(ep / "out.mp4"), "-af", "volume=20dB", str(loud))
+        self.assertIn("it peaks at", " / ".join(assemble.faults(loud, cuts)))
+        black = self.show / "black.mp4"
+        run("-f", "lavfi", "-i", "color=black:s=320x180:r=24:d=5", "-i", str(ep / "out.mp4"), "-map", "0:v",
+            "-map", "1:a", "-pix_fmt", "yuv420p", str(black))
+        self.assertIn("the picture is black at 0.0 s", assemble.faults(black, cuts))
+
+    def film(self, sources):
+        """Make the plan's film, small, from one lavfi picture per take."""
+        for name, picture in sources.items():
+            run("-f", "lavfi", "-i", picture, "-f", "lavfi", "-i", "sine=f=300:d=3", "-shortest",
+                "-pix_fmt", "yuv420p", str(self.show / name))
+        (self.show / "cast.json").write_text(json.dumps({"cast": list(self.cast.values())}))
+        ep = self.show / "ep"
+        ep.mkdir()
+        (ep / "episode.json").write_text(json.dumps(self.plan))
+        (ep / "takes.json").write_text(json.dumps(self.takes))
+        with mock.patch.multiple(assemble, WIDTH=320, HEIGHT=180):
+            return ep / "out.mp4", assemble.make(self.show, ep, "en", ep / "out.mp4")[1]
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_a_dissolve_a_page_turn_and_a_dip_show_what_they_should(self):
+        self.plan["shots"][2:] = [
+            {"id": "s03", "seconds": 2, "picture": "c", "still_prompt": "c", "video_prompt": "c", "transition": "page"},
+            {"id": "s04", "seconds": 2, "picture": "d", "still_prompt": "d", "video_prompt": "d", "transition": "dip"}]
+        self.plan["shots"][1]["transition"] = "dissolve"
+        self.plan["target_seconds"] = 8
+        self.takes["picks"]["shots"].update(s03="c.mp4", s04="d.mp4")
+        for name in ("c.mp4", "d.mp4"):
+            (self.show / name).write_bytes(b"x")
+        out, wrong = self.film({f"{n}.mp4": f"color={c}:s=320x180:r=24:d=2.5,format=yuv420p" + MARKED
+                                for n, c in (("a", "red"), ("b", "blue"), ("c", "lime"), ("d", "white"))})
+        self.assertNotIn("colours", " ".join(wrong))
+
+        def colour(frame, x):
+            rgb = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-vf",
+                                  f"select=eq(n\\,{frame}),crop=2:2:{x}:90", "-frames:v", "1", "-f", "rawvideo",
+                                  "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+            return "".join("0" if v < 60 else "1" if v > 180 else "-" for v in rgb[:3])
+        self.assertEqual([colour(f, 160) for f in (41, 48, 54)], ["100", "-0-", "001"])  # red, both, blue
+        self.assertEqual([colour(85, x) for x in (4, 160, 316)], ["001"] * 3)  # before the page turns
+        self.assertEqual([colour(96, x) for x in (4, 110, 316)], ["001", "111", "010"])  # old, paper, new
+        self.assertEqual([colour(106, x) for x in (4, 160, 316)], ["010"] * 3)  # and after it
+        self.assertEqual([colour(f, 160) for f in (136, 144, 152)], ["010", "000", "111"])  # down and up again
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_a_film_with_transitions_passes_and_its_faults_are_caught(self):
+        self.plan["shots"][1]["transition"] = "dissolve"
+        self.plan["shots"][2].update(sound_from="s01", card_at=0.3, transition="dip", transition_seconds=0.8)
+        out, wrong = self.film({n: "testsrc=s=320x180:r=24:d=2,format=yuv420p" + MARKED for n in ("a.mp4", "b.mp4")})
+        self.assertEqual(wrong, [])  # and so is a title card
+        bad = self.show / "bad.mp4"
+        run("-i", str(out), "-pix_fmt", "yuv444p", "-c:a", "copy", str(bad))
+        self.assertEqual(assemble.faults(bad, self.cuts()),
+                         ["phones may not play it: it is h264, yuv444p, aac, not h264, yuv420p, aac"])
+        run("-i", str(out), "-vf", "setparams=colorspace=bt709", "-c:a", "copy", str(bad))
+        self.assertIn("colours are not marked", " ".join(assemble.faults(bad, self.cuts(), self.show / "a.mp4")))
+        run("-i", str(out), "-af", "volume=enable='between(t,1.97,2.03)':volume=0", "-c:v", "copy", str(bad))
+        self.assertEqual(assemble.faults(bad, self.cuts()), ["the sound drops out at the cut at 2.0 s"])
+        run("-i", str(out), "-af", "atrim=0:4.5", "-c:v", "copy", str(bad))
+        self.assertEqual(assemble.faults(bad, self.cuts()), ["its sound ends at 4.5 s, before the picture"])
+        self.plan["shots"][1]["transition"] = "dip"
+        late = ["the picture is black at 2.3 s", "the picture is frozen at 2.3 s"]
+        for end, says in ((2.35, []), (2.9, late)):  # up again in time, and not
+            run("-i", str(out), "-vf", f"drawbox=enable='between(t,1.75,{end})':color=black:t=fill", "-c:a", "copy",
+                str(bad))
+            self.assertEqual(assemble.faults(bad, self.cuts()), says)
+
+
+if __name__ == "__main__":
+    unittest.main()

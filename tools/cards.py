@@ -1,6 +1,6 @@
 """Turn an episode plan into prompt cards for making the shots in Google Flow by hand.
 
-    python3 tools/cards.py PATH/episode.json [OUT.md]
+    python3 tools/cards.py PATH/episode.json [OUT.md] [--only SHOT_ID]
 
 One card per shot made by a video model: what to attach, the still prompt and the video prompt
 (each with the style line added), the settings, and the name to save the download as, so intake
@@ -17,8 +17,8 @@ import episode  # noqa: E402
 
 def card(plan, shot):
     sheets = {c["id"]: c["sheet"] for c in plan["cast"]}
-    attach = [sheets[w] for w in shot.get("cast", [])]
-    attach += plan.get("style_refs", [])
+    attach = shot.get("attach_only") or ([sheets[w] for w in shot.get("cast", [])] +
+                                         shot.get("still_refs", []) + plan.get("style_refs", []))
     attach = list(dict.fromkeys(attach)) or ["(none)"]
     style = plan["style"].strip()
     settings = plan.get("settings", {})
@@ -48,21 +48,27 @@ def card(plan, shot):
     ])
 
 
-def cards(plan):
+def cards(plan, only=None):
     head = [f"# Prompt cards: {plan['show']} episode {plan['episode']}, {plan['title']}", "",
             "Hand route: run these on your own subscription, save each file with the name its card",
             "gives, and send the files back in chat (or put them in the show's Drive folder).", "",
             "Make the still first and check the faces against the sheets; only then make the video.",
             "Two or three takes at most; if a shot fails twice, rewrite the shot.", ""]
-    body = [card(plan, s) for s in plan["shots"] if s.get("made_in", "video") == "video"]
-    edit = [s["id"] for s in plan["shots"] if s.get("made_in") == "edit"]
+    body = [card(plan, s) for s in plan["shots"]
+            if s.get("made_in", "video") == "video" and only in (None, s["id"])]
+    edit = [s["id"] for s in plan["shots"] if s.get("made_in") == "edit" and not only]
     tail = ["", f"Made in the edit, no cards: {', '.join(edit)}"] if edit else []
     return "\n".join(head) + "\n" + "\n\n".join(body) + "\n".join(tail) + "\n"
 
 
 def main(argv):
-    if len(argv) not in (2, 3):
-        print("usage: cards.py PATH/episode.json [OUT.md]")
+    argv, only = list(argv), None
+    if "--only" in argv[:-1]:
+        i = argv.index("--only")
+        only = argv[i + 1]
+        del argv[i:i + 2]
+    if len(argv) not in (2, 3) or any(a.startswith("--") for a in argv):
+        print("usage: cards.py PATH/episode.json [OUT.md] [--only SHOT_ID]")
         return 2
     plan = episode.load(argv[1])
     found = episode.problems(plan)
@@ -71,7 +77,10 @@ def main(argv):
         for line in found:
             print("  " + line)
         return 1
-    text = cards(plan)
+    if only and only not in [s["id"] for s in plan["shots"] if s.get("made_in", "video") == "video"]:
+        print(f"'{only}' is not a shot that needs a card")
+        return 1
+    text = cards(plan, only)
     if len(argv) == 3:
         Path(argv[2]).write_text(text, encoding="utf-8")
         print(f"wrote {argv[2]}")

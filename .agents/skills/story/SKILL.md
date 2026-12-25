@@ -19,7 +19,8 @@ in the show's repo under `episodes/NN-slug/`.
 2. Break each beat into shots of 8 seconds or less. One idea per shot; cut on action.
 3. Write the narration last, to fit: at most 2.5 words a second, read slowly. Leave some shots
    silent; music and ambience carry them.
-4. Fill `episode.json`: for each shot its picture, cast, still prompt, video prompt and narration.
+4. Fill `episode.json`: for each shot its picture, cast, still prompt, video prompt and narration, and
+   how it comes in when that isn't a straight cut (`"transition"`; the header of `tools/episode.py`).
    Titles and cards are `"made_in": "edit"`.
 5. If the episode goes out in more than one language, list them in `languages` (primary first)
    and write narration as a map of language to line. Write the primary language first;

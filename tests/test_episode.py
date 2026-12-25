@@ -92,6 +92,17 @@ class PlantedFaults(unittest.TestCase):
     def test_unknown_speaker(self):
         self.expect(lambda p: p["shots"][1].update(speaker="fox"), "speaker 'fox' must be")
 
+    def test_transitions(self):
+        def second(**kw):
+            return lambda p: p["shots"][1].update(kw)
+        self.assertEqual(planted(second(transition="dissolve")), [])
+        self.expect(second(transition="wipe"), "s02: transition must be one of ['dip', 'dissolve', 'page']")
+        self.expect(second(transition_seconds=1), "s02: transition_seconds needs a transition")
+        self.expect(second(transition="page", transition_seconds=0), "s02: transition_seconds must be more than 0")
+        self.expect(second(transition="dip", continues=True), "s02: it goes straight on from the shot before")
+        self.expect(lambda p: p["shots"][0].update(transition="dissolve"), "s01: it is the first shot")
+        self.expect(second(transition="dissolve", transition_seconds=8), "s02: its transitions take 4 s of its 7 s")
+
     def test_cast_member_can_speak_off_screen(self):
         def change(p):
             p["shots"][1]["speaker"] = "crow"

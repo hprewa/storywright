@@ -60,3 +60,49 @@ Append-only, newest at the bottom.
   Why: the same shape works from chat in any show's repo, and a test checks every skill loads;
   two skills' descriptions held an unquoted ": ", which YAML can't parse, so they would not
   have loaded at all.
+- 2026-12-24: The API route for images is built first, ahead of Parts 2 and 3 (tools/images.py). Why:
+  the first show runs every step by API, so its sheets and stills can't be made without it.
+- 2026-12-24: The image tool makes one image a call, only with --go, never retries by itself, and
+  refuses when the spend recorded in takes.json plus this call is over the budget. Why: it spends
+  real money; an estimate alone doesn't stop a loop or a run of bad tries.
+- 2026-12-24: The video step (tools/shots.py) only animates a still named under picks in takes.json,
+  and an agent adds one there only once Harsh has approved it. Why: "still first, then video" was a
+  rule to remember; now the tool checks it, before the step that costs most.
+- 2026-12-24: The voice step logs the exact words of every recording, and the edit refuses one whose
+  words are no longer the plan's. Why: a script changed after its lines were recorded, and the old
+  lines still fitted their shots, so nothing else would have noticed them in the cut.
+- 2026-12-24: The edit can make a draft before every shot is filmed (`--review`): a missing shot shows
+  as its newest still, or a card, marked "to come". Without it a missing take refuses. Why: the story,
+  the voices and the sound can be judged early, and a draft can't pass for the finished cut.
+- 2026-12-24: Two voices over one take are two shots of that take ("continues"), not two lines in one
+  shot. Why: one line and one speaker per shot keeps the word count, captions and retakes simple.
+- 2026-12-24: A grand voice ("effect": "sky") keeps its words dry: the weight is a quiet lower copy
+  underneath, the echo is short and far below. Why: with the echo on the words, speech recognisers
+  misheard them; the same recording without it was heard word for word.
+- 2026-12-24: A take may be repaired by hand (a slip painted out, a smeared frame replaced). It is saved
+  under its own name, next to the take it came from, and logged at no cost with what was changed. Why: a
+  retake costs money and can bring a new flaw, and the log still shows what the model made.
+- 2026-12-25: How a shot comes in is part of the plan ("transition"), centred on the cut. Why: every shot,
+  line and caption keeps its time, so a cut can be softened without moving anything else, and
+  tools/episode.py can check that it fits before the film is made.
+- 2026-12-25: A dissolve or page turn needs film from both shots at once, and takes are as long as their
+  shots, so the edit slows a take to cover it, to 80% of its speed at the least; below that it refuses. Every
+  frame shown is one the model made. Why: made-up in-between frames can smear drawn outlines; a frame held
+  now and then can't, and in calm shots it is hard to see.
+- 2026-12-25: The scenes' sounds overlap by a second at every cut, without asking, and the edit fails if they
+  leave a gap. Why: each take's sound faded out and the next one started a blink late, so the first film went
+  silent for a moment at every cut. That made the cuts feel sudden, and no check had noticed.
+- 2026-12-25: Only the frames two shots share go through a transition; every other frame reaches the film as it
+  was filmed. The edit also fails a film that isn't plain H.264 (4:2:0) with AAC sound, or whose colours aren't
+  marked as the takes' are. Why: ffmpeg's dissolve works in another colour format, and that format ended up in
+  the finished file, which opened here but not on Harsh's device.
+- 2026-12-25: A game gets the picture with its effects, and each language's narration, as files of their own
+  (tools/gamefiles.py), mixed so that playing both at full volume is the finished film: the scenes are lowered
+  under the lines of every language, and one limiter holds all the files down together. Why: the game changes
+  the voice without a second copy of the picture, and does no mixing of its own; limited apart, the two would
+  distort when played together.
+- 2026-12-25: A game's picture is Ogg Theora with the settings in Godot's docs, and the tool counts its frames.
+  Why: it is the only video Godot plays without an add-on, and ffmpeg before version 8 leaves out frames where
+  nothing moves without a word: 80 of 1,638 in the first film.
+- 2026-12-25: Captions made for a game follow the voice, not the shot. Why: a line that waits a second into its
+  shot would be read before it is heard.
