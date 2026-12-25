@@ -21,6 +21,7 @@ Start with `AGENTS.md` (how to work here), then `SPEC.md` (what we build and why
 ```
 python3 tools/episode.py check examples/thirsty-crow/episode.json   # exit 0: the plan holds
 python3 tools/cards.py examples/thirsty-crow/episode.json           # prompt cards for Flow
+python3 tools/cards.py --sheets SHOW_DIR SHOW_DIR/episodes/01-name  # cards for the sheets still to make
 python3 tools/narration.py examples/thirsty-crow/episode.json out/  # timed script + captions, per language
 python3 tools/launch.py check examples/thirsty-crow/launch.json examples/thirsty-crow/episode.json
 python3 tools/launch.py uploads examples/thirsty-crow/launch.json examples/thirsty-crow/episode.json

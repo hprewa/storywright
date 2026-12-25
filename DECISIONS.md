@@ -109,3 +109,11 @@ Append-only, newest at the bottom.
 - 2026-12-25: How a line is to be said (`delivery`) can be set for each language; the words are never changed to
   fit. Why: the same line has more syllables in Hindi than in English, and four of the first twelve needed a
   direction the English didn't.
+- 2026-12-25: A 3D look is in scope; 3D models, rigs and rendering are not. Why: Harsh asked for a 3D film look
+  for a show's intro. It comes from the same image and video models, plans and checks as a 2D one; only the
+  sheets and the style line differ.
+- 2026-12-25: A second look gets cast entries and sheets of its own, made from the first look's sheets, each
+  with its own words and pictures. Why: a sheet in the other look would pull a shot towards it, and the first
+  look (a game's art) has to stay as it is.
+- 2026-12-25: Faces, or a pose with the wings spread, are a second picture made from the first, not more figures
+  on one sheet. Why: a sheet of eight poses came back with four of them wrong.

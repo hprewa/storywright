@@ -2,8 +2,10 @@
 
 import copy
 import json
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -11,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import cards  # noqa: E402
 import episode  # noqa: E402
+import images  # noqa: E402
 import narration  # noqa: E402
 
 EXAMPLE = ROOT / "examples" / "thirsty-crow" / "episode.json"
@@ -161,6 +164,53 @@ class Cards(unittest.TestCase):
         plan = example()
         text = cards.cards(plan)
         self.assertEqual(text.count(plan["style"]), 8)
+
+    def show(self, *cast, drawn=("style/ref.png",)):
+        """A show whose episode needs `cast`, and where only the `drawn` files exist yet."""
+        show = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, show)
+        for name in drawn:
+            (show / name).parent.mkdir(exist_ok=True)
+            (show / name).write_bytes(b"drawn")
+        cast = [{"name": c["id"].title(), "look": "a bird", **c} for c in cast]
+        (show / "cast.json").write_text(json.dumps({"cast": cast}))
+        (show / "production.json").write_text(json.dumps({"sheet_refs": ["style/ref.png"]}))
+        (show / "episode.json").write_text(json.dumps({**example(), "cast": cast}))
+        return show
+
+    def sheets(self, *cast, **kw):
+        show = self.show(*cast, **kw)
+        return cards.sheet_cards(show, episode.load(show / "episode.json"))
+
+    CROW = {"id": "crow", "sheet": "cast/crow.png"}
+    CLAY = {"id": "clay", "sheet": "cast/clay.png", "sheet_prompt": "The attached crow, in clay.",
+            "sheet_refs": ["cast/crow.png"]}
+
+    def test_sheet_cards_are_for_the_sheets_still_to_make(self):
+        voice = {"id": "sky", "sheet": "none (voice only)"}
+        text = self.sheets(self.CROW, self.CLAY, voice, drawn=["cast/crow.png"])
+        self.assertEqual(text.count("\n## "), 1)
+        self.assertIn("## 1. Clay", text)
+        self.assertIn("**Attach:** cast/crow.png\n", text)
+        self.assertIn("> The attached crow, in clay.\n", text)
+        self.assertIn("`clay.png`", text)
+
+    def test_a_sheet_card_can_attach_an_earlier_cards_picture(self):
+        text = self.sheets(self.CROW, self.CLAY)
+        self.assertIn("**Attach:** style/ref.png\n", text)
+        self.assertIn("**Attach:** cast/crow.png (the picture from card 1)\n", text)
+
+    def test_a_sheet_card_refuses_a_picture_nobody_has(self):
+        with self.assertRaises(images.Refused) as e:
+            self.sheets(self.CLAY, self.CROW)  # the clay one needs the crow, which comes after it
+        self.assertIn("clay attaches cast/crow.png, which isn't in the show and no earlier card makes", str(e.exception))
+
+    def test_sheet_cards_from_the_command_line(self):
+        show = self.show(self.CROW, self.CLAY)
+        run = subprocess.run([sys.executable, str(ROOT / "tools" / "cards.py"), "--sheets", str(show), str(show),
+                              str(show / "sheets.md")], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertEqual((show / "sheets.md").read_text().count("\n## "), 2)
 
     def test_refuses_a_failing_plan(self):
         bad = copy.deepcopy(example())

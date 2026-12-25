@@ -132,6 +132,17 @@ class Images(unittest.TestCase):
         self.assertIn("A younger one.", prompt)
         self.assertNotIn("do not draw the attached", prompt)
 
+    def test_a_sheet_can_carry_its_own_prompt_and_pictures(self):
+        cast = json.loads((self.show / "cast.json").read_text())
+        cast["cast"].append({"id": "crow_clay", "name": "Crow", "sheet": "cast/crow_clay.png", "look": "the crow",
+                             "sheet_prompt": "The attached crow, modelled in clay.", "sheet_refs": ["cast/crow.png"]})
+        (self.show / "cast.json").write_text(json.dumps(cast))
+        (self.show / "cast" / "crow.png").write_bytes(b"the crow")
+        self.make("sheet", "crow_clay")
+        picture, words = self.sent[0][1]["contents"][0]["parts"]
+        self.assertEqual(words["text"], "The attached crow, modelled in clay.")
+        self.assertEqual(base64.b64decode(picture["inlineData"]["data"]), b"the crow")  # not the show-wide one
+
     def test_a_still_can_follow_an_earlier_one(self):
         plan = json.loads((self.ep / "episode.json").read_text())
         plan["shots"][1]["still_refs"] = ["episodes/01/stills/s01_try1.png"]

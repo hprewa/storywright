@@ -1,11 +1,14 @@
-"""Turn an episode plan into prompt cards for making the shots in Google Flow by hand.
+"""Turn an episode plan into prompt cards for making its sheets and shots in Google Flow by hand.
 
     python3 tools/cards.py PATH/episode.json [OUT.md] [--only SHOT_ID]
+    python3 tools/cards.py --sheets SHOW_DIR EPISODE_DIR [OUT.md]
 
 One card per shot made by a video model: what to attach, the still prompt and the video prompt
 (each with the style line added), the settings, and the name to save the download as, so intake
 can match takes to shots. Cards are Markdown, short enough to read on a phone beside Flow.
-The plan must pass `episode.py check` first.
+With --sheets, one card per sheet the episode's cast needs that isn't in the show yet, in the
+plan's order: what to attach and the prompt, the same ones images.py sends. A card may attach the
+picture an earlier card makes. The plan must pass `episode.py check` first.
 """
 
 import sys
@@ -13,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import episode  # noqa: E402
+import images  # noqa: E402
 
 
 def card(plan, shot):
@@ -61,16 +65,46 @@ def cards(plan, only=None):
     return "\n".join(head) + "\n" + "\n\n".join(body) + "\n".join(tail) + "\n"
 
 
+def sheet_cards(show, plan):
+    """One card per sheet in the plan's cast that isn't in the show yet, in the plan's order."""
+    show, cards_by_file, body = Path(show), {}, []
+    cast = images.cast_of(show)
+    aspect = plan.get("settings", {}).get("aspect", "16:9")
+    for c in plan["cast"]:
+        if c["sheet"].startswith("none") or (show / c["sheet"]).is_file():
+            continue
+        prompt, refs = images.sheet(show, c["id"])
+        attach = []
+        for ref in refs:
+            name = ref.relative_to(show).as_posix()
+            if name not in cards_by_file and not ref.is_file():
+                raise images.Refused(f"{c['id']} attaches {name}, which isn't in the show and no earlier card makes")
+            attach.append(f"{name} (the picture from card {cards_by_file[name]})" if name in cards_by_file else name)
+        cards_by_file[c["sheet"]] = len(body) + 1
+        body.append("\n".join([f"## {len(body) + 1}. {cast[c['id']]['name']}", "",
+                               f"**Attach:** {', '.join(attach) or '(none)'}", "", f"> {prompt.strip()}", "",
+                               f"Settings: image, {aspect}. Save as `{Path(c['sheet']).name}`."]))
+    head = [f"# Sheet cards: {plan['show']} episode {plan['episode']}, {plan['title']}", "",
+            "Hand route: make each picture with the image model on your own subscription, and send the best one",
+            "back in chat with its card's number. Take the cards in order: a later one may attach the picture an",
+            "earlier one made. No shot uses a sheet before it is approved.", ""]
+    return "\n".join(head) + "\n" + ("\n\n".join(body) or "Every sheet this episode needs is in the show.") + "\n"
+
+
 def main(argv):
-    argv, only = list(argv), None
-    if "--only" in argv[:-1]:
-        i = argv.index("--only")
-        only = argv[i + 1]
-        del argv[i:i + 2]
-    if len(argv) not in (2, 3) or any(a.startswith("--") for a in argv):
-        print("usage: cards.py PATH/episode.json [OUT.md] [--only SHOT_ID]")
+    args, only = argv[1:], None
+    sheets = args[:1] == ["--sheets"]
+    if sheets:
+        args = args[1:]
+    elif "--only" in args[:-1]:
+        i = args.index("--only")
+        only, args = args[i + 1], args[:i] + args[i + 2:]
+    needs = 2 if sheets else 1
+    if len(args) not in (needs, needs + 1) or any(a.startswith("--") for a in args):
+        print("usage: cards.py PATH/episode.json [OUT.md] [--only SHOT_ID]\n"
+              "       cards.py --sheets SHOW_DIR EPISODE_DIR [OUT.md]")
         return 2
-    plan = episode.load(argv[1])
+    plan = episode.load(Path(args[1]) / "episode.json" if sheets else args[0])
     found = episode.problems(plan)
     if found:
         print("the plan does not pass the check yet:")
@@ -80,10 +114,14 @@ def main(argv):
     if only and only not in [s["id"] for s in plan["shots"] if s.get("made_in", "video") == "video"]:
         print(f"'{only}' is not a shot that needs a card")
         return 1
-    text = cards(plan, only)
-    if len(argv) == 3:
-        Path(argv[2]).write_text(text, encoding="utf-8")
-        print(f"wrote {argv[2]}")
+    try:
+        text = sheet_cards(args[0], plan) if sheets else cards(plan, only)
+    except images.Refused as e:
+        print(f"refused: {e}")
+        return 1
+    if len(args) > needs:
+        Path(args[needs]).write_text(text, encoding="utf-8")
+        print(f"wrote {args[needs]}")
     else:
         sys.stdout.write(text)
     return 0
