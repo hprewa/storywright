@@ -27,7 +27,7 @@
 - [x] 3b.3 Primary-language narration approved, in the finished cut; music and effects track made, as part of
       the game files (2026-12-25)
 - [x] 3b.4 A second language in the same cut: Hindi recorded for the first episode, with directions of its own
-      where a line needs them (2026-12-25; the recordings wait for Harsh's ear)
+      where a line needs them (approved by Harsh, 2026-12-25)
 
 ## Part 4: assemble
 - [x] 4.1 `tools/assemble.py`: the 16:9 master, and a marked draft before every shot is filmed (2026-12-24)
