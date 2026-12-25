@@ -107,11 +107,13 @@ Each part has "done when" criteria. "Looks fine" does not move it forward.
   listened to and approved, with every line ending inside its shot.
 
 ### Part 4: assemble
-- Skill `assemble`: ffmpeg cut from `episode.json` and `takes.json`: trims, cross-fades, the
+- Skill `assemble`: ffmpeg cut from `episode.json` and `takes.json`: trims, the transitions the
+  plan asks for (dissolve, page turn, dip to black), scene sound that overlaps at every cut, the
   narration track, a music bed ducked under the voice, captions from the narration, a 16:9 master
   and a 9:16 crop for Shorts.
 - Checks (in `tools/assemble.py`): length within 5% of the plan, loudness near -14 LUFS, no black or
-  frozen stretch longer than half a second, every line inside its shot and saying the plan's words.
+  frozen stretch longer than half a second, no gap in the scene's sound at a cut, every line inside
+  its shot and saying the plan's words.
 - **Done when:** the first episode's master and two Shorts pass the checks and Harsh approves them.
 
 ### Part 5: publish

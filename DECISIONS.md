@@ -82,3 +82,13 @@ Append-only, newest at the bottom.
 - 2026-12-24: A take may be repaired by hand (a slip painted out, a smeared frame replaced). It is saved
   under its own name, next to the take it came from, and logged at no cost with what was changed. Why: a
   retake costs money and can bring a new flaw, and the log still shows what the model made.
+- 2026-12-25: How a shot comes in is part of the plan ("transition"), centred on the cut. Why: every shot,
+  line and caption keeps its time, so a cut can be softened without moving anything else, and
+  tools/episode.py can check that it fits before the film is made.
+- 2026-12-25: A dissolve or page turn needs film from both shots at once, and takes are as long as their
+  shots, so the edit slows a take to cover it, to 80% of its speed at the least; below that it refuses. Every
+  frame shown is one the model made. Why: made-up in-between frames can smear drawn outlines; a frame held
+  now and then can't, and in calm shots it is hard to see.
+- 2026-12-25: The scenes' sounds overlap by a second at every cut, without asking, and the edit fails if they
+  leave a gap. Why: each take's sound faded out and the next one started a blink late, so the first film went
+  silent for a moment at every cut. That made the cuts feel sudden, and no check had noticed.

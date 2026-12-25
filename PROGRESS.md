@@ -29,6 +29,8 @@
 ## Part 4: assemble
 - [x] 4.1 `tools/assemble.py`: the 16:9 master, and a marked draft before every shot is filmed (2026-12-24)
 - [ ] 4.1b 9:16 crop for Shorts, with captions
+- [x] 4.1c Softer cuts: dissolves, page turns and dips set in the plan, and scene sound that carries over
+      every cut; a gap in it is now a fault (2026-12-25)
 - [x] 4.2 Length, loudness, black-frame and frozen-picture checks, each shown failing (2026-12-24)
 - [ ] 4.3 Episode and two Shorts approved
 - [ ] 4.4 Speech check: a recogniser hears every word of the finished mix (by hand on the first episode)

@@ -12,13 +12,17 @@ per language, each with that language's mix and captions.
 **Made by:** `python3 tools/assemble.py SHOW_DIR EPISODE_DIR LANG OUT.mp4`; add `--review` for a draft
 while shots are still to come. Its header lists the picks it reads and the levels a shot can set.
 **Checked by:** the same tool: length within 5% of the plan, loudness near
--14 LUFS, no black or frozen stretch over half a second.
+-14 LUFS, no black or frozen stretch over half a second, no gap in the scene's sound at a cut.
 **Approved by:** Harsh, on the master and each Short.
 
 ## Steps
 
 1. Trim each pick to its shot's length, skipping the hold at the start of the take.
-2. Lay the shots in order; cut on action, cross-fade only between scenes.
+2. Lay the shots in order, and choose how each one comes in (`"transition"` in the plan). Cut straight on
+   action, inside a scene. Between scenes or times, use a `dissolve` (half a second; a second for night into
+   day). Turn a `page` between pages of a book, or where the same person is in both pictures: a dissolve
+   shows two of them. Use a `dip` to black where someone changes place, and before a title. The scenes'
+   sounds overlap at every cut without asking.
 3. Lay the narration, then the music under it, lowered while the voice speaks.
 4. Add the title and any cards (the shots marked `"made_in": "edit"`).
 5. Make the Shorts: the strongest 30 to 60 seconds, cropped to 9:16 around the action, with

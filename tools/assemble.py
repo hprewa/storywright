@@ -10,12 +10,18 @@ It reads episode.json for the order and lengths, and takes.json for what was pic
 Paths are relative to SHOW_DIR. --review fills a voice nobody has picked yet with the newest
 recording that fits, so a cut can be watched before its voices are approved.
 
+A shot comes in as its plan says ("transition" in tools/episode.py): a straight cut, a dissolve, a page
+turn, or a dip through black. Each is centred on the cut, so every shot and line keeps its time. A
+dissolve or a page turn shows both shots at once, and a take is seldom longer than its shot, so a take is
+slowed a little to cover it, never below 80% of its speed. The scenes' own sounds overlap by a second at
+every cut, whatever the picture does; where a take has no more sound, its last moment plays back.
+
 A shot may set "ambience" (the volume of the take's own sound: 1 is as filmed, 0 mutes it),
 "voice_volume" and "music_volume" (1 is the usual level for each), "voice_at" (when its line starts, in
-seconds, if not just after the cut), and "continues": true when it goes
-straight on from the shot before in the same take, so the sound has no dip at the join. A shot made in
-the edit can have a "card" (the words on a black title card), "card_at" (when they appear, in seconds;
-they then stay to the last frame) and "sound_from" (a shot whose sound rises under it, full as the words appear, and runs to its end).
+seconds, if not just after the cut), and "continues": true when it goes straight on from the shot before in
+the same take, so the two play as one, with no join in picture or sound. A shot made in the edit can have a
+"card" (the words on a black title card), "card_at" (when they appear, in seconds; they then stay to the last
+frame) and "sound_from" (a shot whose sound rises under it, full as the words appear, and runs to its end).
 A cast member's "effect": "sky" keeps their words dry and clear, with a quiet lower copy under them and
 a short, quiet echo behind; while they speak the scene drops 9 dB and its hum (350 to 900 Hz) is
 thinned. Sound under any voice is lowered while it speaks. --review also shows a shot whose take is
@@ -24,7 +30,8 @@ the plan's words is never used.
 
 Checks (exit 1 if any fails): length within 5% of the plan; loudness -14 LUFS, give or take 1.5,
 with no peak above -1 dB;
-no black or frozen picture for more than half a second, title cards aside; every line inside its shot.
+no black or frozen picture for more than half a second, title cards and dips aside; no gap in the scene's
+sound at a cut; every line inside its shot.
 """
 
 import json
@@ -36,10 +43,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import episode  # noqa: E402
 import images  # noqa: E402
+import pageturn  # noqa: E402
 import voices  # noqa: E402
 from images import Refused  # noqa: E402
 
 FPS, WIDTH, HEIGHT, LOUDNESS, PEAK, LEAD = 24, 1280, 720, -14, -1, 0.35
+RATE = 48000  # sound samples a second
+OVERLAP = 1.0  # seconds that two scenes' sounds share at a cut
+SLOWEST = 0.8  # how far a take may be slowed to cover its transitions
+EDGES = (0.1, 0.03)  # left out at the start of a take's sound (a model's starts a blink late), and at its end
 
 
 def seconds_of(path):
@@ -81,7 +93,8 @@ def cutting_list(show, plan, takes, cast, lang, review=False):
                 "voice_volume": shot.get("voice_volume", 1), "music_volume": shot.get("music_volume", 1),
                 "card": shot.get("card", "") if shot.get("made_in") == "edit" else None,
                 "card_at": shot.get("card_at", 0), "sound": None, "still": None, "pending": False,
-                "continues": bool(shot.get("continues")),
+                "continues": bool(shot.get("continues")), "transition": episode.transition(shot),
+                "head": 0, "tail": 0, "rise": 0, "sink": 0, "early": 0, "late": 0,
                 "take": None, "voice": None, "effect": None, "trim": picks.get("trims", {}).get(sid)}
         t += secs
         if shot.get("made_in", "video") == "video":
@@ -117,57 +130,124 @@ def cutting_list(show, plan, takes, cast, lang, review=False):
         out.append(item)
     if missing:
         raise Refused("; ".join(missing))
+    for a, b in zip(out, out[1:]):  # what each pair shares: picture (tail, head), dark (sink, rise), sound
+        kind, over = b["transition"]
+        half = round(over / 2 * FPS) / FPS
+        if kind == "dip":
+            a["sink"] = b["rise"] = half
+        elif kind:
+            a["tail"] = b["head"] = half
+        if not b["continues"]:
+            a["late"] = b["early"] = max(b["head"], min(OVERLAP / 2, a["seconds"] / 2, b["seconds"] / 2))
     return out
+
+
+def stretches(cuts):
+    """The cut as stretches of film: a shot that continues the last one is more of the same stretch."""
+    out = []
+    for c in cuts:
+        if out and c["continues"] and c["take"] and c["take"] == out[-1][-1]["take"]:
+            out[-1].append(c)
+        else:
+            out.append([c])
+    return out
+
+
+def own_sound(source, sid, a, b, speed, at, seconds):
+    """Filters for a take's own sound from `at` (seconds into the slowed take; below 0 is before it starts).
+
+    Where the take has no more sound it turns round and plays back, so a cut can overlap it. Gives the
+    finished filters, and the start of one more for the caller to end."""
+    long = (b - a) / speed
+    skip, leave = (round(min(e, long / 4) * RATE) for e in EDGES)
+    good = round(long * RATE) - skip - leave
+    first = max(0, good - skip + round(at * RATE))
+    tempo = f"atempo={speed:.5f}," if abs(speed - 1) > 1e-6 else ""
+    return [f"{source}atrim={a}:{b},asetpts=PTS-STARTPTS,{tempo}aresample={RATE},"
+            f"aformat=channel_layouts=stereo,apad,atrim=start_sample={skip}:end_sample={skip + good},"
+            f"asetpts=PTS-STARTPTS,asplit=2[on{sid}][to{sid}]",
+            f"[to{sid}]areverse[ro{sid}]"], (
+        f"[ro{sid}][on{sid}]concat=n=2:v=0:a=1,aloop=loop=-1:size={2 * good},"
+        f"atrim=start_sample={first}:end_sample={first + round(seconds * RATE)},asetpts=PTS-STARTPTS,")
 
 
 def graph(cuts, show, music=None, length_of=seconds_of):
     """(ffmpeg inputs, filter graph) for the cut."""
-    inputs, f, joined, spoken, gates = [], [], "", [], []
-    for n, c in enumerate(cuts):
-        i, sid, secs = len(inputs), c["id"], c["seconds"]
-        rise = "" if c["continues"] else "afade=t=in:d=0.08,"
-        fall = ("" if n + 1 < len(cuts) and cuts[n + 1]["continues"]
-                else f"afade=t=out:st={secs - 0.12:.3f}:d=0.12,")
-        frames = round(secs * FPS)
+    inputs, f, picture, spoken, gates = [], [], "", [], []
+    total, film = sum(c["seconds"] for c in cuts), stretches(cuts)
+    f.append(f"anullsrc=r={RATE}:cl=stereo,atrim=0:{total}[hush]")
+    heard = ["[hush]"]
+    for n, run in enumerate(film):
+        i, c, last, sid = len(inputs), run[0], run[-1], run[0]["id"]
+        end = last["start"] + last["seconds"]
+        secs, head, tail = end - c["start"], c["head"], last["tail"]
+        long = head + secs + tail  # what the picture has to cover
+        frames = round(end * FPS) - round(c["start"] * FPS) + round((head + tail) * FPS)
+        dips = "".join((f"fade=t=in:s=0:n={round(c['rise'] * FPS)}," if c["rise"] else "",
+                        f"fade=t=out:s={frames - round(last['sink'] * FPS)}:n={round(last['sink'] * FPS)},"
+                        if last["sink"] else ""))
+        finish = f"trim=end_frame={frames},{dips}setpts=PTS-STARTPTS,settb=1/{FPS}[v{sid}]"
+        early, late = 0 if c["sound"] else c["early"], last["late"]
+        rise = (f"afade=t=in:d={c['card_at'] + 0.4:.2f}," if c["sound"]  # up slowly, full as the words appear
+                else f"afade=t=in:d={2 * early:.3f}:curve=qsin," if early
+                else "" if c["continues"] else "afade=t=in:d=0.08,")
+        fall = (f"afade=t=out:st={early + secs - late:.3f}:d={2 * late:.3f}:curve=qsin," if late
+                else "" if n + 1 < len(film) and film[n + 1][0]["continues"]
+                else f"afade=t=out:st={early + secs - 0.12:.3f}:d=0.12,")
         if c["take"]:
             inputs.append(["-i", str(show / c["take"])])
-            trim = c["trim"] or {}
-            a = trim.get("from", 0)
-            b = trim.get("to") or length_of(show / c["take"])
-            speed = max(0.5, (b - a) / secs) if trim else 1
-            tempo = f"atempo={speed:.5f}," if abs(speed - 1) > 1e-6 else ""
+            a, b = (c["trim"] or {}).get("from", 0), (last["trim"] or {}).get("to") or length_of(show / c["take"])
+            trimmed, speed = c["trim"] or last["trim"], (b - a) / long
+            least = SLOWEST * (min(1, (b - a) / secs) if trimmed else 1)  # a trim may be slowed on purpose as well
+            if head + tail and speed < least:
+                raise Refused(f"{sid}: {b - a:g} s of film can't cover {long:g} s, transitions included: it would "
+                              f"play at {speed:.0%} of its speed (at least {least:.0%}); shorten them or film more")
+            if not trimmed:  # a whole take is only ever slowed for its transitions
+                speed = min(1, speed) if head + tail else 1
+            speed = max(0.5, speed)
             f.append(f"[{i}:v:0]trim={a}:{b},setpts=(PTS-STARTPTS)/{speed:.5f},fps={FPS},scale={WIDTH}:{HEIGHT},"
-                     f"setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=2,trim=end_frame={frames},"
-                     f"setpts=PTS-STARTPTS[v{sid}]")
-            f.append(f"[{i}:a:0]atrim={a}:{b},asetpts=PTS-STARTPTS,{tempo}aresample=48000,"
-                     f"aformat=channel_layouts=stereo,volume={c['ambience']},{rise}apad,"
-                     f"atrim=0:{secs},{fall}asetpts=PTS-STARTPTS[a{sid}]")
+                     f"setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=2,{finish}")
+            done, sound = own_sound(f"[{i}:a:0]", sid, a, b, speed, head - early, early + secs + late)
+            steps = "+".join(f"{x['ambience'] - (run[k - 1]['ambience'] if k else 0):g}"
+                             f"*gte(t,{early + x['start'] - c['start'] if k else 0:g})" for k, x in enumerate(run))
+            level = (f"volume='{steps}':eval=frame" if len({x["ambience"] for x in run}) > 1
+                     else f"volume={c['ambience']}")
         else:
-            text = re.sub(r"[^\w .!?-]", "", c["card"] or "")
+            text, sound = re.sub(r"[^\w .!?-]", "", c["card"] or ""), None
             if c["still"]:
-                inputs.append(["-loop", "1", "-framerate", str(FPS), "-t", str(secs), "-i", str(show / c["still"])])
+                inputs.append(["-loop", "1", "-framerate", str(FPS), "-t", str(long), "-i", str(show / c["still"])])
             else:
-                inputs.append(["-f", "lavfi", "-t", str(secs), "-i", f"color=black:s={WIDTH}x{HEIGHT}:r={FPS}"])
+                inputs.append(["-f", "lavfi", "-t", str(long), "-i", f"color=black:s={WIDTH}x{HEIGHT}:r={FPS}"])
             words = (f"drawtext=text='{text}':fontsize=150:fontcolor=0xF8C43D:x=(w-tw)/2:y=(h-th)/2,"
-                     + (f"fade=t=in:st={c['card_at']}:d=0.3," if c["card_at"]
-                        else f"fade=t=in:d=0.4,fade=t=out:st={secs - 0.7:.2f}:d=0.6,") if text else "")
+                     + (f"fade=t=in:st={c['card_at'] + head}:d=0.3," if c["card_at"]
+                        else f"fade=t=in:d=0.4,fade=t=out:st={head + secs - 0.7:.2f}:d=0.6,") if text else "")
             if c["pending"]:  # a label for the draft, not a title
                 words = (f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},"
                          f"drawtext=text='{text}':fontsize=34:fontcolor=white:box=1:boxcolor=black@0.6:"
                          "boxborderw=12:x=30:y=h-th-30,")
-            f.append(f"[{i}:v:0]{words}setsar=1,format=yuv420p,trim=end_frame={frames},setpts=PTS-STARTPTS[v{sid}]")
+            f.append(f"[{i}:v:0]{words}setsar=1,format=yuv420p,{finish}")
             if c["sound"]:
                 trim, k = c["trim"] or {}, len(inputs)
                 inputs.append(["-i", str(show / c["sound"])])
                 a, b = trim.get("from", 0), trim.get("to") or length_of(show / c["sound"])
-                f.append(f"[{k}:a:0]atrim={a}:{b},asetpts=PTS-STARTPTS,aresample=48000,"
-                         f"aformat=channel_layouts=stereo,aloop=loop=-1:size={int((b - a) * 48000)},"
-                         f"volume={c['ambience']},afade=t=in:d={c['card_at'] + 0.4:.2f},atrim=0:{secs},{fall}asetpts=PTS-STARTPTS[a{sid}]")
-            else:
-                f.append(f"anullsrc=r=48000:cl=stereo,atrim=0:{secs}[a{sid}]")
-        joined += f"[v{sid}][a{sid}]"
-    total = sum(c["seconds"] for c in cuts)
-    f.append(f"{joined}concat=n={len(cuts)}:v=1:a=1[v][scene]")
+                done, sound = own_sound(f"[{k}:a:0]", sid, a, b, 1, 0, secs + late)
+                level = f"volume={c['ambience']}"
+        if sound:
+            f += done + [f"{sound}{level},{rise}{fall}adelay={round((c['start'] - early) * RATE)}S:all=1[a{sid}]"]
+            heard.append(f"[a{sid}]")
+        if not picture:
+            picture = f"[v{sid}]"
+            continue
+        if head and c["transition"][0] == "page":
+            f += pageturn.filters(picture, f"[v{sid}]", f"[x{sid}]", c["start"] - head, 2 * head, WIDTH, HEIGHT)
+        elif head:
+            f.append(f"{picture}[v{sid}]xfade=transition=fade:duration={2 * head:.5f}:"
+                     f"offset={c['start'] - head:.5f}[x{sid}]")
+        else:
+            f.append(f"{picture}[v{sid}]concat=n=2:v=1:a=0,settb=1/{FPS}[x{sid}]")
+        picture = f"[x{sid}]"
+    f.append(f"{picture}null[v]")
+    f.append(f"{''.join(heard)}amix=inputs={len(heard)}:duration=first:normalize=0[scene]")
     for c in cuts:
         if c["voice"]:
             i = len(inputs)
@@ -242,11 +322,24 @@ def faults(path, cuts):
     if peak > PEAK:
         out.append(f"it peaks at {peak:g} dB; at most {PEAK}")
     cards = [(c["start"], c["start"] + c["seconds"]) for c in cuts if not c["take"]]
-    log = ffmpeg("-i", str(path), "-an", "-vf", "blackdetect=d=0.5:pix_th=0.05,freezedetect=n=-60dB:d=0.5",
-                 "-f", "null", "-")
-    for what, start in re.findall(r"(black|freeze)_start:\s*([\d.]+)", log):
-        if not any(a - 0.1 <= float(start) < b for a, b in cards):
-            out.append(f"the picture is {'black' if what == 'black' else 'frozen'} at {float(start):.1f} s")
+    dark = [(c["start"] - c["rise"], c["start"] + c["rise"]) for c in cuts if c["rise"]]  # the dips
+    log = ffmpeg("-i", str(path), "-vf", "blackdetect=d=0.5:pix_th=0.05,freezedetect=n=-60dB:d=0.5",
+                 "-af", "silencedetect=n=-60dB:d=0.02", "-f", "null", "-")
+    for what, word in (("black", "black"), ("freeze", "frozen")):
+        starts, ends = ([float(x) for x in re.findall(rf"{what}_{edge}:\s*([\d.]+)", log)] for edge in ("start", "end"))
+        for at, to in zip(starts, ends + [got]):
+            dip = next((b for a, b in dark if a - 0.1 <= at < b), None)
+            if dip and to <= dip + 0.1:
+                continue
+            at = dip or at  # still dark after the dip
+            if not any(a - 0.1 <= at < b for a, b in cards):
+                out.append(f"the picture is {word} at {at:.1f} s")
+    quiet = [(float(a), float(b)) for a, b in re.findall(
+        r"silence_start: (-?[\d.]+).*?silence_end: ([\d.]+)", log, re.S)]
+    for a, b in zip(cuts, cuts[1:]):
+        heard = all((c["take"] or c["sound"]) and c["ambience"] for c in (a, b))
+        if heard and any(start < b["start"] + b["early"] and end > b["start"] - b["early"] for start, end in quiet):
+            out.append(f"the sound drops out at the cut at {b['start']:.1f} s")
     return out
 
 

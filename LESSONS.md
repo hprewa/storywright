@@ -78,5 +78,10 @@ take teaches something new. Copied in part from Ludwright's animation lessons
 - **Check every cut as well as every shot.** Two good shots of the same room jumped: a child lay on the bed
   facing us, then sat with their back to us. Plan where each person is and which way they face from one
   shot to the next, and look at both sides of every cut. (24 Dec)
+- **A cut sounds sudden before it looks sudden.** Let each scene's sound run on under the next, and leave
+  about a second between two lines that sit on either side of a change of place. (25 Dec)
+- **Plan the transitions before filming, and film a second more than the shot needs.** A dissolve uses film
+  from both shots. Without any to spare, takes had to be slowed by 6 to 17%, which only calm shots can
+  hide. (25 Dec)
 - **Every take gets a look before it's used.** One file in a batch of twelve was a duplicate, and
   one was the wrong shot.

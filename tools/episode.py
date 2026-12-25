@@ -16,6 +16,9 @@ shot and what is wrong. Rules (SPEC.md, Part 1):
 - the shots add up to target_seconds, within tolerance (10% by default);
 - the style line is set, and asks for no text and no dialogue: titles go in the edit, and
   every voice comes from the audio step, so no character speaks on screen (no lip-sync);
+- a shot can say how it comes in from the one before ("transition": "dissolve", "page" for a page
+  turn, or "dip" for down to black and up again; "transition_seconds" for how long, centred on the
+  cut); without one it is a straight cut. A shot's transitions take at most half of it;
 - a shot's "speaker" (who voices its line, off screen) is "narrator" or a cast member.
 """
 
@@ -27,6 +30,7 @@ from pathlib import Path
 DEFAULTS = {"max_shot_seconds": 8, "max_words_per_second": 2.5, "tolerance": 0.10}
 SHOT_ID = re.compile(r"^s\d{2,3}[a-z]?$")
 MADE_IN = {"video", "edit"}
+TRANSITIONS = {"dissolve": 0.5, "page": 0.83, "dip": 0.6}  # and how long each takes unless the shot says
 
 
 def words(text):
@@ -52,6 +56,37 @@ def rate(rules, lang):
     if isinstance(limit, dict):
         return limit.get(lang, DEFAULTS["max_words_per_second"])
     return limit
+
+
+def transition(shot):
+    """How a shot comes in from the one before it, and over how many seconds; (None, 0) is a straight cut."""
+    kind = shot.get("transition")
+    return (kind, shot.get("transition_seconds", TRANSITIONS.get(kind, 0))) if kind else (None, 0)
+
+
+def transition_problems(shots):
+    """What is wrong with how the shots come in, as lines of text."""
+    out, halves = [], [0.0] * (len(shots) + 1)
+    for i, shot in enumerate(shots):
+        sid, (kind, over) = shot.get("id", f"shot #{i + 1}"), transition(shot)
+        if kind is None:
+            if "transition_seconds" in shot:
+                out.append(f"{sid}: transition_seconds needs a transition")
+        elif kind not in TRANSITIONS:
+            out.append(f"{sid}: transition must be one of {sorted(TRANSITIONS)}")
+        elif i == 0:
+            out.append(f"{sid}: it is the first shot, so it has nothing to come in from")
+        elif shot.get("continues"):
+            out.append(f"{sid}: it goes straight on from the shot before, so it can't have a transition")
+        elif not isinstance(over, (int, float)) or over <= 0:
+            out.append(f"{sid}: transition_seconds must be more than 0")
+        else:
+            halves[i] = over / 2
+    for i, shot in enumerate(shots):
+        secs, taken = shot.get("seconds"), halves[i] + halves[i + 1]
+        if isinstance(secs, (int, float)) and taken > secs / 2:
+            out.append(f"{shot.get('id')}: its transitions take {taken:g} s of its {secs:g} s; at most half")
+    return out
 
 
 def problems(plan):
@@ -130,6 +165,7 @@ def problems(plan):
                 fits = int(rate(rules, lang) * secs)
                 tag = f" ({lang})" if len(langs) > 1 else ""
                 out.append(f"{sid}: {n} words of narration{tag} in {secs} s; at most {fits} fit")
+    out += transition_problems(shots)
     target = plan["target_seconds"]
     if isinstance(target, (int, float)) and target > 0 and shots:
         if abs(total - target) > rules["tolerance"] * target:
