@@ -47,12 +47,12 @@ def formula(w, h, paper, dark):
             f"if(gte({past},0),{roll},{flat})))")
 
 
-def filters(old, new, out, at, seconds, w, h):
-    """Turn from stream `old` to stream `new` (labels) at `at` seconds, into label `out`."""
+def filters(old, new, out, seconds, w, h):
+    """Turn from stream `old` to stream `new`, both `seconds` long, into `out` (all three are labels)."""
     tag = out.strip("[]")
     f = [f"{old}format=yuv420p,extractplanes=y+u+v[{tag}ay][{tag}au][{tag}av]",
          f"{new}format=yuv420p,extractplanes=y+u+v[{tag}by][{tag}bu][{tag}bv]"]
     for p, pw, ph, dark in (("y", w, h, 16), ("u", w // 2, h // 2, 128), ("v", w // 2, h // 2, 128)):
-        f.append(f"[{tag}a{p}][{tag}b{p}]xfade=transition=custom:duration={seconds:.5f}:offset={at:.5f}:"
+        f.append(f"[{tag}a{p}][{tag}b{p}]xfade=transition=custom:duration={seconds:.5f}:offset=0:"
                  f"expr='{formula(pw, ph, PAPER[p], dark)}'[{tag}{p}]")
     return f + [f"[{tag}y][{tag}u][{tag}v]mergeplanes=map1s=1:map2s=2:format=yuv420p{out}"]

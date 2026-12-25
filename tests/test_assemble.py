@@ -104,6 +104,7 @@ class Assemble(unittest.TestCase):
         f = assemble.graph(self.cuts(), self.show, length_of=lambda p: 9)[1]
         self.assertIn("[0:v:0]trim=0:4,setpts=(PTS-STARTPTS)/1.00000", f)
         self.assertNotIn("s02]", f)  # no second piece, so nothing to join
+        self.assertIn("[on_s01][on_s03]concat=n=2:v=1", f)
         self.assertIn("volume='1*gte(t,0)+-0.5*gte(t,2)':eval=frame", f)
 
     def test_the_scenes_sounds_overlap_at_every_cut(self):
@@ -117,7 +118,9 @@ class Assemble(unittest.TestCase):
         self.plan["shots"][1].update(transition="dissolve")
         self.assertEqual([c["start"] for c in self.cuts()], [0, 2, 4])
         f = assemble.graph(self.cuts(), self.show, length_of=lambda p: 2)[1]
-        self.assertIn("[vs01][vs02]xfade=transition=fade:duration=0.50000:offset=1.75000", f)
+        self.assertIn("[outs01]trim=start_frame=42:end_frame=54", f)  # the half second around the cut, at 48
+        self.assertIn("[ins02]trim=start_frame=0:end_frame=12", f)
+        self.assertIn("[out_s01][in_s02]xfade=transition=fade:duration=0.50000:offset=0", f)
         self.assertEqual(f.count("setpts=(PTS-STARTPTS)/0.88889"), 2)  # two seconds of film over 2.25
         f = assemble.graph(self.cuts(), self.show, length_of=lambda p: 3)[1]
         self.assertEqual(f.count("setpts=(PTS-STARTPTS)/1.00000"), 2)  # film to spare: nothing is slowed
@@ -237,9 +240,15 @@ class Assemble(unittest.TestCase):
     def test_a_film_with_transitions_passes_and_its_faults_are_caught(self):
         self.plan["shots"][1]["transition"] = "dissolve"
         self.plan["shots"][2].update(sound_from="s01", card_at=0.3, transition="dip", transition_seconds=0.8)
-        out, wrong = self.film({n: "testsrc=s=320x180:r=24:d=2" for n in ("a.mp4", "b.mp4")})
+        marked = ",setparams=range=tv:color_primaries=bt709:color_trc=iec61966-2-1:colorspace=smpte170m"
+        out, wrong = self.film({n: "testsrc=s=320x180:r=24:d=2,format=yuv420p" + marked for n in ("a.mp4", "b.mp4")})
         self.assertEqual(wrong, [])
         bad = self.show / "bad.mp4"
+        run("-i", str(out), "-pix_fmt", "yuv444p", "-c:a", "copy", str(bad))
+        self.assertEqual(assemble.faults(bad, self.cuts()),
+                         ["phones may not play it: it is h264, yuv444p, aac, not h264, yuv420p, aac"])
+        run("-i", str(out), "-vf", "setparams=colorspace=bt709", "-c:a", "copy", str(bad))
+        self.assertIn("colours are not marked", " ".join(assemble.faults(bad, self.cuts(), self.show / "a.mp4")))
         run("-i", str(out), "-af", "volume=enable='between(t,1.97,2.03)':volume=0", "-c:v", "copy", str(bad))
         self.assertEqual(assemble.faults(bad, self.cuts()), ["the sound drops out at the cut at 2.0 s"])
         self.plan["shots"][1]["transition"] = "dip"

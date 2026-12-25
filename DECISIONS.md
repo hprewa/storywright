@@ -92,3 +92,7 @@ Append-only, newest at the bottom.
 - 2026-12-25: The scenes' sounds overlap by a second at every cut, without asking, and the edit fails if they
   leave a gap. Why: each take's sound faded out and the next one started a blink late, so the first film went
   silent for a moment at every cut. That made the cuts feel sudden, and no check had noticed.
+- 2026-12-25: Only the frames two shots share go through a transition; every other frame reaches the film as it
+  was filmed. The edit also fails a film that isn't plain H.264 (4:2:0) with AAC sound, or whose colours aren't
+  marked as the takes' are. Why: ffmpeg's dissolve works in another colour format, and that format ended up in
+  the finished file, which opened here but not on Harsh's device.

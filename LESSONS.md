@@ -78,6 +78,9 @@ take teaches something new. Copied in part from Ludwright's animation lessons
 - **Check every cut as well as every shot.** Two good shots of the same room jumped: a child lay on the bed
   facing us, then sat with their back to us. Plan where each person is and which way they face from one
   shot to the next, and look at both sides of every cut. (24 Dec)
+- **Check the file as well as the film.** The first film with dissolves was saved in a colour format (4:4:4)
+  that Harsh's device refused, while every tool here, and even a desktop browser, played it. The edit now
+  checks the format; after any change to how films are made, compare the file with one known to play. (25 Dec)
 - **A cut sounds sudden before it looks sudden.** Let each scene's sound run on under the next, and leave
   about a second between two lines that sit on either side of a change of place. (25 Dec)
 - **Plan the transitions before filming, and film a second more than the shot needs.** A dissolve uses film

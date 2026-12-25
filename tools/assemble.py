@@ -29,7 +29,7 @@ still to come as its newest still, or as a card with its name. A recording whose
 the plan's words is never used.
 
 Checks (exit 1 if any fails): length within 5% of the plan; loudness -14 LUFS, give or take 1.5,
-with no peak above -1 dB;
+with no peak above -1 dB; a file that phones and browsers play, its colours marked as the takes' are;
 no black or frozen picture for more than half a second, title cards and dips aside; no gap in the scene's
 sound at a cut; every line inside its shot.
 """
@@ -51,6 +51,7 @@ FPS, WIDTH, HEIGHT, LOUDNESS, PEAK, LEAD = 24, 1280, 720, -14, -1, 0.35
 RATE = 48000  # sound samples a second
 OVERLAP = 1.0  # seconds that two scenes' sounds share at a cut
 SLOWEST = 0.8  # how far a take may be slowed to cover its transitions
+PLAYS = ["h264", "yuv420p", "aac"]  # what every phone and browser opens
 EDGES = (0.1, 0.03)  # left out at the start of a take's sound (a model's starts a blink late), and at its end
 
 
@@ -173,7 +174,7 @@ def own_sound(source, sid, a, b, speed, at, seconds):
 
 def graph(cuts, show, music=None, length_of=seconds_of):
     """(ffmpeg inputs, filter graph) for the cut."""
-    inputs, f, picture, spoken, gates = [], [], "", [], []
+    inputs, f, pictures, spoken, gates = [], [], [], [], []
     total, film = sum(c["seconds"] for c in cuts), stretches(cuts)
     f.append(f"anullsrc=r={RATE}:cl=stereo,atrim=0:{total}[hush]")
     heard = ["[hush]"]
@@ -235,18 +236,22 @@ def graph(cuts, show, music=None, length_of=seconds_of):
         if sound:
             f += done + [f"{sound}{level},{rise}{fall}adelay={round((c['start'] - early) * RATE)}S:all=1[a{sid}]"]
             heard.append(f"[a{sid}]")
-        if not picture:
-            picture = f"[v{sid}]"
-            continue
-        if head and c["transition"][0] == "page":
-            f += pageturn.filters(picture, f"[v{sid}]", f"[x{sid}]", c["start"] - head, 2 * head, WIDTH, HEIGHT)
-        elif head:
-            f.append(f"{picture}[v{sid}]xfade=transition=fade:duration={2 * head:.5f}:"
-                     f"offset={c['start'] - head:.5f}[x{sid}]")
-        else:
-            f.append(f"{picture}[v{sid}]concat=n=2:v=1:a=0,settb=1/{FPS}[x{sid}]")
-        picture = f"[x{sid}]"
-    f.append(f"{picture}null[v]")
+        # only the frames that two shots share go through a transition; all the others stay as they were filmed
+        shared, leaving = round(2 * head * FPS), frames - round(2 * tail * FPS)
+        parts = [("in", 0, shared), ("on", shared, leaving), ("out", leaving, frames)]
+        parts = [(name, a, b) for name, a, b in parts if b > a]
+        f.append(f"[v{sid}]split={len(parts)}" + "".join(f"[{name}{sid}]" for name, _, _ in parts))
+        f += [f"[{name}{sid}]trim=start_frame={a}:end_frame={b},setpts=PTS-STARTPTS[{name}_{sid}]"
+              for name, a, b in parts]
+        if head:
+            pair, over = (f"[out_{film[n - 1][0]['id']}]", f"[in_{sid}]"), 2 * head
+            if c["transition"][0] == "page":
+                f += pageturn.filters(*pair, f"[x{sid}]", over, WIDTH, HEIGHT)
+            else:
+                f.append(f"{''.join(pair)}xfade=transition=fade:duration={over:.5f}:offset=0,format=yuv420p[x{sid}]")
+            pictures.append(f"[x{sid}]")
+        pictures.append(f"[on_{sid}]")
+    f.append(f"{''.join(pictures)}concat=n={len(pictures)}:v=1:a=0,format=yuv420p[v]")
     f.append(f"{''.join(heard)}amix=inputs={len(heard)}:duration=first:normalize=0[scene]")
     for c in cuts:
         if c["voice"]:
@@ -310,9 +315,23 @@ def loudness(path):
     return levels(path)[0]
 
 
-def faults(path, cuts):
-    """What is wrong with the finished file, as lines of text."""
+def about(path, stream, *keys):
+    """What the file says of itself: the values of `keys` for its first "v" or "a" stream."""
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", f"{stream}:0", "-show_entries",
+                          "stream=" + ",".join(keys), "-of", "json", str(path)], capture_output=True, text=True)
+    found = (json.loads(out.stdout or "{}").get("streams") or [{}])[0]
+    return [found.get(k, "unknown") for k in keys]
+
+
+def faults(path, cuts, like=None):
+    """What is wrong with the finished file, as lines of text. `like` is a take whose colours it should have."""
     out, plan = [], sum(c["seconds"] for c in cuts)
+    kind = about(path, "v", "codec_name", "pix_fmt") + about(path, "a", "codec_name")
+    if kind != PLAYS:  # the tools here open far more than a phone does, so nothing else would notice
+        out.append(f"phones may not play it: it is {', '.join(kind)}, not {', '.join(PLAYS)}")
+    marks = ("color_range", "color_space", "color_transfer", "color_primaries")
+    if like and about(path, "v", *marks) != about(like, "v", *marks):
+        out.append("its colours are not marked as the takes' are, so they may look different")
     got = seconds_of(path)
     if abs(got - plan) > 0.05 * plan:
         out.append(f"it is {got:.1f} s long; the plan says {plan:g} s")
@@ -364,7 +383,7 @@ def make(show, ep, lang, out, review=False):
                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out))
     finally:
         raw.unlink(missing_ok=True)
-    return cuts, faults(out, cuts)
+    return cuts, faults(out, cuts, next((show / c["take"] for c in cuts if c["take"]), None))
 
 
 def main(argv):

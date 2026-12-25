@@ -12,7 +12,8 @@ per language, each with that language's mix and captions.
 **Made by:** `python3 tools/assemble.py SHOW_DIR EPISODE_DIR LANG OUT.mp4`; add `--review` for a draft
 while shots are still to come. Its header lists the picks it reads and the levels a shot can set.
 **Checked by:** the same tool: length within 5% of the plan, loudness near
--14 LUFS, no black or frozen stretch over half a second, no gap in the scene's sound at a cut.
+-14 LUFS, no black or frozen stretch over half a second, no gap in the scene's sound at a cut,
+and a file that phones play.
 **Approved by:** Harsh, on the master and each Short.
 
 ## Steps

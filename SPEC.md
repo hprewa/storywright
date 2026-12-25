@@ -113,7 +113,7 @@ Each part has "done when" criteria. "Looks fine" does not move it forward.
   and a 9:16 crop for Shorts.
 - Checks (in `tools/assemble.py`): length within 5% of the plan, loudness near -14 LUFS, no black or
   frozen stretch longer than half a second, no gap in the scene's sound at a cut, every line inside
-  its shot and saying the plan's words.
+  its shot and saying the plan's words, and a file that phones and browsers play.
 - **Done when:** the first episode's master and two Shorts pass the checks and Harsh approves them.
 
 ### Part 5: publish
