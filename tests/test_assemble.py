@@ -16,6 +16,7 @@ import assemble  # noqa: E402
 import images  # noqa: E402
 
 STYLE = "cartoon, no text, no dialogue"
+MARKED = ",setparams=range=tv:color_primaries=bt709:color_trc=iec61966-2-1:colorspace=smpte170m"
 
 
 def run(*args):
@@ -222,8 +223,9 @@ class Assemble(unittest.TestCase):
         self.takes["picks"]["shots"].update(s03="c.mp4", s04="d.mp4")
         for name in ("c.mp4", "d.mp4"):
             (self.show / name).write_bytes(b"x")
-        out, _ = self.film({f"{n}.mp4": f"color={c}:s=320x180:r=24:d=2.5"
-                            for n, c in (("a", "red"), ("b", "blue"), ("c", "lime"), ("d", "white"))})
+        out, wrong = self.film({f"{n}.mp4": f"color={c}:s=320x180:r=24:d=2.5,format=yuv420p" + MARKED
+                                for n, c in (("a", "red"), ("b", "blue"), ("c", "lime"), ("d", "white"))})
+        self.assertNotIn("colours", " ".join(wrong))
 
         def colour(frame, x):
             rgb = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-vf",
@@ -240,9 +242,8 @@ class Assemble(unittest.TestCase):
     def test_a_film_with_transitions_passes_and_its_faults_are_caught(self):
         self.plan["shots"][1]["transition"] = "dissolve"
         self.plan["shots"][2].update(sound_from="s01", card_at=0.3, transition="dip", transition_seconds=0.8)
-        marked = ",setparams=range=tv:color_primaries=bt709:color_trc=iec61966-2-1:colorspace=smpte170m"
-        out, wrong = self.film({n: "testsrc=s=320x180:r=24:d=2,format=yuv420p" + marked for n in ("a.mp4", "b.mp4")})
-        self.assertEqual(wrong, [])
+        out, wrong = self.film({n: "testsrc=s=320x180:r=24:d=2,format=yuv420p" + MARKED for n in ("a.mp4", "b.mp4")})
+        self.assertEqual(wrong, [])  # and so is a title card
         bad = self.show / "bad.mp4"
         run("-i", str(out), "-pix_fmt", "yuv444p", "-c:a", "copy", str(bad))
         self.assertEqual(assemble.faults(bad, self.cuts()),

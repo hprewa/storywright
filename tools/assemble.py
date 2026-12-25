@@ -52,6 +52,7 @@ RATE = 48000  # sound samples a second
 OVERLAP = 1.0  # seconds that two scenes' sounds share at a cut
 SLOWEST = 0.8  # how far a take may be slowed to cover its transitions
 PLAYS = ["h264", "yuv420p", "aac"]  # what every phone and browser opens
+COLOURS = ("color_range", "color_space", "color_transfer", "color_primaries")  # how a file marks its colours
 EDGES = (0.1, 0.03)  # left out at the start of a take's sound (a model's starts a blink late), and at its end
 
 
@@ -172,8 +173,9 @@ def own_sound(source, sid, a, b, speed, at, seconds):
         f"atrim=start_sample={first}:end_sample={first + round(seconds * RATE)},asetpts=PTS-STARTPTS,")
 
 
-def graph(cuts, show, music=None, length_of=seconds_of):
-    """(ffmpeg inputs, filter graph) for the cut."""
+def graph(cuts, show, music=None, length_of=seconds_of, marks=""):
+    """(ffmpeg inputs, filter graph) for the cut. `marks` is the filter that marks a card's colours as the
+    takes' are: one unmarked piece, and newer ffmpegs leave the whole film unmarked."""
     inputs, f, pictures, spoken, gates = [], [], [], [], []
     total, film = sum(c["seconds"] for c in cuts), stretches(cuts)
     f.append(f"anullsrc=r={RATE}:cl=stereo,atrim=0:{total}[hush]")
@@ -226,7 +228,7 @@ def graph(cuts, show, music=None, length_of=seconds_of):
                 words = (f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},"
                          f"drawtext=text='{text}':fontsize=34:fontcolor=white:box=1:boxcolor=black@0.6:"
                          "boxborderw=12:x=30:y=h-th-30,")
-            f.append(f"[{i}:v:0]{words}setsar=1,format=yuv420p,{finish}")
+            f.append(f"[{i}:v:0]{words}setsar=1,format=yuv420p,{marks}{finish}")
             if c["sound"]:
                 trim, k = c["trim"] or {}, len(inputs)
                 inputs.append(["-i", str(show / c["sound"])])
@@ -329,8 +331,7 @@ def faults(path, cuts, like=None):
     kind = about(path, "v", "codec_name", "pix_fmt") + about(path, "a", "codec_name")
     if kind != PLAYS:  # the tools here open far more than a phone does, so nothing else would notice
         out.append(f"phones may not play it: it is {', '.join(kind)}, not {', '.join(PLAYS)}")
-    marks = ("color_range", "color_space", "color_transfer", "color_primaries")
-    if like and about(path, "v", *marks) != about(like, "v", *marks):
+    if like and about(path, "v", *COLOURS) != about(like, "v", *COLOURS):
         out.append("its colours are not marked as the takes' are, so they may look different")
     got = seconds_of(path)
     if abs(got - plan) > 0.05 * plan:
@@ -371,7 +372,10 @@ def make(show, ep, lang, out, review=False):
     cast = {c["id"]: c for c in images.read(show / "cast.json")["cast"]}
     takes = images.load_takes(ep)
     cuts = cutting_list(show, plan, takes, cast, lang, review)
-    inputs, filters = graph(cuts, show, takes.get("picks", {}).get("music"))
+    first = next((show / c["take"] for c in cuts if c["take"]), None)
+    marks = first and "setparams=range={}:colorspace={}:color_trc={}:color_primaries={},".format(
+        *about(first, "v", *COLOURS))
+    inputs, filters = graph(cuts, show, takes.get("picks", {}).get("music"), marks=marks or "")
     raw = out.with_name(out.stem + ".raw.mp4")
     out.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -383,7 +387,7 @@ def make(show, ep, lang, out, review=False):
                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out))
     finally:
         raw.unlink(missing_ok=True)
-    return cuts, faults(out, cuts, next((show / c["take"] for c in cuts if c["take"]), None))
+    return cuts, faults(out, cuts, first)
 
 
 def main(argv):
