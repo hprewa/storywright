@@ -59,13 +59,15 @@ def script(plan, lang):
     return "\n".join(lines)
 
 
-def captions(plan, lang):
+def captions(plan, lang, times=None):
+    """The lines as captions, each shown for its whole shot, or for the (start, end) that `times` gives its shot."""
     primary = episode.languages(plan)[0]
     out, n = [], 0
     for shot, start, end in timeline(plan):
         line = episode.narration(shot, lang, primary).strip()
         if line:
             n += 1
+            start, end = (times or {}).get(shot["id"], (start, end))
             out += [str(n), f"{stamp(start)} --> {stamp(end)}", line, ""]
     return "\n".join(out)
 

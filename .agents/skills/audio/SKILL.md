@@ -31,6 +31,8 @@ Keep them apart until the last step, so changing a language never means re-mixin
 - **Mix per language:** narration over the M&E track, with the music lowered while the voice
   speaks.
 
+A game takes the first two as they are and plays them together: `tools/gamefiles.py`.
+
 ## Steps
 
 1. Make the timed scripts and captions with `tools/narration.py`.

@@ -96,3 +96,13 @@ Append-only, newest at the bottom.
   was filmed. The edit also fails a film that isn't plain H.264 (4:2:0) with AAC sound, or whose colours aren't
   marked as the takes' are. Why: ffmpeg's dissolve works in another colour format, and that format ended up in
   the finished file, which opened here but not on Harsh's device.
+- 2026-12-25: A game gets the picture with its effects, and each language's narration, as files of their own
+  (tools/gamefiles.py), mixed so that playing both at full volume is the finished film: the scenes are lowered
+  under the lines of every language, and one limiter holds all the files down together. Why: the game changes
+  the voice without a second copy of the picture, and does no mixing of its own; limited apart, the two would
+  distort when played together.
+- 2026-12-25: A game's picture is Ogg Theora with the settings in Godot's docs, and the tool counts its frames.
+  Why: it is the only video Godot plays without an add-on, and ffmpeg before version 8 leaves out frames where
+  nothing moves without a word: 80 of 1,638 in the first film.
+- 2026-12-25: Captions made for a game follow the voice, not the shot. Why: a line that waits a second into its
+  shot would be read before it is heard.

@@ -111,9 +111,12 @@ Each part has "done when" criteria. "Looks fine" does not move it forward.
   plan asks for (dissolve, page turn, dip to black), scene sound that overlaps at every cut, the
   narration track, a music bed ducked under the voice, captions from the narration, a 16:9 master
   and a 9:16 crop for Shorts.
+- For a film that plays inside a game (`tools/gamefiles.py`): the picture with its effects and no narration,
+  as the Ogg Theora video Godot plays, and each language's narration and captions as files of their own. The
+  picture and one narration, started together, are the master.
 - Checks (in `tools/assemble.py`): length within 5% of the plan, loudness near -14 LUFS, no black or
-  frozen stretch longer than half a second, no gap in the scene's sound at a cut, every line inside
-  its shot and saying the plan's words, and a file that phones and browsers play.
+  frozen stretch longer than half a second, no gap in the scene's sound at a cut and sound to the end,
+  every line inside its shot and saying the plan's words, and a file that phones and browsers play.
 - **Done when:** the first episode's master and two Shorts pass the checks and Harsh approves them.
 
 ### Part 5: publish

@@ -24,7 +24,8 @@
 ## Part 3b: audio
 - [x] 3b.1 `tools/narration.py`: timed script and captions per language (kickoff pack)
 - [x] 3b.2 The narrator's voice chosen per language, in the show's `cast.json` (English; 2026-12-24)
-- [ ] 3b.3 Primary-language narration approved; music and effects track made
+- [x] 3b.3 Primary-language narration approved, in the finished cut; music and effects track made, as part of
+      the game files (2026-12-25)
 
 ## Part 4: assemble
 - [x] 4.1 `tools/assemble.py`: the 16:9 master, and a marked draft before every shot is filmed (2026-12-24)
@@ -32,10 +33,11 @@
 - [x] 4.1c Softer cuts: dissolves, page turns and dips set in the plan, and scene sound that carries over
       every cut; a gap in it is now a fault, and so is a file phones can't play (2026-12-25)
 - [x] 4.2 Length, loudness, black-frame and frozen-picture checks, each shown failing (2026-12-24)
-- [ ] 4.3 Episode and two Shorts approved
+- [ ] 4.3 Episode and two Shorts approved (the first episode's cut is, 2026-12-25; it opens a game, so it has
+      no Shorts)
 - [ ] 4.4 Speech check: a recogniser hears every word of the finished mix (by hand on the first episode)
-- [ ] 4.5 Game export: the picture with effects and no narration as .ogv, one full-length narration (.ogg)
-      and captions (.srt) per language
+- [x] 4.5 A game's files (`tools/gamefiles.py`): the picture with effects and no narration as .ogv, one
+      full-length narration (.ogg) and captions (.srt) per language; played in Godot 4.8 (2026-12-25)
 
 ## Part 5: publish
 - [ ] 5.1 Publish package and checklist

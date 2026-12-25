@@ -29,11 +29,12 @@ still to come as its newest still, or as a card with its name. A recording whose
 the plan's words is never used.
 
 Checks (exit 1 if any fails): length within 5% of the plan; loudness -14 LUFS, give or take 1.5,
-with no peak above -1 dB; a file that phones and browsers play, its colours marked as the takes' are;
+with no peak above -1 dB, and sound to the end; a file that phones play, its colours marked as the takes' are;
 no black or frozen picture for more than half a second, title cards and dips aside; no gap in the scene's
 sound at a cut; every line inside its shot.
 """
 
+import functools
 import json
 import re
 import subprocess
@@ -173,12 +174,14 @@ def own_sound(source, sid, a, b, speed, at, seconds):
         f"atrim=start_sample={first}:end_sample={first + round(seconds * RATE)},asetpts=PTS-STARTPTS,")
 
 
-def graph(cuts, show, music=None, length_of=seconds_of, marks=""):
-    """(ffmpeg inputs, filter graph) for the cut. `marks` is the filter that marks a card's colours as the
-    takes' are: one unmarked piece, and newer ffmpegs leave the whole film unmarked."""
-    inputs, f, pictures, spoken, gates = [], [], [], [], []
+def scenes(cuts, show, music=None, length_of=seconds_of, marks=""):
+    """(ffmpeg inputs, filters for the picture, [v], filters for all that is heard but the lines, [bed]).
+
+    `marks` is the filter that marks a card's colours as the takes' are: one unmarked piece, and newer
+    ffmpegs leave the whole film unmarked."""
+    inputs, f, sounds, pictures = [], [], [], []
     total, film = sum(c["seconds"] for c in cuts), stretches(cuts)
-    f.append(f"anullsrc=r={RATE}:cl=stereo,atrim=0:{total}[hush]")
+    sounds.append(f"anullsrc=r={RATE}:cl=stereo,atrim=0:{total}[hush]")
     heard = ["[hush]"]
     for n, run in enumerate(film):
         i, c, last, sid = len(inputs), run[0], run[-1], run[0]["id"]
@@ -236,7 +239,7 @@ def graph(cuts, show, music=None, length_of=seconds_of, marks=""):
                 done, sound = own_sound(f"[{k}:a:0]", sid, a, b, 1, 0, secs + late)
                 level = f"volume={c['ambience']}"
         if sound:
-            f += done + [f"{sound}{level},{rise}{fall}adelay={round((c['start'] - early) * RATE)}S:all=1[a{sid}]"]
+            sounds += done + [f"{sound}{level},{rise}{fall}adelay={round((c['start'] - early) * RATE)}S:all=1[a{sid}]"]
             heard.append(f"[a{sid}]")
         # only the frames that two shots share go through a transition; all the others stay as they were filmed
         shared, leaving = round(2 * head * FPS), frames - round(2 * tail * FPS)
@@ -254,12 +257,30 @@ def graph(cuts, show, music=None, length_of=seconds_of, marks=""):
             pictures.append(f"[x{sid}]")
         pictures.append(f"[on_{sid}]")
     f.append(f"{''.join(pictures)}concat=n={len(pictures)}:v=1:a=0,format=yuv420p[v]")
-    f.append(f"{''.join(heard)}amix=inputs={len(heard)}:duration=first:normalize=0[scene]")
+    bed = "[scene]" if music else "[bed]"
+    sounds.append(f"{''.join(heard)}amix=inputs={len(heard)}:duration=first:normalize=0{bed}")
+    if music:
+        i = len(inputs)
+        level = "0.35" + "".join(  # each change eases in and out over half a second
+            f"*(1+({c['music_volume']}-1)*clip((t-{c['start']})*2,0,1)*clip(({c['start'] + c['seconds']}-t)*2,0,1))"
+            for c in cuts if c["music_volume"] != 1)
+        inputs.append(["-stream_loop", "-1", "-i", str(show / music)])
+        sounds.append(f"[{i}:a:0]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{total},"
+                      f"volume='{level}':eval=frame,afade=t=in:d=1.5,afade=t=out:st={total - 2}:d=2[music]")
+        sounds.append("[scene][music]amix=inputs=2:duration=first:normalize=0[bed]")
+    return inputs, f, sounds
+
+
+def lines(cuts, show, inputs, name="voice"):
+    """(filters for one language's lines, each in its place, as [name]; when a voice from the sky speaks)."""
+    # laid over silence as long as the film: ffmpeg's adelay may give a line's wait no time, and a cut by time drops it
+    f = [f"anullsrc=r={RATE}:cl=stereo,atrim=0:{sum(c['seconds'] for c in cuts)}[hush{name}]"]
+    spoken, gates = [f"[hush{name}]"], []
     for c in cuts:
         if c["voice"]:
             i = len(inputs)
             inputs.append(["-i", str(show / c["voice"])])
-            at, sid, source = int(c["voice_at"] * 1000), c["id"], f"[{i}:a:0]"
+            at, sid, source = int(c["voice_at"] * 1000), f"{c['id']}{name}", f"[{i}:a:0]"
             if c["effect"] == "sky":
                 f.append(f"{source}aresample=48000,asplit=3[dry{sid}][deep{sid}][far{sid}]")
                 f.append(f"[deep{sid}]asetrate=36000,aresample=48000,atempo=1.33333,lowpass=f=500,"
@@ -269,34 +290,36 @@ def graph(cuts, show, music=None, length_of=seconds_of, marks=""):
                 source = f"[sky{sid}]"
                 a, b = c["voice_at"] - 0.3, c["voice_at"] + c["voice_seconds"] + 0.4
                 gates.append(f"clip((t-{a:.3f})/0.3,0,1)*clip(({b:.3f}-t)/0.4,0,1)")
-            f.append(f"{source}aresample=48000,aformat=channel_layouts=stereo,volume={c['voice_volume']},adelay={at}|{at}[n{c['id']}]")
-            spoken.append(f"[n{c['id']}]")
-    bed = "[scene]"
-    if music:
-        i = len(inputs)
-        level = "0.35" + "".join(  # each change eases in and out over half a second
-            f"*(1+({c['music_volume']}-1)*clip((t-{c['start']})*2,0,1)*clip(({c['start'] + c['seconds']}-t)*2,0,1))"
-            for c in cuts if c["music_volume"] != 1)
-        inputs.append(["-stream_loop", "-1", "-i", str(show / music)])
-        f.append(f"[{i}:a:0]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{total},volume='{level}':eval=frame,"
-                 f"afade=t=in:d=1.5,afade=t=out:st={total - 2}:d=2[music]")
-        f.append("[scene][music]amix=inputs=2:duration=first:normalize=0[bed]")
-        bed = "[bed]"
-    if spoken:
-        f.append(f"{''.join(spoken)}amix=inputs={len(spoken)}:duration=longest:normalize=0,apad,"
-                 f"atrim=0:{total},asplit=2[voice][key]")
-        if gates:  # 1 while a voice from the sky speaks, 0 the rest of the time, eased between
-            now = "+".join(gates)
-            f.append(f"{bed}asplit=2[open][shut]")
-            f.append(f"[open]volume='1-({now})':eval=frame[full]")
-            f.append(f"[shut]equalizer=f=620:t=h:w=560:g=-12,volume='0.355*({now})':eval=frame[low9]")
-            f.append("[full][low9]amix=inputs=2:duration=first:normalize=0[thin]")
-            bed = "[thin]"
-        f.append(f"{bed}[key]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=500[low]")
-        f.append("[low][voice]amix=inputs=2:duration=first:normalize=0[mix]")
+            f.append(f"{source}aresample=48000,aformat=channel_layouts=stereo,volume={c['voice_volume']},"
+                     f"adelay={at}|{at}[n{sid}]")
+            spoken.append(f"[n{sid}]")
+    f.append(f"{''.join(spoken)}amix=inputs={len(spoken)}:duration=first:normalize=0[{name}]")
+    return f, gates
+
+
+def lowered(gates):
+    """Filters that turn [bed] down while [key] speaks, as [low]."""
+    f, bed = [], "[bed]"
+    if gates:  # 1 while a voice from the sky speaks, 0 the rest of the time, eased between
+        now = functools.reduce("max({},{})".format, gates)
+        f.append("[bed]asplit=2[open][shut]")
+        f.append(f"[open]volume='1-({now})':eval=frame[full]")
+        f.append(f"[shut]equalizer=f=620:t=h:w=560:g=-12,volume='0.355*({now})':eval=frame[low9]")
+        f.append("[full][low9]amix=inputs=2:duration=first:normalize=0[thin]")
+        bed = "[thin]"
+    return f + [f"{bed}[key]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=500[low]"]
+
+
+def graph(cuts, show, music=None, length_of=seconds_of, marks=""):
+    """(ffmpeg inputs, filter graph) for the whole cut: its picture, [v], and its sound, [out]."""
+    inputs, f, sounds = scenes(cuts, show, music, length_of, marks)
+    bed = "[bed]"
+    if any(c["voice"] for c in cuts):
+        said, gates = lines(cuts, show, inputs)
+        sounds += said + ["[voice]asplit=2[say][key]"] + lowered(gates)
+        sounds.append("[low][say]amix=inputs=2:duration=first:normalize=0[mix]")
         bed = "[mix]"
-    f.append(f"{bed}alimiter=limit=0.9[out]")
-    return inputs, ";".join(f)
+    return inputs, ";".join(f + sounds + [f"{bed}alimiter=limit=0.9[out]"])
 
 
 def ffmpeg(*args):
@@ -306,11 +329,15 @@ def ffmpeg(*args):
     return r.stderr
 
 
-def levels(path):
-    """(loudness in LUFS, highest true peak in dB) of the whole file."""
-    log = ffmpeg("-i", str(path), "-vn", "-af", "ebur128=peak=true", "-f", "null", "-")
+def measured(log):
+    """(loudness in LUFS, highest true peak in dB) from what ffmpeg's ebur128 filter printed."""
     return (float(re.findall(r"I:\s+(-?[\d.]+|-inf) LUFS", log)[-1]),
             float(re.findall(r"Peak:\s+(-?[\d.]+|-inf) dBFS", log)[-1]))
+
+
+def levels(path):
+    """(loudness in LUFS, highest true peak in dB) of the whole file."""
+    return measured(ffmpeg("-i", str(path), "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"))
 
 
 def loudness(path):
@@ -336,6 +363,9 @@ def faults(path, cuts, like=None):
     got = seconds_of(path)
     if abs(got - plan) > 0.05 * plan:
         out.append(f"it is {got:.1f} s long; the plan says {plan:g} s")
+    heard = float(about(path, "a", "duration")[0])
+    if heard < got - 0.1:
+        out.append(f"its sound ends at {heard:.1f} s, before the picture")
     level, peak = levels(path)
     if abs(level - LOUDNESS) > 1.5:
         out.append(f"its loudness is {level:g} LUFS; it should be near {LOUDNESS}")
@@ -363,19 +393,27 @@ def faults(path, cuts, like=None):
     return out
 
 
-def make(show, ep, lang, out, review=False):
-    show, ep, out = Path(show), Path(ep), Path(out)
+def opened(show, ep):
+    """(plan, takes, cast by id) of an episode. Refused if its plan has a fault."""
     plan = episode.load(ep / "episode.json")
     found = episode.problems(plan)
     if found:
         raise Refused("; ".join(found))
-    cast = {c["id"]: c for c in images.read(show / "cast.json")["cast"]}
-    takes = images.load_takes(ep)
+    return plan, images.load_takes(ep), {c["id"]: c for c in images.read(show / "cast.json")["cast"]}
+
+
+def marks_of(take):
+    """The filter that marks a picture's colours as a take's are, ready to go before another filter."""
+    return "setparams=range={}:colorspace={}:color_trc={}:color_primaries={},".format(
+        *about(take, "v", *COLOURS)) if take else ""
+
+
+def make(show, ep, lang, out, review=False):
+    show, ep, out = Path(show), Path(ep), Path(out)
+    plan, takes, cast = opened(show, ep)
     cuts = cutting_list(show, plan, takes, cast, lang, review)
     first = next((show / c["take"] for c in cuts if c["take"]), None)
-    marks = first and "setparams=range={}:colorspace={}:color_trc={}:color_primaries={},".format(
-        *about(first, "v", *COLOURS))
-    inputs, filters = graph(cuts, show, takes.get("picks", {}).get("music"), marks=marks or "")
+    inputs, filters = graph(cuts, show, takes.get("picks", {}).get("music"), marks=marks_of(first))
     raw = out.with_name(out.stem + ".raw.mp4")
     out.parent.mkdir(parents=True, exist_ok=True)
     try:

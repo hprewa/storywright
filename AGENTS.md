@@ -41,7 +41,7 @@ reaches them through symlinks in `.claude/skills/`, and as a plugin through `.cl
 - `.agents/skills/shots/SKILL.md`: stills, then video, by hand or by API
 - `.agents/skills/intake/SKILL.md`: check what came back and pick the takes
 - `.agents/skills/audio/SKILL.md`: narration per language, music, effects, the mix
-- `.agents/skills/assemble/SKILL.md`: the cut, captions and Shorts
+- `.agents/skills/assemble/SKILL.md`: the cut, captions, Shorts and a game's files
 - `.agents/skills/publish/SKILL.md`: the package per platform and language, and the metrics
 
 Each SKILL.md says what goes in, what comes out, which tool checks it, and what Harsh approves.

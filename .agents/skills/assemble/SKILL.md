@@ -1,6 +1,6 @@
 ---
 name: assemble
-description: "Cut the picked takes into the episode with narration, music and captions, plus Shorts crops. Use once every shot has a pick."
+description: "Cut the picked takes into the episode with narration, music and captions, plus Shorts crops and a game's files. Use once every shot has a pick."
 ---
 
 # Assemble
@@ -9,9 +9,11 @@ description: "Cut the picked takes into the episode with narration, music and ca
 **Out:** a 16:9 master, captions (SRT from the narration), and 9:16 Shorts of 30 to 60 seconds.
 For a platform that takes one language per upload (`launch.py uploads` says which), one master
 per language, each with that language's mix and captions.
+For a game: the picture with its effects and no narration, and each language's narration and captions apart.
 **Made by:** `python3 tools/assemble.py SHOW_DIR EPISODE_DIR LANG OUT.mp4`; add `--review` for a draft
 while shots are still to come. Its header lists the picks it reads and the levels a shot can set.
-**Checked by:** the same tool: length within 5% of the plan, loudness near
+A game's files: `python3 tools/gamefiles.py SHOW_DIR EPISODE_DIR OUT_DIR LANG [LANG ...]`.
+**Checked by:** the same tools: length within 5% of the plan, loudness near
 -14 LUFS, no black or frozen stretch over half a second, no gap in the scene's sound at a cut,
 and a file that phones play.
 **Approved by:** Harsh, on the master and each Short.
@@ -31,6 +33,8 @@ and a file that phones play.
 6. Look at every cut: the last frame of each shot beside the first frame of the next. Anyone in both must
    be in the same place and face the same way. If not, take a shot out or put another scene between.
 7. Run the checks, then send Harsh the files.
+8. For a game, once the cut is approved, make its files in every language it has, with ffmpeg 8 or newer.
+   Play them in the engine itself before handing them over.
 
 ## Rules
 

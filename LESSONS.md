@@ -81,6 +81,10 @@ take teaches something new. Copied in part from Ludwright's animation lessons
 - **Check the file as well as the film.** The first film with dissolves was saved in a colour format (4:4:4)
   that Harsh's device refused, while every tool here, and even a desktop browser, played it. The edit now
   checks the format; after any change to how films are made, compare the file with one known to play. (25 Dec)
+- **Play a game's files in the engine itself.** Godot runs without a screen (`xvfb-run`, with
+  `--audio-driver Dummy`) and can record each sound bus. Compare the recordings, not the clocks: that sound
+  driver runs slow, a virtual sound card adds a delay of its own, and saving a screenshot stalls the
+  picture. (25 Dec)
 - **A cut sounds sudden before it looks sudden.** Let each scene's sound run on under the next, and leave
   about a second between two lines that sit on either side of a change of place. (25 Dec)
 - **Plan the transitions before filming, and film a second more than the shot needs.** A dissolve uses film

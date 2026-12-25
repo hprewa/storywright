@@ -252,6 +252,8 @@ class Assemble(unittest.TestCase):
         self.assertIn("colours are not marked", " ".join(assemble.faults(bad, self.cuts(), self.show / "a.mp4")))
         run("-i", str(out), "-af", "volume=enable='between(t,1.97,2.03)':volume=0", "-c:v", "copy", str(bad))
         self.assertEqual(assemble.faults(bad, self.cuts()), ["the sound drops out at the cut at 2.0 s"])
+        run("-i", str(out), "-af", "atrim=0:4.5", "-c:v", "copy", str(bad))
+        self.assertEqual(assemble.faults(bad, self.cuts()), ["its sound ends at 4.5 s, before the picture"])
         self.plan["shots"][1]["transition"] = "dip"
         late = ["the picture is black at 2.3 s", "the picture is frozen at 2.3 s"]
         for end, says in ((2.35, []), (2.9, late)):  # up again in time, and not
