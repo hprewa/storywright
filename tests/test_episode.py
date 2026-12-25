@@ -102,7 +102,7 @@ class PlantedFaults(unittest.TestCase):
         def second(**kw):
             return lambda p: p["shots"][1].update(kw)
         self.assertEqual(planted(second(transition="dissolve")), [])
-        self.expect(second(transition="wipe"), "s02: transition must be one of ['dip', 'dissolve', 'page']")
+        self.expect(second(transition="wipe"), "s02: transition must be one of ['dip', 'dissolve', 'flash', 'page']")
         self.expect(second(transition_seconds=1), "s02: transition_seconds needs a transition")
         self.expect(second(transition="page", transition_seconds=0), "s02: transition_seconds must be more than 0")
         self.expect(second(transition="dip", continues=True), "s02: it goes straight on from the shot before")

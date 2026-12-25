@@ -1,0 +1,144 @@
+"""Each fault a generated take can have is planted in a clip drawn here, and the check that is for it must find it."""
+
+import re
+import sys
+import unittest
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
+import images  # noqa: E402
+import staged  # noqa: E402
+import takes  # noqa: E402
+
+PAINT = "drawbox=x=iw*0.3:y=ih*{}:w=iw*0.4:h=ih*{}:color=0x7a52b8:t=fill:enable='{}'"  # the giant's own colour, over a part of it
+PLANTED = {  # each with its one fault, in a take of the first shot, of which 1.0 to 2.5 s is used
+    "right": {},
+    "stops": {"stops": 2.1},
+    "vanishes": {"people": {"hero": "fade=t=out:st=2:d=0.05:alpha=1"}},
+    "turns": {"people": {"giant": "hue=h=20:enable='gt(t,1.9)'"}},
+    "blind": {"people": {"giant": PAINT.format(0.08, 0.08, "gt(t,1.9)")}},
+    "melts": {"people": {"giant": PAINT.format(0.28, 0.36, "between(t,1.8,2.1)")}},
+    "melts later": {"people": {"giant": PAINT.format(0.28, 0.36, "between(t,3,3.3)")}}}
+
+
+def one(show, ep, name, how):
+    return takes.checked(show, ep, "s01", staged.film(show, ep, "s01", name.replace(" ", "_"), **how))
+
+
+class Takes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.show, cls.ep = staged.show(cls)
+        staged.picked(cls.show, cls.ep)
+        with ProcessPoolExecutor(4) as pool:
+            jobs = {name: pool.submit(one, cls.show, cls.ep, name, how) for name, how in PLANTED.items()}
+            cls.found = {name: job.result() for name, job in jobs.items()}
+
+    addCleanup = classmethod(lambda cls, *args: cls.addClassCleanup(*args))
+
+    def expect(self, name, check, words):
+        """The fault is found by its own check, and by no other."""
+        found = self.found[name]
+        self.assertTrue(any(words in line for line in found[check]), f"no message with {words!r}: {found}")
+        self.assertEqual([k for k, lines in found.items() if lines], [check], found)
+
+    def test_a_good_take_has_nothing_against_it(self):
+        self.assertEqual(self.found["right"], {"settle": [], "scale": [], "colour": [], "smear": []})
+
+    def test_a_take_that_slows_to_a_stop_is_found(self):
+        self.expect("stops", "settle", "s01: s01_stops.mp4: it slows to a stop before the cut, at 2.50 s")
+
+    def test_someone_who_vanishes_is_found(self):
+        self.assertIn("the hero disappears at", self.found["vanishes"]["scale"][0])
+
+    def test_someone_who_turns_another_colour_is_found(self):
+        self.expect("turns", "colour", "the giant turns another colour")
+
+    def test_a_mark_that_gets_lost_is_found(self):
+        self.expect("blind", "colour", "the giant loses the red eyes from")
+
+    def test_a_part_that_melts_and_comes_back_is_found(self):
+        self.expect("melts", "smear", "the giant melts from")
+        first, last = map(float, re.search(r"from (\S+) to (\S+) s \(middle centre\)", self.found["melts"]["smear"][0]).groups())
+        self.assertTrue(1.8 <= first < last <= 2.1, (first, last))
+
+    def test_only_the_part_that_is_used_counts(self):
+        self.assertEqual(self.found["melts later"]["smear"], [])
+
+    def test_the_best_take_comes_first(self):
+        files = [f"episodes/01/takes/s01_{name}.mp4" for name in ("melts", "right")]
+        self.assertEqual([(Path(f).stem, len(lines)) for f, lines in takes.compared(self.show, self.ep, "s01", files)],
+                         [("s01_right", 0), ("s01_melts", 1)])
+
+    def test_a_shot_without_a_picked_take_is_named(self):
+        self.assertEqual(takes.picked(self.show, self.ep)["picked"], [f"s0{n}: no picked take yet" for n in (1, 2, 3)])
+        with self.assertRaises(images.Refused):
+            takes.compared(self.show, self.ep, "s02")
+
+
+class Parts(unittest.TestCase):
+    """Which part of a take is used, and what the plan may explain."""
+
+    shot = {"id": "s01", "seconds": 1.5}
+
+    def test_a_take_is_used_from_a_second_in_unless_it_is_trimmed(self):
+        self.assertEqual(takes.used(self.shot, {}, "a.mp4", 4), (1, 2.5))
+        self.assertEqual(takes.used(self.shot, {}, "a.mp4", 3), (0.5, 2))
+        trimmed = {"picks": {"shots": {"s01": "a.mp4"}, "trims": {"s01": {"from": 0.2, "to": 1.7}}}}
+        self.assertEqual(takes.used(self.shot, trimmed, "a.mp4", 4), (0.2, 1.7))
+        self.assertEqual(takes.used(self.shot, trimmed, "b.mp4", 4), (1, 2.5))  # the trim is the picked take's
+
+    def test_the_last_second_of_a_take_is_never_used(self):
+        moving = [20.0] * 96
+        self.assertEqual(takes.settle(self.shot, "a.mp4", moving, (1, 2.5), 4), [])
+        self.assertIn("in the last second", takes.settle(self.shot, "a.mp4", moving, (1.9, 3.4), 4)[0])
+
+    def test_what_the_plan_explains_is_let_be(self):
+        still, part = [20.0] * 50 + [0.0] * 50, (1, 2.5)
+        self.assertEqual(len(takes.settle(self.shot, "a.mp4", still, part, 4)), 1)
+        self.assertEqual(takes.settle({**self.shot, "holds": "he freezes"}, "a.mp4", still, part, 4), [])
+        looks = [{"giant": [20.0] * 576} for _ in range(96)]
+        for look in looks[40:46]:
+            look["giant"] = [2.0] * 576
+        self.assertEqual(len(takes.smear(self.shot, "a.mp4", looks, {"giant": "the giant"}, part)), 1)
+        self.assertEqual(takes.smear({**self.shot, "soft": "dust"}, "a.mp4", looks, {"giant": "the giant"}, part), [])
+        dark, light = ({"giant": {"colour": (264, 0.55, v), "marks": {}}} for v in (0.3, 0.7))
+        self.assertEqual(len(takes.colour(self.shot, "a.mp4", [dark] * 16, [light, light], {"giant": "the giant"}, part)), 1)
+        self.assertEqual(takes.colour({**self.shot, "lit": "a flash"}, "a.mp4", [dark] * 16, [light, light], {"giant": "the giant"}, part), [])
+
+    def test_a_blink_and_a_fast_move_are_no_smear(self):
+        looks = [[20.0] * 576 for _ in range(60)]
+        looks[30] = looks[31] = [2.0] * 576  # two frames: a blink
+        self.assertEqual(takes.melted(looks), [])
+        for look in looks[20:]:  # blurred from then on: a camera that lost its focus, not a part that melts and comes back
+            look[:] = [6.0] * 576
+        self.assertEqual(takes.melted(looks), [])
+
+    def test_colours_are_compared_the_short_way_round(self):
+        self.assertIsNone(takes.drift((355, 0.8, 0.8), (5, 0.8, 0.8)))
+        self.assertIn("another colour", takes.drift((355, 0.8, 0.8), (30, 0.8, 0.8)))
+        self.assertIn("darker", takes.drift((10, 0.8, 0.4), (10, 0.8, 0.8)))
+        self.assertIn("paler", takes.drift((10, 0.4, 0.8), (10, 0.8, 0.8)))
+
+
+class Stills(unittest.TestCase):
+    def test_a_still_keeps_the_colours_and_marks_of_the_sheets(self):
+        show, ep = staged.show(self)
+        staged.run("-i", show / "cast" / "giant.png", "-vf", "colorchannelmixer=rr=0.45:gg=0.45:bb=0.45", show / "cast" / "giant_dark.png")
+        staged.figure(show / "cast" / "giant_dull.png", (330, 660), "#7a52b8", eyes="#101010")
+        staged.picked(show, ep)
+        self.assertEqual(takes.colours_of_stills(show, ep), [])
+
+        def spoil(name, _, lay):
+            lay["people"]["giant"]["poses"]["stand"]["file"] = {"s01": "cast/giant_dark.png", "s03_end": "cast/giant_dull.png"}.get(name)
+            return name in ("s01", "s03_end")
+        staged.picked(show, ep, spoil)
+        found = takes.colours_of_stills(show, ep)
+        self.assertIn("s01 start: the giant is darker", found[0])
+        self.assertEqual(found[-1], "s03 end: the giant has lost the red eyes that this face has on its sheet")
+
+
+if __name__ == "__main__":
+    unittest.main()

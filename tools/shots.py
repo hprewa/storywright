@@ -19,6 +19,11 @@ file is under picks, moves in takes.json, the take copies that movement:
     {"picks": {"stills": {...}, "ends": {"s01": "episodes/01-name/stills/s01_try2.jpg"},
                "moves": {"s01": "episodes/01-name/moves/s01_move.mp4"}}, "calls": [...]}
 
+In an episode made in stages (tools/stage.py) a clip is only ever made between its approved start still and its
+approved end still; a shot whose ending doesn't matter says why in "no_end". The words come from the two beats, with the
+motion rules (skills/shots) and the shot's own "video_prompt" added. The clip runs a second longer than the shot at each
+end, because the last second, in which a take slows down, is never used. "camera_move" says how the camera moves, if it does.
+
 Takes are saved as EPISODE_DIR/takes/s01_take1.mp4 and recorded with their resolution and length.
 
 "fix" changes one thing in a take that is good otherwise: the shot's picked take (takes.json, under
@@ -27,7 +32,6 @@ picks, shots), or its newest. It costs as much as the take did, and is saved as 
 
 import base64
 import json
-import math
 import os
 import sys
 import urllib.parse
@@ -35,9 +39,12 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import beats  # noqa: E402
 import budget  # noqa: E402
 import episode  # noqa: E402
 import images  # noqa: E402
+import layout  # noqa: E402
+import stage  # noqa: E402
 from images import Refused  # noqa: E402
 
 HOST = "generativelanguage.googleapis.com"
@@ -99,6 +106,7 @@ def ready(show, ep, sid, prices):
         raise Refused("; ".join(found))
     if prod["routes"]["shots"] != "api":
         raise Refused(f"the route for 'shots' is '{prod['routes']['shots']}', not 'api'")
+    stage.need(show, ep, "motion")
     shot = next((s for s in plan["shots"] if s["id"] == sid), None)
     if not shot or shot.get("made_in", "video") != "video":
         raise Refused(f"'{sid}' is not a shot made by the video model")
@@ -132,11 +140,39 @@ def fix(show, ep, sid, change, go=False, prices=None, transport=send):
                                      change=change.strip(), **{"from": source["file"]})]
 
 
+def between(show, ep, plan, shot, takes):
+    """(start still, end still, words) of a staged shot. Refused if one is missing: nothing is made from words alone."""
+    import keyframes  # here, because only a staged episode has a layout
+    lay = layout.load(ep)
+    frames = [f for f in beats.frames(plan) if f["shot"] == shot["id"]]
+    stills = [images.keyframe(takes, f) for f in frames]
+    missing = [keyframes.name_of(f) for f, still in zip(frames, stills) if not still]
+    if missing:
+        raise Refused(f"{shot['id']}: no approved still for {' and '.join(missing)}")
+    first, last = (next(b for b in plan["beats"] if b["id"] == e) for e in beats.ends(shot))
+    turns = [f"{keyframes.called(lay, who)} goes from {now['face']} to {last['who'][who]['face']}" for who, now in first["who"].items()
+             if now.get("face") and last["who"].get(who, {}).get("face") not in (None, now["face"])]
+    words = " ".join(filter(None, [
+        "For about the first second they only go on with what they are doing in the first picture.",
+        keyframes.renamed(f"It starts: {first['what'].strip()} It ends: {last['what'].strip()} {shot.get('video_prompt', '').strip()}".strip(), lay),
+        f"The faces change only as in the two pictures: {'; '.join(turns)}." if turns else "Every face keeps the expression it has.",
+        "They are already moving in the first moment. " + ("The action is over about a second before the end, and in that last second "
+                                                           "everything goes on moving, as in the last picture: nobody stops, poses or waits."
+                                                           if len(stills) > 1 else "Nobody stops, poses or waits before the end."),
+        "Fast movements have natural motion blur. Weight is real: feet step and grip the ground and never slide, and hands, claws "
+        "and wings keep their shape. Everyone keeps their size; nobody appears, disappears, grows or shrinks.",
+        f"The camera {shot['camera_move'].strip()}." if shot.get("camera_move") else "The camera doesn't move.",
+        "Nothing passes in front of the camera."]))
+    return stills[0], (stills[1] if len(stills) > 1 else None), words
+
+
 def make(show, ep, sid, final=False, go=False, prices=None, transport=send):
     show, ep = Path(show), Path(ep)
     prices = prices or images.read(budget.PRICES)
     prod, plan, shot, takes = ready(show, ep, sid, prices)
-    pick = takes.get("picks", {}).get("stills", {}).get(sid)
+    pick, end, words = takes.get("picks", {}).get("stills", {}).get(sid), takes.get("picks", {}).get("ends", {}).get(sid), shot.get("video_prompt", "")
+    if shot.get("beats"):
+        pick, end, words = between(show, ep, plan, shot, takes)
     if not pick:
         raise Refused(f"{sid}: no approved still in takes.json (picks, stills)")
     still = show / pick
@@ -145,13 +181,12 @@ def make(show, ep, sid, final=False, go=False, prices=None, transport=send):
     sheets = [show / images.cast_of(show)[who]["sheet"] for who in shot.get("video_refs", [])]
     gone = [f"missing sheet: {p}" for p in sheets if not p.is_file()]
     move = takes.get("picks", {}).get("moves", {}).get(sid) if "move" in shot else None
-    end = takes.get("picks", {}).get("ends", {}).get(sid)
     gone += [f"the {what} is missing: {f}" for what, f in (("filmed move", move), ("last frame", end))
              if f and not (show / f).is_file()]
     if gone:
         raise Refused(f"{sid}: {'; '.join(gone)}")
     resolution = prod["resolution"]["final" if final else "try"]
-    seconds = max(math.ceil(shot.get("film_seconds", shot["seconds"])), prices["video"].get("min_seconds", 0))
+    seconds = budget.filmed(shot, prices)
     cost = round(seconds * prices["video"]["per_second"][resolution], 4)
     model, limit = prices["video"]["model"].split()[0], prod["budget_per_episode"]
     prompt = (f"Use the {'first ' if sheets or move or end else ''}attached picture as the exact first frame"
@@ -163,7 +198,7 @@ def make(show, ep, sid, final=False, go=False, prices=None, transport=send):
               + (f"{shot['move']['who'][0].upper() + shot['move']['who'][1:]} moves exactly like the person in the "
                  "attached video: the same action, weight and timing. Take only the movement from it, never the "
                  "person, the clothes or the room. " if move else "")
-              + f"One continuous shot, no cuts. {shot['video_prompt'].strip()} "
+              + f"One continuous shot, no cuts. {words.strip()} "
               f"{plan['style'].strip()} Natural sound of the scene only: no speech, no singing, no music.")
     images.afford(takes, cost, limit)
     lines = [f"shots {sid}: {model}, {seconds} s at {resolution}, ${cost:.3f}; "

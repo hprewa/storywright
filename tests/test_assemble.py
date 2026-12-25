@@ -262,6 +262,35 @@ class Assemble(unittest.TestCase):
         self.assertEqual([colour(f, 160) for f in (136, 144, 152)], ["010", "000", "111"])  # down and up again
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_a_flash_is_white_at_the_cut_and_no_fault(self):
+        self.plan["shots"][1]["transition"] = "flash"
+        self.plan["shots"][2]["sound_from"] = "s01"
+        out, wrong = self.film({f"{n}.mp4": f"testsrc=s=320x180:r=24:d=2.5,format=yuv420p{more}" + MARKED
+                                for n, more in (("a", ""), ("b", ",hflip"))})
+        self.assertEqual(wrong, [])
+
+        def light(frame):
+            data = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-vf", f"select=eq(n\\,{frame}),scale=16:9:flags=area",
+                                   "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
+            return min(data)
+        self.assertGreater(light(48), 240)  # all white where the one shot becomes the other
+        self.assertLess(light(43), 120)  # and gone an eighth of a second either way
+        self.assertLess(light(53), 120)
+
+    def test_an_episode_made_in_stages_is_heard_through_its_beds(self):
+        self.plan["beds"] = [{"file": "yard.wav", "volume": 0.3}, {"file": "wind.wav", "from": 1, "to": 3}]
+        self.refuses("s01: no sound file 'yard.wav'")
+        for name in ("yard.wav", "wind.wav"):
+            self.voice(name, 1)
+        inputs, f = assemble.graph(self.cuts(), self.show, length_of=lambda p: 2)
+        self.assertEqual([i[-1] for i in inputs if "-stream_loop" in i], [str(self.show / n) for n in ("yard.wav", "wind.wav")])
+        self.assertRegex(f, r"atrim=0:5\.000,volume=0\.3,afade=t=in:d=0\.3,afade=t=out:st=4\.500:d=0\.5,adelay=0S")  # under every cut
+        self.assertRegex(f, r"atrim=0:2\.000,volume=1,afade=t=in:d=0\.3,afade=t=out:st=1\.500:d=0\.5,adelay=48000S")
+        self.assertEqual([c["ambience"] for c in self.cuts()], [1, 1, 1])
+        self.plan["beats"] = []  # made in stages: what came with the takes isn't heard
+        self.assertEqual([c["ambience"] for c in self.cuts()], [0, 0, 0])
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
     def test_a_film_with_transitions_passes_and_its_faults_are_caught(self):
         self.plan["shots"][1]["transition"] = "dissolve"
         self.plan["shots"][2].update(sound_from="s01", card_at=0.3, transition="dip", transition_seconds=0.8)

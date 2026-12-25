@@ -11,7 +11,7 @@ Paths are relative to SHOW_DIR. --review fills a voice nobody has picked yet wit
 recording that fits, so a cut can be watched before its voices are approved.
 
 A shot comes in as its plan says ("transition" in tools/episode.py): a straight cut, a dissolve, a page
-turn, or a dip through black. Each is centred on the cut, so every shot and line keeps its time. A
+turn, a dip through black, or a flash of white. Each is centred on the cut, so every shot and line keeps its time. A
 dissolve or a page turn shows both shots at once, and a take is seldom longer than its shot, so a take is
 slowed a little to cover it, never below 80% of its speed. The scenes' own sounds overlap by a second at
 every cut, whatever the picture does; where a take has no more sound, its last moment plays back.
@@ -26,6 +26,9 @@ The plan's "music_mix" sets how the music sits: "volume" (0.35 of its own, to st
 (1.5 s) and "fade_out" (2 s).
 A shot's "sounds" are its effects: [{"file": "path", "at": 0.5, "volume": 1}], each heard from that many
 seconds after the cut until it ends, on into the next shots if it is long.
+The plan's "beds" are sounds that go on under the whole film, over every cut: [{"file": "path", "volume": 0.3}], looped,
+or from "from" to "to" in seconds. An episode made in stages (it has "beats") is built on them: the takes' own sound,
+which is another one in every take, isn't used at all.
 A cast member's "effect": "sky" keeps their words dry and clear, with a quiet lower copy under them and
 a short, quiet echo behind; while they speak the scene drops 9 dB and its hum (350 to 900 Hz) is
 thinned. Sound under any voice is lowered while it speaks. --review also shows a shot whose take is
@@ -90,13 +93,14 @@ def cutting_list(show, plan, takes, cast, lang, review=False):
     out, missing, t = [], [], 0.0
     for shot in plan["shots"]:
         sid, secs = shot["id"], shot["seconds"]
-        item = {"id": sid, "start": t, "seconds": secs, "ambience": shot.get("ambience", 1),
+        item = {"id": sid, "start": t, "seconds": secs, "ambience": shot.get("ambience", 0 if "beats" in plan else 1),
                 "voice_volume": shot.get("voice_volume", 1), "music_volume": shot.get("music_volume", 1),
                 "card": shot.get("card", "") if shot.get("made_in") == "edit" else None,
                 "card_at": shot.get("card_at", 0), "sound": None, "still": None, "pending": False,
                 "continues": bool(shot.get("continues")), "transition": episode.transition(shot),
                 "head": 0, "tail": 0, "rise": 0, "sink": 0, "early": 0, "late": 0,
                 "sounds": shot.get("sounds", []), "mix": {**MUSIC, **plan.get("music_mix", {})},
+                "beds": plan.get("beds", []) if not out else [], "sinks_to": "black", "rises_from": "black",
                 "take": None, "voice": None, "effect": None,
                 "trim": picks.get("trims", {}).get(sid)}
         t += secs
@@ -112,7 +116,7 @@ def cutting_list(show, plan, takes, cast, lang, review=False):
             item["trim"] = picks.get("trims", {}).get(other)
             if not item["sound"] or not (show / item["sound"]).is_file():
                 missing.append(f"{sid}: no picked take for the sound of '{other}'")
-        missing += [f"{sid}: no sound file '{s['file']}'" for s in item["sounds"] if not (show / s["file"]).is_file()]
+        missing += [f"{sid}: no sound file '{s['file']}'" for s in item["sounds"] + item["beds"] if not (show / s["file"]).is_file()]
         words = episode.narration(shot, lang, primary).strip() or shot.get("wordless")
         if words:
             item["voice"] = picks.get("voices", {}).get(lang, {}).get(sid)
@@ -137,8 +141,9 @@ def cutting_list(show, plan, takes, cast, lang, review=False):
     for a, b in zip(out, out[1:]):  # what each pair shares: picture (tail, head), dark (sink, rise), sound
         kind, over = b["transition"]
         half = round(over / 2 * FPS) / FPS
-        if kind == "dip":
+        if kind in ("dip", "flash"):
             a["sink"] = b["rise"] = half
+            a["sinks_to"] = b["rises_from"] = "white" if kind == "flash" else "black"
         elif kind:
             a["tail"] = b["head"] = half
         if not b["continues"]:
@@ -175,6 +180,13 @@ def own_sound(source, sid, a, b, speed, at, seconds):
         f"atrim=start_sample={first}:end_sample={first + round(seconds * RATE)},asetpts=PTS-STARTPTS,")
 
 
+def faded(way, start, frames, colour):
+    """A fade in from black or white, or out to it. ffmpeg only fades to white in RGB, and on the way there and back the
+    takes' colours lose their marks, so a flash is made as a dip of the picture with its light and dark changed over."""
+    fade, over = f"fade=t={way}:s={start}:n={frames},", "lutyuv=y=251-val:u=256-val:v=256-val,"
+    return over + fade + over if colour == "white" else fade
+
+
 def scenes(cuts, show, music=None, length_of=seconds_of, marks=""):
     """(ffmpeg inputs, filters for the picture, [v], filters for all that is heard but the lines, [bed]).
 
@@ -190,8 +202,8 @@ def scenes(cuts, show, music=None, length_of=seconds_of, marks=""):
         secs, head, tail = end - c["start"], c["head"], last["tail"]
         long = head + secs + tail  # what the picture has to cover
         frames = round(end * FPS) - round(c["start"] * FPS) + round((head + tail) * FPS)
-        dips = "".join((f"fade=t=in:s=0:n={round(c['rise'] * FPS)}," if c["rise"] else "",
-                        f"fade=t=out:s={frames - round(last['sink'] * FPS)}:n={round(last['sink'] * FPS)},"
+        dips = "".join((faded("in", 0, round(c["rise"] * FPS), c["rises_from"]) if c["rise"] else "",
+                        faded("out", frames - round(last["sink"] * FPS), round(last["sink"] * FPS), last["sinks_to"])
                         if last["sink"] else ""))
         finish = f"trim=end_frame={frames},{dips}setpts=PTS-STARTPTS,settb=1/{FPS}[v{sid}]"
         early, late = 0 if c["sound"] else c["early"], last["late"]
@@ -265,6 +277,12 @@ def scenes(cuts, show, music=None, length_of=seconds_of, marks=""):
             sounds.append(f"[{i}:a:0]aresample={RATE},aformat=channel_layouts=stereo,volume={s.get('volume', 1)},"
                           f"adelay={round((c['start'] + s['at']) * RATE)}S:all=1[fx{i}]")
             heard.append(f"[fx{i}]")
+        for b in c["beds"]:
+            i, start, end = len(inputs), b.get("from", 0), min(b.get("to", total), total)
+            inputs.append(["-stream_loop", "-1", "-i", str(show / b["file"])])
+            sounds.append(f"[{i}:a:0]aresample={RATE},aformat=channel_layouts=stereo,atrim=0:{end - start:.3f},volume={b.get('volume', 1)},"
+                          f"afade=t=in:d=0.3,afade=t=out:st={end - start - 0.5:.3f}:d=0.5,adelay={round(start * RATE)}S:all=1[bed{i}]")
+            heard.append(f"[bed{i}]")
     bed = "[scene]" if music else "[bed]"
     sounds.append(f"{''.join(heard)}amix=inputs={len(heard)}:duration=first:normalize=0{bed}")
     if music:
@@ -382,7 +400,7 @@ def faults(path, cuts, like=None):
     if peak > PEAK:
         out.append(f"it peaks at {peak:g} dB; at most {PEAK}")
     cards = [(c["start"], c["start"] + c["seconds"]) for c in cuts if not c["take"]]
-    dark = [(c["start"] - c["rise"], c["start"] + c["rise"]) for c in cuts if c["rise"]]  # the dips
+    dark = [(c["start"] - c["rise"], c["start"] + c["rise"]) for c in cuts if c["rise"] and c["rises_from"] == "black"]
     log = ffmpeg("-i", str(path), "-vf", "blackdetect=d=0.5:pix_th=0.05,freezedetect=n=-60dB:d=0.5",
                  "-af", "silencedetect=n=-60dB:d=0.02", "-f", "null", "-")
     for what, word in (("black", "black"), ("freeze", "frozen")):
@@ -422,8 +440,13 @@ def make(show, ep, lang, out, review=False):
     show, ep, out = Path(show), Path(ep), Path(out)
     plan, takes, cast = opened(show, ep)
     cuts = cutting_list(show, plan, takes, cast, lang, review)
+    return cuts, film(show, cuts, takes.get("picks", {}).get("music"), out)
+
+
+def film(show, cuts, music, out):
+    """Make the film of a cutting list, and return what is wrong with it."""
     first = next((show / c["take"] for c in cuts if c["take"]), None)
-    inputs, filters = graph(cuts, show, takes.get("picks", {}).get("music"), marks=marks_of(first))
+    inputs, filters = graph(cuts, show, music, marks=marks_of(first))
     raw = out.with_name(out.stem + ".raw.mp4")
     out.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -435,7 +458,7 @@ def make(show, ep, lang, out, review=False):
                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out))
     finally:
         raw.unlink(missing_ok=True)
-    return cuts, faults(out, cuts, first)
+    return faults(out, cuts, first)
 
 
 def main(argv):

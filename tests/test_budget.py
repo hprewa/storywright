@@ -7,7 +7,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tests"))
 import budget  # noqa: E402
+import staged  # noqa: E402
 
 EXAMPLE = ROOT / "examples" / "thirsty-crow"
 
@@ -79,6 +81,33 @@ class OverBudget(unittest.TestCase):
         prod = load("production.json")
         prod["resolution"]["final"] = "8k"
         self.assertTrue(any("resolution 'final'" in p for p in budget.problems(prod, PRICES)))
+
+
+class MadeInStages(unittest.TestCase):
+    """Three shots of 1.5, 1.5 and 1 s with a start and an end still each, and a second more film at both ends of a clip."""
+
+    def rows(self, change=lambda plan: None, **prod):
+        plan = staged.fresh()[0]
+        change(plan)
+        found = budget.estimate({**load("production.json"), **prod}, plan, PRICES)
+        return {step: (round(cost, 4), work) for step, _, cost, work in found}
+
+    def test_every_keyframe_is_counted_with_its_tries(self):
+        self.assertEqual(self.rows()["stills"], (round(9 * 0.134, 4), "9 still images (6 keyframes, 1.5 tries each)"))
+        self.assertEqual(self.rows(tries_per_still=2)["stills"][0], round(12 * 0.134, 4))
+
+    def test_a_picture_that_is_shown_twice_is_made_once(self):
+        found = self.rows(lambda plan: plan["shots"][1].update(camera="main"), tries_per_still=1)
+        self.assertEqual(found["stills"][1], "4 still images (4 keyframes, 1 tries each)")
+
+    def test_the_seconds_nobody_sees_are_paid_for(self):
+        self.assertAlmostEqual(self.rows()["shots"][0], 11 * (2 * 0.023 + 0.104), places=4)  # 4, 4 and 3 s
+
+    def test_the_length_filmed_is_the_length_billed(self):
+        shots = staged.fresh()[0]["shots"]
+        self.assertEqual([budget.filmed(s, PRICES) for s in shots], [4, 4, 3])
+        self.assertEqual(budget.filmed({"seconds": 1.5}, PRICES), 3)  # not made in stages: as it was
+        self.assertEqual(budget.filmed({**shots[0], "film_seconds": 6}, PRICES), 6)
 
 
 class PricesFile(unittest.TestCase):

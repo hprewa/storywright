@@ -1,0 +1,231 @@
+"""Lay an episode out before any picture is made: where everyone stands, how big they are, what each camera sees.
+
+    python3 tools/layout.py check SHOW_DIR EPISODE_DIR     # exit 0 if the layout holds
+    python3 tools/layout.py draw SHOW_DIR EPISODE_DIR      # the lineup and one rough frame per picture, to scale
+    python3 tools/layout.py cut PICTURE LEFT TOP RIGHT BOTTOM OUT.webp    # a pose, off a sheet's plain background
+
+The plan's beats (tools/beats.py) say who is where; EPISODE_DIR/layout.json says where that is, in metres:
+
+    {"landmark": {"name": "the door", "tall": 1.8, "file": "cast/poses/door.webp"},
+     "people": {"hero": {"name": "The hero", "tall": 1.1, "colour": "#2f7fd0", "poses": {
+         "stand": {"file": "cast/poses/hero_stand.webp", "looks": "right"},
+         "crouch": {"file": "cast/poses/hero_crouch.webp", "looks": "right", "tall": 0.62, "points": {"hand": [0.9, 0.95]}}}}},
+     "places": {"yard": {"name": "the yard", "sun": {"from": 22, "up": 6}, "map": [-9, 4, 14, 21], "close": [-5, 7, 9, 15],
+         "things": [{"kind": "house", "name": "the hut", "base": [[-3, 6], [-2, 11], [-7, 12], [-8, 7]], "wall": 2, "ridge": 3},
+                    {"kind": "door", "id": "door", "from": [-2.8, 8], "to": [-2.6, 9], "tall": 1.8},
+                    {"kind": "tree", "name": "the big tree", "at": [-2, 14], "trunk": 1.4, "tall": 8, "crown": 10},
+                    {"kind": "flat", "name": "the river", "shape": [[3, 19], [6, 12], [30, 12], [30, 60]], "colour": "#a9c7cf"}],
+         "spots": {"on the edge of the roof": [-1.9, 9.6, 2.3], "in the doorway": [-2.4, 8.6]},
+         "cameras": {"main": {"at": [0, 0, 1.2], "heading": 0, "lens": 1.67, "horizon": 0.55, "picture": "cast/yard.jpg"},
+                     "close": {"crop": "main", "zoom": 1.6, "centre": [0.45, 0.6]}}}}}
+
+- x runs right and y away from the main camera; a spot's third number is its height above the ground. Its name is
+  written into the map and the continuity sheet, so make it words anyone can read.
+- "map" and "close" are the parts the set map shows (tools/setmap.py): [left, near, right, far].
+- "tall": a character's standing height in metres; a pose's is its share of that (1 if not given).
+- a pose's "looks" is the way it faces in its file: it is turned round when a beat faces the other way. "foot" is the
+  point of the file that stands on the spot ([0.5, 1], the middle of its lower edge) and "points" names others. A
+  pose that "flies" casts no shadow at its feet. Someone "with" another in the beats is part of that one's pose.
+- a camera: its place and height, the way it looks ("heading", degrees to the right of y), its "lens" (how far away
+  something as tall as the picture is, in picture heights per metre: 1.67 sees 56 degrees across a 16:9 picture),
+  where the "horizon" lies (0 the top of the picture, 1 the bottom), and the "picture" of the place it took, if there
+  is one ("middle", when what lies straight ahead isn't in the middle of it). A camera can be a "crop" of another: the
+  same spot, seen closer. Without a picture, the things are drawn as plain shapes.
+- a door with an "id" is drawn open when a beat's "state" says so: {"door": "open"}.
+- a beat's "effects" are drawn too: {"what": "the dome", "shape": "dome", "at": "hero", "size": 3, "colour": "#ffd27a"},
+  shapes dome, glow, puff, bits and shade ("at" a person, a "hero.hand" or a spot; "size" in metres), and beam ("from", "to").
+- "upright": 0.25, if an upright cut (a Short) will be made from it: how far from the edges the first in a shot's cast
+  must stay, as a share of the width, so that a tall, narrow window fits round them.
+
+The rough frames show what each picture must show, everyone at their true size. They are the check on the story
+before a picture is paid for, what goes to the image model so that it keeps the places and sizes, and what
+tools/scale.py measures its pictures against.
+
+Checked: everyone placed, in a known pose, with a face that is on their sheet; the first shot of a place shows everyone
+who is there, or the next shot's "link" says what ties the two views together; whoever is in a shot is in its picture,
+and whoever is in its picture is in its cast; who touches does touch; the two sides of a fight keep their sides; a cut
+at the same moment changes the view enough not to look like a jump; nobody who matters is too small to see on a phone;
+whoever a shot is about stays clear of the edges, if an upright cut will be made.
+"""
+
+import os
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import beats  # noqa: E402
+import episode  # noqa: E402
+import images  # noqa: E402
+import view  # noqa: E402
+from images import Refused  # noqa: E402
+
+SMALL = 0.06  # of the picture's height: anyone smaller is lost on a phone
+JUMP = 1.25  # two views of one moment from the same side must differ more than this in size
+
+
+def load(ep):
+    return images.read(Path(ep) / "layout.json")
+
+
+def misplaced(show, lay, plan, cast):
+    """What the beats name and the layout or the sheets don't have. Nothing else can be checked until this is empty."""
+    out, show = [], Path(show)
+    mark = lay.get("landmark", {})
+    if not mark.get("tall") or not (show / mark.get("file", "?")).is_file():
+        out.append("the landmark needs its height ('tall') and a picture ('file') for the lineup")
+    for who, man in lay.get("people", {}).items():
+        if not man.get("tall") or "stand" not in man.get("poses", {}):
+            out.append(f"{who}: needs a height ('tall') and a pose called 'stand'")
+        out += [f"{who}: no picture {p.get('file')} for the pose '{name}'" for name, p in man.get("poses", {}).items()
+                if not (show / p.get("file", "?")).is_file()]
+    for beat in plan["beats"]:
+        bid, place = beat["id"], lay.get("places", {}).get(beat["place"])
+        if not place:
+            out.append(f"{bid}: the layout has no place '{beat['place']}'")
+            continue
+        for who, now in beat["who"].items():
+            man = lay.get("people", {}).get(who)
+            if not man:
+                out.append(f"{bid}: the layout has no height for {who}")
+                continue
+            if "with" in now and "at" not in beat["who"].get(now["with"], {}):
+                out.append(f"{bid}: {who} is drawn with {now['with']}, who isn't there")
+            sheet = cast.get(who, {}).get("expressions", {}).get(now.get("face"))
+            if "hidden" not in now and not sheet:
+                out.append(f"{bid}: {who}'s face '{now['face']}' is on no sheet: draw it first ('expressions' in cast.json)")
+            elif "hidden" not in now and not (show / sheet).is_file():
+                out.append(f"{bid}: the sheet of {who}'s face '{now['face']}' isn't made yet: {sheet}")
+            if "at" not in now:
+                continue
+            if isinstance(now["at"], str) and now["at"] not in place["spots"]:
+                out.append(f"{bid}: there is no spot '{now['at']}' in {beat['place']}")
+            if now["faces"] not in (*view.WAYS, *beat["who"], *place["spots"]):
+                out.append(f"{bid}: {who} faces '{now['faces']}': say left, right, us, away, or someone or some spot there")
+            if now.get("pose", "stand") not in man.get("poses", {}):
+                out.append(f"{bid}: {who} has no pose '{now.get('pose')}'")
+    for shot in plan["shots"]:
+        if shot.get("beats"):
+            place = next(b["place"] for b in plan["beats"] if b["id"] == shot["beats"][0])
+            if shot["camera"] not in lay.get("places", {}).get(place, {}).get("cameras", {}):
+                out.append(f"{shot['id']}: there is no camera '{shot['camera']}' in {place}")
+    return out
+
+
+def touching(a, b):
+    """Do two boxes overlap, by at least a little?"""
+    return min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]) > 0 and min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]) > 0
+
+
+def problems(show, lay, plan, cast):
+    """Every reason the layout is not ready, as lines of text."""
+    out = misplaced(show, lay, plan, cast)
+    if out:
+        return out
+    shots, by_id = {s["id"]: s for s in plan["shots"]}, {b["id"]: b for b in plan["beats"]}
+    pictures = [(f, {p["who"]: p for p in view.figures(show, lay, plan, f)}) for f in beats.frames(plan)]
+    sides = plan.get("fight", {}).get("sides", {})
+    met, before = set(), None
+    for frame, people in pictures:
+        shot, name = shots[frame["shot"]], f"{frame['shot']} {frame['which']}"
+        shown = {w for w, p in people.items() if view.inside(p["box"]) >= 0.2}
+        beat = by_id[frame["beat"]]
+        for who in shown - set(shot.get("cast", [])):
+            out.append(f"{name}: {who} is in the picture but not in the shot's cast, so their sheet won't be sent")
+        place = lay["places"][beat["place"]]
+        for pair in beat.get("contact", []):
+            if all(n.partition(".")[0] in shown for n in pair if n not in {e["what"] for e in beat.get("effects", [])}):
+                eye = view.camera(place, frame["camera"])
+                if not touching(*(view.touched(n, beat, place, eye, list(people.values())) for n in pair)):
+                    out.append(f"{name}: {pair[0]} and {pair[1]} touch in {beat['id']}, but they are apart in the picture")
+        for who in sorted(shown):
+            if people[who]["box"][3] < SMALL:
+                out.append(f"{name}: {who} is only {people[who]['box'][3]:.0%} of the picture's height, too small to see on a phone")
+        lead = next(iter(shot.get("cast", [])), None)
+        if lead in shown and lay.get("upright"):
+            middle = people[lead]["box"][0] + people[lead]["box"][2] / 2
+            if not lay["upright"] <= middle <= 1 - lay["upright"]:
+                out.append(f"{name}: {lead} stands {middle:.0%} across the picture, so an upright cut has no room round them: "
+                           f"keep them between {lay['upright']:.0%} and {1 - lay['upright']:.0%}")
+        if {sides.get("left"), sides.get("right")} <= shown:
+            a, b = (people[sides[k]]["box"] for k in ("left", "right"))
+            if a[0] + a[2] / 2 >= b[0] + b[2] / 2:
+                out.append(f"{name}: {sides['left']} belongs on the left of {sides['right']}, and is on the right")
+        if before and before[0]["shot"] != frame["shot"] and before[0]["beat"] == frame["beat"] and not frame["same"]:
+            old, new = (view.camera(place, f["camera"]) for f in (before[0], frame))
+            if old["from"] == new["from"] and 1 / JUMP < new["lens"] / old["lens"] < JUMP:
+                out.append(f"{name}: nearly the same view of the same moment as the shot before, so the cut will look like a "
+                           "jump: keep the same camera, or go closer, wider or round")
+        before = (frame, people)
+    for sid, shot in shots.items():
+        if not shot.get("beats"):
+            continue
+        seen = {w for f, people in pictures if f["shot"] == sid for w, p in people.items() if view.inside(p["box"]) >= 0.2}
+        place = by_id[shot["beats"][0]]["place"]
+        out += [f"{sid}: {who} is in its cast, but in neither of its pictures" for who in shot.get("cast", [])
+                if who in lay["people"] and who not in seen and not shot.get("no_end")]
+        if place not in met:
+            met.add(place)
+            order = list(shots)
+            after = shots.get(order[order.index(sid) + 1]) if order.index(sid) + 1 < len(order) else None
+            here = {w for b in {*shot["beats"], *((after or {}).get("beats") or [])[:1]} for w, n in by_id[b]["who"].items()
+                    if "at" in n and by_id[b]["place"] == place}
+            for who in sorted(here - seen):
+                if not (after or {}).get("link"):
+                    out.append(f"{sid}: opens on {place} without {who}, so the viewer won't know where they are: show everyone, "
+                               "or tie the next shot to this one and say how in its 'link' (a shadow passing over them, say)")
+    return out
+
+
+def opened(show, ep):
+    """(layout, plan, cast by id) of an episode; Refused if its plan has a fault of its own."""
+    plan = episode.load(Path(ep) / "episode.json")
+    found = episode.problems(plan)
+    if found or "beats" not in plan:
+        raise Refused("; ".join(found) or "the plan has no beats yet (tools/beats.py says how to write them)")
+    return load(ep), plan, images.cast_of(show)
+
+
+def picture(ep, frame):
+    """The file of a rough frame; one that repeats the picture before it has the same file."""
+    shot, which = frame["same"] or (frame["shot"], frame["which"])
+    return Path(ep) / "layout" / f"{shot}_{which}.jpg"
+
+
+def draw(show, ep):
+    """Draw the lineup and every rough frame. Returns the lines to print."""
+    lay, plan, _ = opened(show, ep)
+    found = [line for line in misplaced(show, lay, plan, {}) if "'expressions'" not in line]
+    if found:
+        raise Refused("; ".join(found))
+    view.lineup(show, lay, Path(ep) / "layout" / "lineup.jpg")
+    wanted = [f for f in beats.frames(plan) if not f["same"]]
+    with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+        list(pool.map(view.rough, *zip(*((show, lay, plan, f, picture(ep, f)) for f in wanted))))
+    return [f"wrote {Path(ep) / 'layout'}: the lineup and {len(wanted)} rough frames"]
+
+
+def main(argv):
+    try:
+        if len(argv) == 8 and argv[1] == "cut":
+            view.cut(argv[2], [int(n) for n in argv[3:7]], argv[7])
+            print(f"wrote {argv[7]}")
+            return 0
+        if len(argv) != 4 or argv[1] not in ("check", "draw"):
+            print("usage: layout.py check|draw SHOW_DIR EPISODE_DIR\n"
+                  "       layout.py cut PICTURE LEFT TOP RIGHT BOTTOM OUT.webp")
+            return 2
+        if argv[1] == "draw":
+            print("\n".join(draw(argv[2], argv[3])))
+            return 0
+        lay, plan, cast = opened(argv[2], argv[3])
+        found = problems(argv[2], lay, plan, cast)
+    except (Refused, OSError, ValueError, KeyError) as e:
+        print(f"refused: {e}")
+        return 1
+    print("\n".join(found) or f"ok: {len(plan['beats'])} beats, {len([f for f in beats.frames(plan) if not f['same']])} pictures to make")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -1,0 +1,240 @@
+"""Put a stage's work on one page to approve: one file that opens on a phone, with every picture inside it.
+
+    python3 tools/board.py layout SHOW_DIR EPISODE_DIR OUT.html       # the layout pack
+    python3 tools/board.py keyframes SHOW_DIR EPISODE_DIR OUT.html    # every start and end still, in order
+
+The layout pack holds the set map, the scale lineup, a rough picture of the start and end of every shot, the continuity
+sheet (who is where in each beat, what they hold, their face, the light and the state of things) and every face the
+story needs. Draw its pictures first (tools/layout.py draw). The keyframe board shows the picked stills (takes.json, under
+picks, stills and ends) in the order the viewer sees them, and says how each shot joins the one before.
+
+What only the person can decide goes at the top: "ask" in layout.json, a list of questions. So does "answers": what
+they asked for, and which shot shows it ({"Same size": "shot 11, after he is thrown out"}). The page also says what the
+automatic checks found, so nothing is approved over a fault nobody mentioned.
+"""
+
+import base64
+import subprocess
+import sys
+from html import escape
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import beats  # noqa: E402
+import images  # noqa: E402
+import layout  # noqa: E402
+import scale  # noqa: E402
+import setmap  # noqa: E402
+from images import Refused  # noqa: E402
+
+STYLE = """
+:root{color-scheme:light;--ink:#2c2521;--soft:#6d615a;--line:#e3d9cf;--paper:#fbf7f1;--card:#fff;--mark:#a4551f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 64px}
+h1{font-size:1.6rem;line-height:1.2;margin:.2em 0}h2{font-size:1.25rem;margin:2.2em 0 .4em}h3{font-size:1.02rem;margin:0}
+p{margin:.4em 0 .8em}.soft{color:var(--soft)}
+.ask{background:#fff3df;border:1px solid #efd3a4;border-radius:12px;padding:12px 16px;margin:16px 0}
+.ask.calm{background:#eef4ee;border-color:#cfdfcf}
+.ask ol,.ask ul{margin:.4em 0;padding-left:1.3em}.ask li{margin:.35em 0}
+img,svg{display:block;width:100%;height:auto;border-radius:8px}
+.shot,.beat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:14px 0}
+.pair{display:grid;gap:10px;margin-top:8px}.pair figure{margin:0}
+figcaption{font-size:.95rem;margin-top:5px}figcaption b{color:var(--mark)}
+.join{font-size:.9rem;color:var(--soft);margin:2px 4px}
+.beat{display:grid;gap:10px}
+dl{margin:.4em 0 0;font-size:.95rem}dt{font-weight:600;margin-top:.45em}dd{margin:0}
+.key{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:.35em;vertical-align:-.05em}
+.ways{margin:.8em 0;padding:0;list-style:none}.ways li{margin:.5em 0}.gap{margin-top:1.4em}
+.faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.faces figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.good{color:#2f6b34}.bad{color:#a3271d}
+@media(min-width:720px){.pair.two{grid-template-columns:1fr 1fr}.beat{grid-template-columns:320px 1fr}}
+"""
+
+
+def picture(path, wide=960, alt=""):
+    """A picture as an <img> that carries its own data, no wider than `wide`."""
+    run = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-frames:v", "1", "-vf", f"scale='min({wide},iw)':-2:flags=area",
+                          "-q:v", "5", "-f", "image2", "-c:v", "mjpeg", "-"], capture_output=True)
+    if run.returncode:
+        raise Refused(f"can't read {path}: {run.stderr.decode()[-200:]}")
+    return f'<img alt="{escape(alt)}" src="data:image/jpeg;base64,{base64.b64encode(run.stdout).decode()}">'
+
+
+def first_up(words):
+    return words[:1].upper() + words[1:]
+
+
+def shot_cards(plan, file_of):
+    """The board: each shot with its start and end picture, and how it joins the one before."""
+    by_id, out, last = {b["id"]: b for b in plan["beats"]}, [], None
+    frames = beats.frames(plan)
+    for n, shot in enumerate([s for s in plan["shots"] if s.get("beats")], 1):
+        mine = [f for f in frames if f["shot"] == shot["id"]]
+        kind = shot.get("transition")
+        if last:
+            out.append('<p class="join">' + (
+                {"flash": "A white flash hides the change."}.get(kind) or (first_up(kind) + "." if kind else None)
+                or ("In between: " + escape(shot["gap"]) if shot.get("gap") else None)
+                or ("Straight on, through the same camera." if mine[0]["same"] else "Cut: the same moment, seen another way."))
+                + "</p>")
+        figures = []
+        for f in mine:
+            what = by_id[f["beat"]]["what"]
+            figures.append(f'<figure>{picture(file_of(f), alt=what)}<figcaption><b>{first_up(f["which"])}</b> '
+                           f'{escape(what)}</figcaption></figure>')
+        out.append(f'<section class="shot"><h3>{n}. {escape(shot["picture"])}</h3><div class="soft">{escape(shot["id"])} · '
+                   f'{shot["seconds"]:g} s</div><div class="pair{" two" if len(mine) > 1 else ""}">{"".join(figures)}</div></section>')
+        last = shot
+    return out
+
+
+def key(man):
+    return f'<span class="key" style="background:{man["colour"]}"></span>'
+
+
+def listed(names):
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def doing(lay, now):
+    """What the continuity sheet says of one person in one beat."""
+    if "hidden" in now:
+        says = [f"out of sight: {now['hidden']}"]
+    else:
+        faces = now.get("faces")
+        says = [f"beside {lay['people'][now['with']]['name']}" if "with" in now else now["at"] if isinstance(now["at"], str) else "",
+                f"faces {lay['people'].get(faces, {}).get('name', faces)}" if faces else "", f"face: {now['face']}"]
+    return "; ".join(filter(None, says + [f"{thing} {place}" for thing, place in now.get("props", {}).items()]))
+
+
+def continuity(lay, plan):
+    """One card per beat: the map with everyone in place, and what each one does, holds and shows."""
+    out, lights = [], {b["light"] for b in plan["beats"]}
+    if len(lights) == 1:
+        out.append(f"<p>The light is the same all through: {escape(lights.pop())}.</p>")
+    for beat in plan["beats"]:
+        same = {}
+        for who, now in beat["who"].items():
+            same.setdefault(doing(lay, now), []).append(lay["people"][who])
+        people = [f'<dt>{"".join(map(key, men))}{escape(first_up(listed([m["name"] for m in men])))}</dt><dd>{escape(says)}</dd>'
+                  for says, men in same.items()]
+        state = ", ".join(f"{k} {v}" for k, v in beat.get("state", {}).items() if v != "none")
+        more = ([f"<dt>Light</dt><dd>{escape(beat['light'])}</dd>"] if lights else []) + (
+            [f"<dt>Also</dt><dd>{escape(state)}</dd>"] if state else [])
+        out.append(f'<section class="beat"><div>{setmap.svg(lay, plan, beat["place"], beat)}</div><div>'
+                   f'<h3>{escape(beat["id"].lstrip("b"))}. {escape(beat["what"])}</h3><dl>{"".join(people + more)}</dl></div></section>')
+    return out
+
+
+def journeys(lay, plan, name):
+    """Where each person is through the beats of a place, in words: the key to the numbers on the map."""
+    out, same = [], {}
+    for who, man in lay["people"].items():
+        way = "; ".join(f"{s['where']} ({setmap.numbers(s['first'], s['last'])})" for s in setmap.stops(plan, name, who))
+        if way:
+            same.setdefault(way, []).append(man)
+    for way, men in same.items():
+        out.append(f'<li>{"".join(map(key, men))}<b>{escape(first_up(listed([m["name"] for m in men])))}</b>: {escape(way)}</li>')
+    return out
+
+
+def faces(show, lay, plan, cast):
+    """Every face the beats ask for, once each, with the beats that use it."""
+    used = {}
+    for beat in plan["beats"]:
+        for who, now in beat["who"].items():
+            if "hidden" not in now:
+                used.setdefault((who, now["face"]), []).append(beat["id"].lstrip("b"))
+    out = []
+    for (who, face), where in sorted(used.items(), key=lambda u: list(lay["people"]).index(u[0][0])):
+        sheet = cast.get(who, {}).get("expressions", {}).get(face)
+        shown = picture(Path(show) / sheet, 360, face) if sheet and (Path(show) / sheet).is_file() else "<p>not made yet</p>"
+        out.append(f'<figure>{shown}<figcaption><b>{escape(first_up(face))}</b> {escape(first_up(lay["people"][who]["name"]))}'
+                   f'<br><span class="soft">beat{"s" if len(where) > 1 else ""} {", ".join(where)}</span></figcaption></figure>')
+    return out
+
+
+def verdict(found, fine):
+    if not found:
+        return f'<p class="good">{escape(fine)}</p>'
+    return f'<p class="bad">The checks found {len(found)} thing{"s" if len(found) > 1 else ""} to fix:</p><ul>' + "".join(
+        f"<li>{escape(line)}</li>" for line in found) + "</ul>"
+
+
+def page(title, body):
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,'
+            f'initial-scale=1"><title>{escape(title)}</title><style>{STYLE}</style></head><body><main>' + "\n".join(body)
+            + "</main></body></html>\n")
+
+
+def asked(lay):
+    """The two boxes at the top: what the person decides, and where to see what they asked for."""
+    out = []
+    if lay.get("ask"):
+        out.append('<div class="ask"><h3>What you decide</h3><ol>' + "".join(f"<li>{escape(q)}</li>" for q in lay["ask"]) + "</ol></div>")
+    if lay.get("answers"):
+        out.append('<div class="ask calm"><h3>What you asked for, and where to see it</h3><ul>' + "".join(
+            f"<li><b>{escape(what)}:</b> {escape(where)}</li>" for what, where in lay["answers"].items()) + "</ul></div>")
+    return out
+
+
+def layout_pack(show, ep):
+    show, ep = Path(show), Path(ep)
+    lay, plan, cast = layout.opened(show, ep)
+    missing = [str(layout.picture(ep, f)) for f in beats.frames(plan) if not layout.picture(ep, f).is_file()]
+    if missing or not (ep / "layout" / "lineup.jpg").is_file():
+        raise Refused(f"draw the pictures first (layout.py draw): {', '.join(missing[:3]) or 'no lineup'}")
+    title = f"{plan['title']}: the layout"
+    body = [f"<h1>{escape(title)}</h1>", '<p class="soft">Where everyone is, how big they are and what each camera sees, before '
+            "any picture is painted. The pictures here are rough on purpose: cut-outs pasted in place, to scale.</p>", *asked(lay),
+            verdict(layout.problems(show, lay, plan, cast), "The automatic checks pass: everyone is placed, in shot, on their own side, "
+                    "the same size on every camera, and nobody vanishes.")]
+    for name, place in lay["places"].items():
+        body += [f"<h2>The set map: {escape(place.get('name', name))}</h2>", '<p class="soft">The place from above.</p>',
+                 setmap.svg(lay, plan, name, people=False), '<h3 class="gap">Where they stand, and how they move</h3>',
+                 '<p class="soft">Each number is the beat, or beats, someone spends there. An arrow at the edge: further off.</p>',
+                 setmap.svg(lay, plan, name, close="close" in place), f'<ul class="ways">{"".join(journeys(lay, plan, name))}</ul>']
+    tall = ", ".join(f"{m['name']} {m['tall']:g} m" for m in sorted(lay["people"].values(), key=lambda m: m["tall"]))
+    body += ["<h2>The sizes</h2>", f'<p>{escape(first_up(tall))}, beside {escape(lay["landmark"]["name"])}, {lay["landmark"]["tall"]:g} m. '
+             "Every picture is measured against this one.</p>", picture(ep / "layout" / "lineup.jpg", 1280, "everyone side by side"),
+             "<h2>The shots, start and end</h2>", *shot_cards(plan, lambda f: layout.picture(ep, f)),
+             "<h2>The faces</h2>", '<p class="soft">Every expression the story needs, drawn before it is needed.</p>',
+             '<div class="faces">' + "".join(faces(show, lay, plan, cast)) + "</div>",
+             "<h2>The continuity sheet</h2>", '<p class="soft">What must stay the same from one shot to the next.</p>', *continuity(lay, plan)]
+    return page(title, body)
+
+
+def keyframe_board(show, ep):
+    show, ep = Path(show), Path(ep)
+    lay, plan, _ = layout.opened(show, ep)
+    takes = images.load_takes(ep)
+    files = {(f["shot"], f["which"]): images.keyframe(takes, f) for f in beats.frames(plan)}
+    missing = [f"{shot} {which}" for (shot, which), file in files.items() if not file or not (show / file).is_file()]
+    if missing:
+        raise Refused(f"no picked still yet for: {', '.join(missing)}")
+    title = f"{plan['title']}: the keyframes"
+    body = [f"<h1>{escape(title)}</h1>", '<p class="soft">The start and end of every shot, in the order you will see them. If the story '
+            "doesn't read here, video won't fix it.</p>", *asked(lay),
+            verdict(scale.stills(show, ep), "The automatic checks pass: everyone who should be there is, at the size the lineup gives them."),
+            *shot_cards(plan, lambda f: show / files[(f["shot"], f["which"])])]
+    return page(title, body)
+
+
+def main(argv):
+    if len(argv) != 5 or argv[1] not in ("layout", "keyframes"):
+        print("usage: board.py layout|keyframes SHOW_DIR EPISODE_DIR OUT.html")
+        return 2
+    try:
+        text = (layout_pack if argv[1] == "layout" else keyframe_board)(argv[2], argv[3])
+    except (Refused, OSError, ValueError, KeyError) as e:
+        print(f"refused: {e}")
+        return 1
+    Path(argv[4]).write_text(text, encoding="utf-8")
+    print(f"wrote {argv[4]} ({len(text) // 1024} KB)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

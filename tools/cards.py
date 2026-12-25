@@ -3,6 +3,7 @@
     python3 tools/cards.py PATH/episode.json [OUT.md] [--only SHOT_ID]
     python3 tools/cards.py --sheets SHOW_DIR EPISODE_DIR [OUT.md]
     python3 tools/cards.py --moves PATH/episode.json [OUT.md]
+    python3 tools/cards.py --keyframes|--motion SHOW_DIR EPISODE_DIR [OUT.md]
 
 One card per shot made by a video model: what to attach, the still prompt and the video prompt
 (each with the style line added), the settings, and the name to save the download as, so intake
@@ -11,14 +12,23 @@ With --sheets, one card per sheet the episode's cast needs that isn't in the sho
 plan's order: what to attach and the prompt, the same ones images.py sends. A card may attach the
 picture an earlier card makes. With --moves, one card per shot whose action a person films on a phone
 for the video model to copy (the shot's "move"). The plan must pass `episode.py check` first.
+
+An episode made in stages has its cards made stage by stage, each set only once the stage before is approved
+(tools/stage.py): --keyframes prints a card for every start and end still that isn't picked yet, --motion one for every
+shot's clip, between its two approved stills. They are the requests the API route would send.
 """
 
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import beats  # noqa: E402
+import budget  # noqa: E402
 import episode  # noqa: E402
 import images  # noqa: E402
+import keyframes  # noqa: E402
+import shots  # noqa: E402
+import stage  # noqa: E402
 
 
 def card(plan, shot):
@@ -93,6 +103,53 @@ def sheet_cards(show, plan):
     return "\n".join(head) + "\n" + ("\n\n".join(body) or "Every sheet this episode needs is in the show.") + "\n"
 
 
+def saved(show, paths):
+    return ", ".join(p.relative_to(show).as_posix() if p.is_relative_to(show) else str(p) for p in paths) or "(none)"
+
+
+def keyframe_cards(show, ep, plan):
+    """One card per start or end still that isn't picked yet. A card that needs a still from another waits for it."""
+    show, takes = Path(show), images.load_takes(ep)
+    stage.need(show, ep, "keyframes")
+    body, later = [], []
+    for frame in beats.frames(plan):
+        name = keyframes.name_of(frame)
+        if frame["same"] or images.keyframe(takes, frame):
+            continue
+        try:
+            prompt, pictures = keyframes.request(show, ep, name)
+        except images.Refused as e:
+            later.append(str(e))
+            continue
+        body.append("\n".join([f"## {len(body) + 1}. {name}", "", f"**Attach, in this order:** {saved(show, pictures)}", "",
+                               f"> {prompt}", "", f"Settings: image, {plan.get('settings', {}).get('aspect', '16:9')}. "
+                               f"Save as `{name}_try1.png`."]))
+    head = [f"# Keyframe cards: {plan['show']} episode {plan['episode']}, {plan['title']}", "",
+            "Hand route: make each picture with the image model on your own subscription. The order of the attached pictures",
+            "matters: the first one is the rough layout that the picture must keep to. Send them back with these names.", ""]
+    tail = ["", "", "Not yet:", ""] + [f"- {line}" for line in later] if later else []
+    return "\n".join(head) + "\n" + ("\n\n".join(body) or "Every keyframe is picked.") + "\n".join(tail) + "\n"
+
+
+def motion_cards(show, ep, plan):
+    """One card per clip of a staged episode, between its approved stills."""
+    show, takes, body = Path(show), images.load_takes(ep), []
+    stage.need(show, ep, "motion")
+    prices, settings = images.read(budget.PRICES), plan.get("settings", {})
+    for shot in plan["shots"]:
+        if not shot.get("beats") or takes.get("picks", {}).get("shots", {}).get(shot["id"]):
+            continue
+        start, end, words = shots.between(show, ep, plan, shot, takes)
+        body.append("\n".join([f"## {shot['id']} · {shot['picture']}", "", f"**First frame:** {start}", "",
+                               *([f"**Last frame:** {end}", ""] if end else []),
+                               f"> One continuous shot, no cuts. {words} {plan['style'].strip()}", "",
+                               f"Settings: {settings.get('aspect', '16:9')}, {budget.filmed(shot, prices)} s. Two to four takes. Save them as "
+                               f"`{shot['id']}_take1.mp4`, `{shot['id']}_take2.mp4`."]))
+    head = [f"# Motion cards: {plan['show']} episode {plan['episode']}, {plan['title']}", "",
+            "Hand route: Frames to Video, with the approved stills as the first and the last frame. Never from words alone.", ""]
+    return "\n".join(head) + "\n" + ("\n\n".join(body) or "Every shot has its take.") + "\n"
+
+
 def move_cards(plan):
     """One card per shot whose action a person films, with how to film it at the top."""
     body = [f"## {s['id']} · {s['picture']}\n\n{s['move']['do'].strip()}\n\nSave as `{s['id']}_move.mp4`."
@@ -110,19 +167,21 @@ def move_cards(plan):
 
 def main(argv):
     args, only = argv[1:], None
-    sheets, moves = args[:1] == ["--sheets"], args[:1] == ["--moves"]
-    if sheets or moves:
+    kind = args[0] if args[:1] and args[0] in ("--sheets", "--moves", "--keyframes", "--motion") else None
+    if kind:
         args = args[1:]
     elif "--only" in args[:-1]:
         i = args.index("--only")
         only, args = args[i + 1], args[:i] + args[i + 2:]
-    needs = 2 if sheets else 1
+    folders = kind in ("--sheets", "--keyframes", "--motion")
+    needs = 2 if folders else 1
     if len(args) not in (needs, needs + 1) or any(a.startswith("--") for a in args):
         print("usage: cards.py PATH/episode.json [OUT.md] [--only SHOT_ID]\n"
               "       cards.py --sheets SHOW_DIR EPISODE_DIR [OUT.md]\n"
-              "       cards.py --moves PATH/episode.json [OUT.md]")
+              "       cards.py --moves PATH/episode.json [OUT.md]\n"
+              "       cards.py --keyframes|--motion SHOW_DIR EPISODE_DIR [OUT.md]")
         return 2
-    plan = episode.load(Path(args[1]) / "episode.json" if sheets else args[0])
+    plan = episode.load(Path(args[1]) / "episode.json" if folders else args[0])
     found = episode.problems(plan)
     if found:
         print("the plan does not pass the check yet:")
@@ -132,8 +191,13 @@ def main(argv):
     if only and only not in [s["id"] for s in plan["shots"] if s.get("made_in", "video") == "video"]:
         print(f"'{only}' is not a shot that needs a card")
         return 1
+    if "beats" in plan and not kind:
+        print("this plan is made in stages: ask for --keyframes first, and for --motion once the animatic is approved")
+        return 1
     try:
-        text = sheet_cards(args[0], plan) if sheets else move_cards(plan) if moves else cards(plan, only)
+        text = {"--sheets": lambda: sheet_cards(args[0], plan), "--moves": lambda: move_cards(plan),
+                "--keyframes": lambda: keyframe_cards(*args[:2], plan), "--motion": lambda: motion_cards(*args[:2], plan),
+                None: lambda: cards(plan, only)}[kind]()
     except images.Refused as e:
         print(f"refused: {e}")
         return 1

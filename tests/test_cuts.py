@@ -1,0 +1,140 @@
+"""Films with every fault a cut can have, made of the test episode's own pictures: each must be found, and a flash let be."""
+
+import math
+import sys
+import tempfile
+import shutil
+import unittest
+from array import array
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
+import cuts  # noqa: E402
+import staged  # noqa: E402
+
+FRAMES = "episodes/01/layout/"
+RIGHT = [("s01_start", 1.5, {}), ("s02_start", 1.5, {}), ("s03_end", 1, {})]  # the plan's three shots, 1.5, 1.5 and 1 s long
+QUIET, LOUD = "0.05", "0.12"  # 7.6 dB apart
+VOICE = "0.03*sin(2*PI*200*t)+0.4*sin(2*PI*700*t)*lt(mod(t,0.5),0.3)*between(t,1.5,3)"  # words in the second shot, over a steady hum
+
+
+def film(show, out, parts, clip="", sound=f"{QUIET}*sin(2*PI*300*t)"):
+    """A film of pictures that shake as if filmed by hand; {"stops": 1.2} makes one stand still from there, {"from": 1.5} goes on
+    with the same shake, {"flip": 1} mirrors it."""
+    inputs, graph = [], []
+    for n, (picture, seconds, how) in enumerate(parts):
+        inputs += ["-loop", "1", "-framerate", "24", "-t", seconds, "-i", show / FRAMES / f"{picture}.jpg"]
+        t = f"min(t+{how.get('from', 0)},{how.get('stops', 99)})"
+        graph.append(f"[{n}:v]scale=640:360" + (",hflip" if how.get("flip") else "") + f",crop=600:338:x='20+18*sin(9*{t})':y='11+10*cos(11*{t})',"
+                     f"scale=640:360,setsar=1,format=yuv420p[v{n}]")
+    graph.append("".join(f"[v{n}]" for n in range(len(parts))) + f"concat=n={len(parts)}:v=1:a=0{',' + clip if clip else ''}[v]")
+    long = sum(seconds for _, seconds, _ in parts)
+    staged.run(*inputs, "-f", "lavfi", "-t", long, "-i", f"aevalsrc='{sound}':s=48000", "-filter_complex", ";".join(graph), "-map", "[v]",
+               "-map", f"{len(parts)}:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "pcm_s16le", out)
+
+
+def white(first, last):
+    return f"drawbox=color=white:t=fill:enable='between(n,{first},{last})'"
+
+
+PLANTED = {
+    "right": (RIGHT, {}),
+    "stops": ([("s01_start", 1.5, {"stops": 1.1}), *RIGHT[1:]], {}),
+    "same picture": ([RIGHT[0], ("s01_start", 1.5, {"from": 1.5}), RIGHT[2]], {}),
+    "cut inside": ([("s01_start", 0.7, {}), ("s02_start", 0.8, {}), ("s03_end", 1.5, {}), ("s01_end", 1, {})], {}),
+    "mirrored": ([("s01_start", 1.5, {}), ("s01_start", 1.5, {"flip": 1}), RIGHT[2]], {}),
+    "flash inside": (RIGHT, {"clip": white(16, 19)}),
+    "flash at the cut": (RIGHT, {"clip": white(34, 37)}),
+    "same picture with a flash": ([RIGHT[0], ("s01_start", 1.5, {"from": 1.5}), RIGHT[2]], {"clip": white(34, 37)}),
+    "sound jumps": (RIGHT, {"sound": f"if(lt(t,1.5),{QUIET},{LOUD})*sin(2*PI*300*t)"}),
+    "voice starts": (RIGHT, {"sound": VOICE})}
+
+
+class Films(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.folder = Path(tempfile.mkdtemp())
+        cls.addClassCleanup(shutil.rmtree, cls.folder)
+        show = staged.template()
+
+        def make(name):
+            film(show, cls.folder / f"{name}.mkv", PLANTED[name][0], **PLANTED[name][1])
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(make, PLANTED))
+
+    def check(self, name, **shot):
+        """What is found in a film; `shot` changes the plan's second shot."""
+        plan = staged.fresh()[0]
+        plan["shots"][1].update(shot)
+        return cuts.checks(self.folder / f"{name}.mkv", plan)
+
+    def test_a_film_cut_as_planned_has_no_faults(self):
+        self.assertEqual(self.check("right"), {"cuts": [], "settle": [], "jump": []})
+
+    def test_a_cut_on_a_picture_that_stopped_is_found(self):
+        found = self.check("stops")
+        self.assertEqual(len(found["settle"]), 1, found)
+        self.assertIn("s01: the picture has almost stopped at the cut to s02, at 1.50 s", found["settle"][0])
+
+    def test_a_shot_that_means_to_end_still_is_let_be(self):
+        plan = staged.fresh()[0]
+        plan["shots"][0]["holds"] = "he freezes"
+        self.assertEqual(cuts.checks(self.folder / "stops.mkv", plan)["settle"], [])
+
+    def test_a_cut_nobody_can_see_is_found(self):
+        self.assertIn("s02: the picture hardly changes at the cut to it, at 1.50 s", self.check("same picture")["cuts"][0])
+
+    def test_a_cut_the_plan_does_not_have_is_found(self):
+        found = self.check("cut inside")["cuts"]
+        self.assertEqual(len(found), 1, found)
+        self.assertRegex(found[0], r"s01: there is a cut inside it, at 0\.\d+ s, that the plan doesn't have")
+
+    def test_a_cut_between_pictures_of_the_same_colours_is_seen(self):
+        """The second is the first in a mirror: the same colours in the same amounts, and every shape somewhere else."""
+        self.assertEqual(self.check("mirrored")["cuts"], [])
+
+    def test_a_flash_is_no_cut_unless_the_picture_is_another_after_it(self):
+        self.assertEqual(self.check("flash inside")["cuts"], [])
+        self.assertEqual(self.check("flash at the cut", transition="flash")["cuts"], [])
+        shapes = cuts.outlines(self.folder / "flash at the cut.mkv")
+        self.assertTrue(any(first <= 36 <= last for first, last in cuts.found(shapes)))
+
+    def test_a_flash_that_is_planned_has_to_be_there(self):
+        self.assertEqual(self.check("same picture with a flash", transition="flash")["cuts"], [])  # one view, and a flash between
+        self.assertEqual(self.check("same picture", transition="flash")["cuts"], ["s02: the flash that brings it in, at 1.50 s, isn't there"])
+
+    def test_a_jump_in_the_sound_is_found(self):
+        self.assertIn("s02: the sound jumps +7.6 dB at the cut to it, at 1.50 s", self.check("sound jumps")["jump"][0])
+        self.assertEqual(self.check("sound jumps", jump="the drums come in")["jump"], [])
+
+    def test_a_voice_that_starts_is_no_jump(self):
+        self.assertEqual(self.check("voice starts", narration={"en": "one two"})["jump"], [])
+        self.assertTrue(self.check("voice starts")["jump"])  # nobody said that anyone speaks
+
+    def test_a_film_without_a_plan_is_held_against_its_own_cuts(self):
+        plan = cuts.alone(self.folder / "right.mkv")
+        self.assertEqual([round(s["seconds"], 1) for s in plan["shots"]], [1.5, 1.5, 1.0])
+        self.assertEqual(cuts.main(["cuts.py", str(self.folder / "right.mkv")]), 0)
+        self.assertEqual(cuts.main(["cuts.py", str(self.folder / "stops.mkv")]), 1)
+
+
+class Parts(unittest.TestCase):
+    def test_a_quiet_moment_between_words_is_what_counts_under_a_voice(self):
+        rate = cuts.RATE
+        hum = array("h", (round(300 * math.sin(k / 5)) for k in range(rate // 2)))
+        words = array("h", (s if k % (rate // 4) < rate // 10 else round(9000 * math.sin(k / 3)) for k, s in enumerate(hum)))
+        self.assertGreater(cuts.loud(words) - cuts.loud(hum), 20)
+        self.assertLess(abs(cuts.loud(words, spoken=True) - cuts.loud(hum, spoken=True)), 1)
+
+    def test_a_shot_that_goes_on_through_the_same_camera_has_no_cut(self):
+        plan = staged.fresh()[0]
+        plan["shots"][1]["camera"] = "main"
+        self.assertEqual([how for *_, how in cuts.planned(plan)], ["on", "on", "on"])
+        plan["shots"][1]["transition"] = "flash"
+        self.assertEqual([how for *_, how in cuts.planned(plan)], ["on", "flash", "on"])
+
+
+if __name__ == "__main__":
+    unittest.main()

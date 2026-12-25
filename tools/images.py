@@ -1,8 +1,11 @@
-"""Make a character sheet or a start still by API, within the episode's budget.
+"""Make a character sheet or a still by API, within the episode's budget.
 
     python3 tools/images.py sheet SHOW_DIR EPISODE_DIR CAST_ID [--go]
     python3 tools/images.py still SHOW_DIR EPISODE_DIR SHOT_ID [--go]
     python3 tools/images.py fix SHOW_DIR EPISODE_DIR SHOT_ID "What to change." [CAST_ID ...] [--from=PICTURE] [--go]
+
+In an episode made in stages every shot has a start still and an end still: s08 and s08_end. What is sent for them is
+written by tools/keyframes.py, from the layout and the beats, and never from words alone.
 
 A fix takes the shot's picked still, or its newest, changes that one thing and keeps the rest. It is
 saved as the next try, and the log says what it was made from and what was asked. Name only the cast
@@ -12,6 +15,7 @@ With --from it starts from another picture in SHOW_DIR instead, such as a frame 
 Without --go it only prints the prompt, the attachments and the cost. With --go it makes one
 image, and never retries by itself. It refuses to start when:
 - the step's route in production.json is not "api";
+- it is a still of an episode made in stages, and the stage before isn't approved (tools/stage.py);
 - this call would take the episode's recorded spend over budget_per_episode;
 - an attachment is missing.
 
@@ -113,6 +117,9 @@ def job(kind, show, ep, who):
         raise Refused("the plan does not pass the check yet: " + "; ".join(found))
     if kind == "sheet":
         return "cast", *sheet(show, who), show / "cast" / who
+    if "beats" in plan:
+        import keyframes  # here, because it needs this file first
+        return "stills", *keyframes.request(show, ep, who), ep / "stills" / who
     cast = cast_of(show)
     shot = next((s for s in plan["shots"] if s["id"] == who), None)
     if not shot or shot.get("made_in", "video") != "video":
@@ -127,8 +134,16 @@ def job(kind, show, ep, who):
 def newest_still(takes, sid, show):
     """The picked still for a shot, or the newest one made."""
     made = [c["file"] for c in takes["calls"] if c["step"] == "stills" and c["id"] == sid and c["status"] == "ok"]
-    found = takes.get("picks", {}).get("stills", {}).get(sid) or (made[-1] if made else None)
+    kind, shot = ("ends", sid[:-4]) if sid.endswith("_end") else ("stills", sid)
+    found = takes.get("picks", {}).get(kind, {}).get(shot) or (made[-1] if made else None)
     return found if found and (show / found).is_file() else None
+
+
+def keyframe(takes, frame):
+    """The picked still for one of a staged plan's pictures (tools/beats.py), or None. A picture that repeats the one
+    before it has the same still."""
+    shot, which = frame["same"] or (frame["shot"], frame["which"])
+    return takes.get("picks", {}).get("stills" if which == "start" else "ends", {}).get(shot)
 
 
 def request_body(prompt, attachments, aspect, size):
@@ -190,6 +205,9 @@ def make(kind, show, ep, who, go=False, prices=None, transport=send, change=None
     step, prompt, attachments, stem = job(kind, show, ep, who)
     if prod["routes"][step] != "api":
         raise Refused(f"the route for '{step}' is '{prod['routes'][step]}', not 'api'")
+    if step == "stills":
+        import stage  # here, because it needs this file first
+        stage.need(show, ep, "keyframes")
     if change:
         start = start or newest_still(load_takes(ep), who, show)
         if not start:
@@ -294,4 +312,5 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    import images  # the copy the other tools use, so that a refusal of theirs is one here
+    sys.exit(images.main(sys.argv))

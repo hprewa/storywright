@@ -17,8 +17,8 @@ shot and what is wrong. Rules (SPEC.md, Part 1):
 - the style line is set, and asks for no text and no dialogue: titles go in the edit, and
   every voice comes from the audio step, so no character speaks on screen (no lip-sync);
 - a shot can say how it comes in from the one before ("transition": "dissolve", "page" for a page
-  turn, or "dip" for down to black and up again; "transition_seconds" for how long, centred on the
-  cut); without one it is a straight cut. A shot's transitions take at most half of it;
+  turn, "dip" for down to black and up again, or "flash" for up to white and back; "transition_seconds"
+  for how long, centred on the cut); without one it is a straight cut. Its transitions take at most half of a shot;
 - a shot's "speaker" (who voices its line, off screen) is "narrator" or a cast member;
 - "film_seconds", how long to film it, is at least the shot's length and at most one generation;
   "video_refs" (whose sheets go with the start still) names cast the shot shows; and "move", an
@@ -28,7 +28,9 @@ shot and what is wrong. Rules (SPEC.md, Part 1):
 - "music_mix" (how the music sits) sets any of "volume", "fade_in" and "fade_out", each 0 or more;
 - "fight", for a plan with a fight or a chase, names its "threat" (a cast member) and its first and last
   shot ("from", "to"). The threat is in the cast of every shot between them, or the shot's "threat_seen"
-  says what of it we see (its shadow, its beam); in the first shot it is there itself, before anyone reacts.
+  says what of it we see (its shadow, its beam); in the first shot it is there itself, before anyone reacts;
+- an episode made in stages has "beats", and they hold (tools/beats.py). Its shots need no prompts yet: the
+  stills are made from the beats, and a video prompt is written when the pictures are approved.
 """
 
 import json
@@ -36,10 +38,13 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import beats  # noqa: E402
+
 DEFAULTS = {"max_shot_seconds": 8, "max_words_per_second": 2.5, "tolerance": 0.10}
 SHOT_ID = re.compile(r"^s\d{2,3}[a-z]?$")
 MADE_IN = {"video", "edit"}
-TRANSITIONS = {"dissolve": 0.5, "page": 0.83, "dip": 0.6}  # and how long each takes unless the shot says
+TRANSITIONS = {"dissolve": 0.5, "page": 0.83, "dip": 0.6, "flash": 0.25}  # and how long each takes unless the shot says
 
 
 def words(text):
@@ -195,7 +200,7 @@ def problems(plan):
             if secs > rules["max_shot_seconds"]:
                 out.append(f"{sid}: {secs} s is longer than one generation "
                            f"({rules['max_shot_seconds']} s); split it into two shots")
-            for key in ("still_prompt", "video_prompt"):
+            for key in () if "beats" in plan else ("still_prompt", "video_prompt"):
                 if not (shot.get(key) or "").strip():
                     out.append(f"{sid}: needs a {key}")
         if not (shot.get("picture") or "").strip():
@@ -228,7 +233,7 @@ def problems(plan):
                 fits = int(rate(rules, lang) * secs)
                 tag = f" ({lang})" if len(langs) > 1 else ""
                 out.append(f"{sid}: {n} words of narration{tag} in {secs} s; at most {fits} fit")
-    out += transition_problems(shots) + fight_problems(plan, cast)
+    out += transition_problems(shots) + fight_problems(plan, cast) + beats.problems(plan)
     target = plan["target_seconds"]
     if isinstance(target, (int, float)) and target > 0 and shots:
         if abs(total - target) > rules["tolerance"] * target:

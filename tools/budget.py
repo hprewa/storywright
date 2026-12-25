@@ -13,14 +13,20 @@ Narration is counted for every language the episode carries, or, with launch.jso
 language that is live. Exit 1 when the API spend is over the show's budget per episode,
 with the API steps listed most costly first, so it is clear which to move to the hand route.
 Prices are data in prices.json, dated: refresh them before relying on an estimate.
+
+An episode made in stages needs a start and an end still for each shot, less the ones that repeat the picture before
+them, and "tries_per_still" of each (production.json; 1.5 if it doesn't say). Its clips run a second longer than the shot
+at both ends. What has been spent so far is in the episode's takes.json, not here.
 """
 
 import json
+import math
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+import beats  # noqa: E402
 import episode  # noqa: E402
 
 STEPS = ("cast", "stills", "shots", "narration", "music")
@@ -55,6 +61,12 @@ def problems(prod, prices):
     return out
 
 
+def filmed(shot, prices):
+    """How many seconds of video are made for a shot: a staged one runs a second longer at both ends."""
+    long = shot.get("film_seconds", shot["seconds"] + (2 if shot.get("beats") else 0))
+    return max(math.ceil(long), prices["video"].get("min_seconds", 0))
+
+
 def estimate(prod, plan, prices, launch=None):
     """One row per step: (step, route, api_cost, what_the_work_is)."""
     image = prices["image"]["per_image"][prod.get("image_size", "2k")]
@@ -62,7 +74,7 @@ def estimate(prod, plan, prices, launch=None):
     shortest = prices["video"].get("min_seconds", 0)
     shots = [s for s in plan["shots"] if s.get("made_in", "video") == "video"]
     takes = prod.get("takes_per_shot", 2)
-    gen = [max(s["seconds"], shortest) for s in shots]
+    gen = [filmed(s, prices) if s.get("beats") else max(s["seconds"], shortest) for s in shots]
     langs = live_languages(plan, launch)
     primary = episode.languages(plan)[0]
     spoken = sum(s["seconds"] for s in plan["shots"]
@@ -70,11 +82,14 @@ def estimate(prod, plan, prices, launch=None):
     sp = prices["speech"]
 
     sheets = prod.get("new_sheets", 0) * prod.get("tries_per_sheet", 2)
-    stills = len(shots) * prod.get("stills_per_shot", 2)
+    stills, per = len(shots) * prod.get("stills_per_shot", 2), f"{prod.get('stills_per_shot', 2)} per shot"
+    if "beats" in plan:
+        frames, each = [f for f in beats.frames(plan) if not f["same"]], prod.get("tries_per_still", 1.5)
+        stills, per = math.ceil(len(frames) * each), f"{len(frames)} keyframes, {each:g} tries each"
     tries = takes * sum(gen)
     rows = [
         ("cast", sheets * image, f"{sheets} sheet images"),
-        ("stills", stills * image, f"{stills} still images ({prod.get('stills_per_shot', 2)} per shot)"),
+        ("stills", stills * image, f"{stills} still images ({per})"),
         ("shots", tries * video[prod["resolution"]["try"]] + sum(gen) * video[prod["resolution"]["final"]],
          f"{takes * len(shots)} takes at {prod['resolution']['try']}, "
          f"then {len(shots)} finals at {prod['resolution']['final']} ({sum(gen):g} s of video)"),
