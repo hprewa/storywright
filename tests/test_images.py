@@ -80,6 +80,12 @@ class Images(unittest.TestCase):
         self.assertEqual(len(body["contents"][0]["parts"]), 2)  # the crow's sheet, then the prompt
         self.assertEqual(body["generationConfig"]["imageConfig"], {"aspectRatio": "16:9", "imageSize": "2K"})
 
+    def test_the_cost_is_what_the_reply_says_was_used(self):
+        used = {"promptTokenCount": 1500, "thoughtsTokenCount": 1000,
+                "candidatesTokensDetails": [{"modality": "IMAGE", "tokenCount": 1120}, {"modality": "TEXT", "tokenCount": 100}]}
+        self.make(answer={**GOOD, "usageMetadata": used})
+        self.assertAlmostEqual(self.calls()[0]["cost"], (1500 * 2 + 1100 * 12 + 1120 * 120) / 1e6)
+
     def test_a_second_try_keeps_the_first(self):
         self.make("sheet", "crow")
         self.make("sheet", "crow")

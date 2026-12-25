@@ -120,3 +120,5 @@ Append-only, newest at the bottom.
 - 2026-12-25: Pictures by API use Nano Banana 3, not Nano Banana Pro, and the tests carry a price list of their own.
   Why: it is Google's newer image model at well under half the price ($0.05 against $0.13 at 2K). Four tests had
   yesterday's price baked in, so refreshing a price looked like a fault.
+- 2026-12-25: The log records what a picture call really used, from the token counts in the reply, not the list price.
+  Why: thinking and attached pictures are billed on top, and a budget that only counts the list price runs over.

@@ -18,6 +18,7 @@ also set "sheet_prompt" and "sheet_refs", its own words and pictures in place of
 ones: for a second look beside the first, a place, or a second picture of the same character.
 A shot may list "still_refs": earlier stills its picture must match, such as the same room.
 A call that breaks off after it was sent is recorded at full price, since it may have been billed.
+A finished one is recorded at what its own token counts come to: the model's thinking is billed too.
 
 The key: a session whose network adds it to requests needs nothing; otherwise set GEMINI_API_KEY.
 """
@@ -146,6 +147,17 @@ def image_in(reply):
     raise Refused(f"the model sent no image ({why or 'no reason given'})")
 
 
+def used(price, reply):
+    """What the tokens in a reply come to, or None if it doesn't count them or the list has no token prices."""
+    counts, per = reply.get("usageMetadata") or {}, price.get("per_million")
+    if not counts or not per:
+        return None
+    out = {d["modality"]: d["tokenCount"] for d in counts.get("candidatesTokensDetails", [])}
+    words = counts.get("thoughtsTokenCount", 0) + out.get("TEXT", 0)
+    return round((counts.get("promptTokenCount", 0) * per["input"] + words * per["text"]
+                  + out.get("IMAGE", 0) * per["image"]) / 1e6, 6)
+
+
 def make(kind, show, ep, who, go=False, prices=None, transport=send):
     """Make one image. Returns the lines to print."""
     show, ep = Path(show), Path(ep)
@@ -172,7 +184,8 @@ def make(kind, show, ep, who, go=False, prices=None, transport=send):
         return lines + ["not made: add --go to make it"]
     body = request_body(prompt, attachments, plan_aspect(ep), size)
     return lines + [paid_call(show, ep, step, who, model, cost, limit, stem, "try",
-                              lambda: transport(model, body), image_in)]
+                              lambda: transport(model, body), image_in,
+                              price=lambda reply: used(prices["image"], reply))]
 
 
 def afford(takes, cost, limit):
