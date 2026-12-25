@@ -22,6 +22,9 @@
 - [x] 3.1 Start stills approved (2026-12-24)
 - [ ] 3.2 Intake tool: checks takes and makes a contact sheet
 - [x] 3.3 Every shot has a picked take in `takes.json` (2026-12-24)
+- [ ] 3.4 Holding a character and a movement: an exact last frame, sheets and a person's filmed move go with a shot
+      (`tools/shots.py`), cards for the moves (`tools/cards.py --moves`), and one change at a time to a still or a take
+      (`fix`). Built and tested; waiting for Harsh
 
 ## Part 3b: audio
 - [x] 3b.1 `tools/narration.py`: timed script and captions per language (kickoff pack)

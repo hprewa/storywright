@@ -69,6 +69,99 @@ class Shots(unittest.TestCase):
         self.assertEqual(self.sent[0]["response_format"],
                          {"type": "video", "duration": "6s", "resolution": "360p", "aspect_ratio": "16:9"})
 
+    def with_shot(self, **more):
+        plan = json.loads((self.ep / "episode.json").read_text(encoding="utf-8"))
+        plan["shots"][0].update(more)
+        self.write("episodes/01/episode.json", plan)
+        self.write("cast.json", {"cast": [{"id": "crow", "name": "Crow", "sheet": "cast/crow.png", "look": "black"}]})
+        (self.show / "cast").mkdir()
+        (self.show / "cast" / "crow.png").write_bytes(b"sheet")
+
+    def sent_files(self):
+        return [(part["type"], base64.b64decode(part["data"])) for part in self.sent[0]["input"] if "data" in part]
+
+    def test_a_lone_still_is_sent_as_the_first_frame(self):
+        self.make()
+        self.assertEqual(self.sent_files(), [("image", b"still")])
+        self.assertEqual(self.sent[0]["generation_config"], {"video_config": {"task": "image_to_video"}})
+
+    def test_the_characters_sheets_go_with_the_still(self):
+        self.with_shot(video_refs=["crow"])
+        self.make()
+        self.assertEqual(self.sent_files(), [("image", b"still"), ("image", b"sheet")])
+        self.assertNotIn("generation_config", self.sent[0])  # that task takes one picture only
+        text = self.sent[0]["input"][-1]["text"]
+        self.assertIn("first attached picture as the exact first frame", text)
+        self.assertIn("never show a sheet", text)
+
+    def test_a_last_frame_goes_right_after_the_first(self):
+        self.with_shot(video_refs=["crow"])
+        with images.locked(self.ep) as takes:
+            takes["picks"]["ends"] = {"s01": "episodes/01/stills/s01_end.png"}
+        self.refuses("the last frame is missing")
+        (self.ep / "stills" / "s01_end.png").write_bytes(b"end")
+        self.make()
+        self.assertEqual(self.sent_files(), [("image", b"still"), ("image", b"end"), ("image", b"sheet")])
+        self.assertNotIn("generation_config", self.sent[0])  # that task takes one picture only
+        text = self.sent[0]["input"][-1]["text"]
+        self.assertIn("first attached picture as the exact first frame and the second as the exact last frame", text)
+        self.assertIn("The other pictures are the characters' sheets", text)
+        self.assertEqual(images.load_takes(self.ep)["calls"][0]["end"], "episodes/01/stills/s01_end.png")
+
+    def test_a_filmed_move_goes_with_the_still(self):
+        self.with_shot(move={"who": "the crow", "do": "Flap twice."})
+        self.make()  # nobody has filmed it yet: the shot can still be made from its words
+        self.assertEqual(self.sent_files(), [("image", b"still")])
+        self.sent.clear()
+        with images.locked(self.ep) as takes:
+            takes["picks"]["moves"] = {"s01": "episodes/01/moves/s01.mp4"}
+        self.refuses("the filmed move is missing")
+        (self.ep / "moves").mkdir()
+        (self.ep / "moves" / "s01.mp4").write_bytes(b"move")
+        self.make()
+        self.assertEqual(self.sent_files(), [("image", b"still"), ("video", b"move")])
+        self.assertIn("The crow moves exactly like the person in the attached video", self.sent[0]["input"][-1]["text"])
+        self.assertEqual([c.get("move") for c in images.load_takes(self.ep)["calls"]],
+                         [None, "episodes/01/moves/s01.mp4"])
+
+    def test_a_take_can_be_longer_than_its_shot(self):
+        self.with_shot(film_seconds=7)
+        self.make()
+        self.assertEqual(self.sent[0]["response_format"]["duration"], "7s")
+        self.assertAlmostEqual(images.load_takes(self.ep)["calls"][0]["cost"], 7 * 0.023)
+
+    def fix(self, change="Take off the hat.", go=True):
+        def transport(body):
+            self.sent.append(body)
+            return reply(VIDEO)
+        return shots.fix(self.show, self.ep, "s01", change, go=go, transport=transport)
+
+    def test_a_fix_changes_one_thing_in_a_take(self):
+        self.make(final=True)
+        self.sent.clear()
+        self.fix(go=False)
+        self.assertEqual(self.sent, [])
+        self.fix()
+        self.assertEqual(self.sent_files(), [("video", CLIP)])
+        self.assertEqual(self.sent[0]["input"][-1]["text"], "Take off the hat. Keep everything else the same.")
+        self.assertEqual(self.sent[0]["response_format"], {"type": "video", "resolution": "1080p", "aspect_ratio": "16:9"})
+        call = images.load_takes(self.ep)["calls"][-1]
+        self.assertEqual([call[k] for k in ("file", "from", "change", "seconds", "resolution", "cost")],
+                         ["episodes/01/takes/s01_take2.mp4", "episodes/01/takes/s01_take1.mp4", "Take off the hat.",
+                          6, "1080p", 0.624])
+
+    def test_a_fix_starts_from_the_picked_take_or_the_newest(self):
+        with self.assertRaisesRegex(images.Refused, "no take of s01"):
+            self.fix()
+        self.make()
+        self.make()
+        self.fix()
+        self.assertTrue(images.load_takes(self.ep)["calls"][-1]["from"].endswith("s01_take2.mp4"))
+        with images.locked(self.ep) as takes:
+            takes["picks"]["shots"] = {"s01": "episodes/01/takes/s01_take1.mp4"}
+        self.fix()
+        self.assertTrue(images.load_takes(self.ep)["calls"][-1]["from"].endswith("s01_take1.mp4"))
+
     def test_a_still_nobody_approved_refuses(self):
         self.refuses("no approved still", sid="s03")
 

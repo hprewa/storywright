@@ -69,13 +69,6 @@ def words_of(takes, path):
     return next((c.get("words") for c in takes["calls"] if c.get("file") == name), None)
 
 
-def newest_still(takes, sid, show):
-    """The picked still for a shot, or the newest one made."""
-    made = [c["file"] for c in takes["calls"] if c["step"] == "stills" and c["id"] == sid and c["status"] == "ok"]
-    found = takes.get("picks", {}).get("stills", {}).get(sid) or (made[-1] if made else None)
-    return found if found and (show / found).is_file() else None
-
-
 def newest_that_fits(takes, sid, lang, secs, show, words):
     for c in reversed(takes["calls"]):
         if c["step"] == "narration" and c["id"] == f"{sid}_{lang}" and c["status"] == "ok":
@@ -103,7 +96,7 @@ def cutting_list(show, plan, takes, cast, lang, review=False):
         if shot.get("made_in", "video") == "video":
             item["take"] = picks.get("shots", {}).get(sid)
             if not item["take"] and review:
-                item.update(pending=True, card=f"{sid} to come", still=newest_still(takes, sid, show))
+                item.update(pending=True, card=f"{sid} to come", still=images.newest_still(takes, sid, show))
             elif not item["take"] or not (show / item["take"]).is_file():
                 missing.append(f"{sid}: no picked take")
         elif shot.get("sound_from"):

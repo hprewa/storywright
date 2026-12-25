@@ -19,7 +19,10 @@ shot and what is wrong. Rules (SPEC.md, Part 1):
 - a shot can say how it comes in from the one before ("transition": "dissolve", "page" for a page
   turn, or "dip" for down to black and up again; "transition_seconds" for how long, centred on the
   cut); without one it is a straight cut. A shot's transitions take at most half of it;
-- a shot's "speaker" (who voices its line, off screen) is "narrator" or a cast member.
+- a shot's "speaker" (who voices its line, off screen) is "narrator" or a cast member;
+- "film_seconds", how long to film it, is at least the shot's length and at most one generation;
+  "video_refs" (whose sheets go with the start still) names cast the shot shows; and "move", an
+  action a person films for the shot to copy, says "who" makes it on screen and what to "do".
 """
 
 import json
@@ -147,6 +150,13 @@ def problems(plan):
         for who in shot.get("cast", []):
             if who not in cast:
                 out.append(f"{sid}: '{who}' is not in the cast")
+        for who in shot.get("video_refs", []):
+            if who not in shot.get("cast", []):
+                out.append(f"{sid}: video_refs: '{who}' is not in the shot")
+        if not secs <= shot.get("film_seconds", secs) <= max(secs, rules["max_shot_seconds"]):
+            out.append(f"{sid}: film_seconds must be from {secs:g} to {rules['max_shot_seconds']:g}")
+        if "move" in shot and not all(str(shot["move"].get(k) or "").strip() for k in ("who", "do")):
+            out.append(f"{sid}: a move needs 'who' and 'do'")
         speaker = shot.get("speaker", "narrator")
         if speaker != "narrator" and speaker not in cast:
             out.append(f"{sid}: speaker '{speaker}' must be 'narrator' or in the cast")

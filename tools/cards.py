@@ -2,13 +2,15 @@
 
     python3 tools/cards.py PATH/episode.json [OUT.md] [--only SHOT_ID]
     python3 tools/cards.py --sheets SHOW_DIR EPISODE_DIR [OUT.md]
+    python3 tools/cards.py --moves PATH/episode.json [OUT.md]
 
 One card per shot made by a video model: what to attach, the still prompt and the video prompt
 (each with the style line added), the settings, and the name to save the download as, so intake
 can match takes to shots. Cards are Markdown, short enough to read on a phone beside Flow.
 With --sheets, one card per sheet the episode's cast needs that isn't in the show yet, in the
 plan's order: what to attach and the prompt, the same ones images.py sends. A card may attach the
-picture an earlier card makes. The plan must pass `episode.py check` first.
+picture an earlier card makes. With --moves, one card per shot whose action a person films on a phone
+for the video model to copy (the shot's "move"). The plan must pass `episode.py check` first.
 """
 
 import sys
@@ -91,10 +93,25 @@ def sheet_cards(show, plan):
     return "\n".join(head) + "\n" + ("\n\n".join(body) or "Every sheet this episode needs is in the show.") + "\n"
 
 
+def move_cards(plan):
+    """One card per shot whose action a person films, with how to film it at the top."""
+    body = [f"## {s['id']} · {s['picture']}\n\n{s['move']['do'].strip()}\n\nSave as `{s['id']}_move.mp4`."
+            for s in plan["shots"] if "move" in s]
+    head = [f"# Moves to film: {plan['show']} episode {plan['episode']}, {plan['title']}", "",
+            "You act each move on a phone, and the character copies it. Only the movement is used: not you, your",
+            "clothes or the room.", "",
+            "- Phone sideways, held still (on a shelf, say), about as high as your waist.",
+            "- Your whole body in the picture, with room to move, in front of a plain wall.",
+            "- Light on your front, not behind you. Clothes that stand out from the wall. Nobody else in the picture.",
+            "- 3 to 5 seconds for each move, two or three tries. Big, clear movements work best.",
+            "- An adult has to do it: videos of children are refused.", ""]
+    return "\n".join(head) + "\n" + ("\n\n".join(body) or "No shot in this plan has a move to film.") + "\n"
+
+
 def main(argv):
     args, only = argv[1:], None
-    sheets = args[:1] == ["--sheets"]
-    if sheets:
+    sheets, moves = args[:1] == ["--sheets"], args[:1] == ["--moves"]
+    if sheets or moves:
         args = args[1:]
     elif "--only" in args[:-1]:
         i = args.index("--only")
@@ -102,7 +119,8 @@ def main(argv):
     needs = 2 if sheets else 1
     if len(args) not in (needs, needs + 1) or any(a.startswith("--") for a in args):
         print("usage: cards.py PATH/episode.json [OUT.md] [--only SHOT_ID]\n"
-              "       cards.py --sheets SHOW_DIR EPISODE_DIR [OUT.md]")
+              "       cards.py --sheets SHOW_DIR EPISODE_DIR [OUT.md]\n"
+              "       cards.py --moves PATH/episode.json [OUT.md]")
         return 2
     plan = episode.load(Path(args[1]) / "episode.json" if sheets else args[0])
     found = episode.problems(plan)
@@ -115,7 +133,7 @@ def main(argv):
         print(f"'{only}' is not a shot that needs a card")
         return 1
     try:
-        text = sheet_cards(args[0], plan) if sheets else cards(plan, only)
+        text = sheet_cards(args[0], plan) if sheets else move_cards(plan) if moves else cards(plan, only)
     except images.Refused as e:
         print(f"refused: {e}")
         return 1

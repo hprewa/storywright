@@ -2,6 +2,12 @@
 
     python3 tools/images.py sheet SHOW_DIR EPISODE_DIR CAST_ID [--go]
     python3 tools/images.py still SHOW_DIR EPISODE_DIR SHOT_ID [--go]
+    python3 tools/images.py fix SHOW_DIR EPISODE_DIR SHOT_ID "What to change." [CAST_ID ...] [--from=PICTURE] [--go]
+
+A fix takes the shot's picked still, or its newest, changes that one thing and keeps the rest. It is
+saved as the next try, and the log says what it was made from and what was asked. Name only the cast
+whose sheets the change needs: a sheet of the place pulls the whole picture towards its own framing.
+With --from it starts from another picture in SHOW_DIR instead, such as a frame saved from a take.
 
 Without --go it only prints the prompt, the attachments and the cost. With --go it makes one
 image, and never retries by itself. It refuses to start when:
@@ -118,6 +124,13 @@ def job(kind, show, ep, who):
     return "stills", prompt, [show / r for r in dict.fromkeys(refs)], ep / "stills" / who
 
 
+def newest_still(takes, sid, show):
+    """The picked still for a shot, or the newest one made."""
+    made = [c["file"] for c in takes["calls"] if c["step"] == "stills" and c["id"] == sid and c["status"] == "ok"]
+    found = takes.get("picks", {}).get("stills", {}).get(sid) or (made[-1] if made else None)
+    return found if found and (show / found).is_file() else None
+
+
 def request_body(prompt, attachments, aspect, size):
     parts = [{"inlineData": {"mimeType": MIME[p.suffix.lower()],
                              "data": base64.b64encode(p.read_bytes()).decode()}} for p in attachments]
@@ -158,9 +171,17 @@ def used(price, reply):
                   + out.get("IMAGE", 0) * per["image"]) / 1e6, 6)
 
 
-def make(kind, show, ep, who, go=False, prices=None, transport=send):
+def fix(show, ep, sid, change, using=(), **more):
+    """Change one thing in a shot's still and keep the rest. Returns the lines to print."""
+    cast, unknown = cast_of(show), [w for w in using if w not in cast_of(show)]
+    if not change.strip() or unknown:
+        raise Refused(f"not in cast.json: {', '.join(unknown)}" if unknown else "say what to change")
+    return make("still", show, ep, sid, change=change.strip(), using=[cast[w]["sheet"] for w in using], **more)
+
+
+def make(kind, show, ep, who, go=False, prices=None, transport=send, change=None, using=(), start=None):
     """Make one image. Returns the lines to print."""
-    show, ep = Path(show), Path(ep)
+    show, ep, notes = Path(show), Path(ep), {}
     prices = prices or read(budget.PRICES)
     prod = read(show / "production.json")
     found = budget.problems(prod, prices)
@@ -169,6 +190,17 @@ def make(kind, show, ep, who, go=False, prices=None, transport=send):
     step, prompt, attachments, stem = job(kind, show, ep, who)
     if prod["routes"][step] != "api":
         raise Refused(f"the route for '{step}' is '{prod['routes'][step]}', not 'api'")
+    if change:
+        start = start or newest_still(load_takes(ep), who, show)
+        if not start:
+            raise Refused(f"{who}: no still to change yet")
+        notes = {"from": start, "change": change}
+        attachments = [show / start] + [show / sheet for sheet in using]
+        prompt = (f"Change only this in the first attached picture: {change} Keep everything else in it exactly as it "
+                  "is: the framing, the poses, the faces, the colours and the light. "
+                  + ("Any other picture only shows how someone looks. " if using else "")
+                  + "Give back one single full-frame picture, not a reference sheet. "
+                  + episode.load(ep / "episode.json")["style"].strip())
     missing = [str(p) for p in attachments if not p.is_file()]
     if missing:
         raise Refused("missing attachment: " + ", ".join(missing))
@@ -185,7 +217,7 @@ def make(kind, show, ep, who, go=False, prices=None, transport=send):
     body = request_body(prompt, attachments, plan_aspect(ep), size)
     return lines + [paid_call(show, ep, step, who, model, cost, limit, stem, "try",
                               lambda: transport(model, body), image_in,
-                              price=lambda reply: used(prices["image"], reply))]
+                              price=lambda reply: used(prices["image"], reply), **notes)]
 
 
 def afford(takes, cost, limit):
@@ -242,12 +274,19 @@ def plan_aspect(ep):
 
 def main(argv):
     go = "--go" in argv
-    args = [a for a in argv[1:] if a != "--go"]
-    if len(args) != 4 or args[0] not in ("sheet", "still"):
-        print("usage: images.py sheet|still SHOW_DIR EPISODE_DIR ID [--go]")
+    start = next((a[7:] for a in argv if a.startswith("--from=")), None)
+    args = [a for a in argv[1:] if a != "--go" and not a.startswith("--from=")]
+    if args[:1] == ["fix"] and len(args) > 5:
+        args, using = args[:5], args[5:]
+    else:
+        using = []
+    if len(args) != (5 if args[:1] == ["fix"] else 4) or args[0] not in ("sheet", "still", "fix"):
+        print("usage: images.py sheet|still SHOW_DIR EPISODE_DIR ID [--go]\n"
+              '       images.py fix SHOW_DIR EPISODE_DIR SHOT_ID "What to change." [CAST_ID ...] '
+              "[--from=PICTURE] [--go]")
         return 2
     try:
-        print("\n".join(make(*args, go=go)))
+        print("\n".join(fix(*args[1:], using=using, start=start, go=go) if args[0] == "fix" else make(*args, go=go)))
     except (Refused, OSError, json.JSONDecodeError) as e:
         print(f"refused: {e}")
         return 1

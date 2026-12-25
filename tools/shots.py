@@ -1,6 +1,7 @@
 """Make one video take of a shot by API, starting from its approved still.
 
     python3 tools/shots.py SHOW_DIR EPISODE_DIR SHOT_ID [--final] [--go]
+    python3 tools/shots.py fix SHOW_DIR EPISODE_DIR SHOT_ID "What to change." [--go]
 
 Without --go it only prints the prompt, the still and the cost. With --go it makes one take, at the
 "try" resolution in production.json, or at the "final" one with --final. The budget, the cost log
@@ -9,7 +10,19 @@ approved. An approved still is named in takes.json, under picks, stills:
 
     {"picks": {"stills": {"s01": "episodes/01-name/stills/s01_try1.jpg"}}, "calls": [...]}
 
+A shot may ask for more than its still. "video_refs" sends the sheets of the cast it names, so someone
+who turns round or starts far away keeps their look. "film_seconds" films longer than the shot needs.
+A picture under picks, ends in takes.json is the shot's exact last frame: with a clean picture at
+both ends, a costume has less room to drift. And once a person has filmed the shot's "move", and the
+file is under picks, moves in takes.json, the take copies that movement:
+
+    {"picks": {"stills": {...}, "ends": {"s01": "episodes/01-name/stills/s01_try2.jpg"},
+               "moves": {"s01": "episodes/01-name/moves/s01_move.mp4"}}, "calls": [...]}
+
 Takes are saved as EPISODE_DIR/takes/s01_take1.mp4 and recorded with their resolution and length.
+
+"fix" changes one thing in a take that is good otherwise: the shot's picked take (takes.json, under
+picks, shots), or its newest. It costs as much as the take did, and is saved as the next one.
 """
 
 import base64
@@ -28,6 +41,7 @@ import images  # noqa: E402
 from images import Refused  # noqa: E402
 
 HOST = "generativelanguage.googleapis.com"
+MOVES = {".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm"}
 
 
 def headers():
@@ -63,19 +77,21 @@ def video_in(reply):
     raise Refused(f"the model sent no video ({why[:400]})")
 
 
-def request_body(model, prompt, still, seconds, resolution, aspect):
-    return {"model": model,
-            "input": [{"type": "image", "mime_type": images.MIME[still.suffix.lower()],
-                       "data": base64.b64encode(still.read_bytes()).decode()},
-                      {"type": "text", "text": prompt}],
-            "generation_config": {"video_config": {"task": "image_to_video"}},
-            "response_format": {"type": "video", "duration": f"{seconds}s", "resolution": resolution,
-                                "aspect_ratio": aspect}}
+def request_body(model, prompt, files, resolution, aspect, seconds=None):
+    """The files in the order the prompt speaks of them: the first frame, the last, sheets, a filmed move.
+    Without `seconds` the video is as long as the one that is sent."""
+    parts = [{"type": "video" if f.suffix.lower() in MOVES else "image",
+              "mime_type": MOVES.get(f.suffix.lower()) or images.MIME[f.suffix.lower()],
+              "data": base64.b64encode(f.read_bytes()).decode()} for f in files]
+    only_a_still = [p["type"] for p in parts] == ["image"]
+    return {"model": model, "input": parts + [{"type": "text", "text": prompt}],
+            **({"generation_config": {"video_config": {"task": "image_to_video"}}} if only_a_still else {}),
+            "response_format": {"type": "video", **({"duration": f"{seconds}s"} if seconds else {}),
+                                "resolution": resolution, "aspect_ratio": aspect}}
 
 
-def make(show, ep, sid, final=False, go=False, prices=None, transport=send):
-    show, ep = Path(show), Path(ep)
-    prices = prices or images.read(budget.PRICES)
+def ready(show, ep, sid, prices):
+    """(production, plan, shot, takes) once the plan, the route and the shot are all in order."""
     prod = images.read(show / "production.json")
     plan = episode.load(ep / "episode.json")
     found = budget.problems(prod, prices) + episode.problems(plan)
@@ -86,39 +102,95 @@ def make(show, ep, sid, final=False, go=False, prices=None, transport=send):
     shot = next((s for s in plan["shots"] if s["id"] == sid), None)
     if not shot or shot.get("made_in", "video") != "video":
         raise Refused(f"'{sid}' is not a shot made by the video model")
-    takes = images.load_takes(ep)
+    return prod, plan, shot, images.load_takes(ep)
+
+
+def fix(show, ep, sid, change, go=False, prices=None, transport=send):
+    """Change one thing in a shot's take and keep the rest. Returns the lines to print."""
+    show, ep = Path(show), Path(ep)
+    prices = prices or images.read(budget.PRICES)
+    prod, plan, _, takes = ready(show, ep, sid, prices)
+    made = [c for c in takes["calls"] if c["step"] == "shots" and c["id"] == sid and c.get("status") == "ok"]
+    pick = takes.get("picks", {}).get("shots", {}).get(sid)
+    source = next((c for c in reversed(made) if c["file"] == (pick or c["file"])), None)
+    if not source or not (show / source["file"]).is_file():
+        raise Refused(f"there is no take of {sid} in the log to change" + (f" (its pick is {pick})" if pick else ""))
+    resolution, seconds = source["resolution"], source["seconds"]
+    cost = round(seconds * prices["video"]["per_second"][resolution], 4)
+    model, limit = prices["video"]["model"].split()[0], prod["budget_per_episode"]
+    prompt = f"{change.strip()} Keep everything else the same."
+    images.afford(takes, cost, limit)
+    lines = [f"shots {sid}: {model}, {seconds} s at {resolution}, ${cost:.3f}; "
+             f"${images.spent(takes):.2f} of ${limit:.2f} spent so far", f"take: {source['file']}",
+             f"prompt: {prompt}"]
+    if not go:
+        return lines + ["not made: add --go to make it"]
+    body = request_body(model, prompt, [show / source["file"]], resolution,
+                        plan.get("settings", {}).get("aspect", "16:9"))
+    return lines + [images.paid_call(show, ep, "shots", sid, model, cost, limit, ep / "takes" / sid, "take",
+                                     lambda: transport(body), video_in, resolution=resolution, seconds=seconds,
+                                     change=change.strip(), **{"from": source["file"]})]
+
+
+def make(show, ep, sid, final=False, go=False, prices=None, transport=send):
+    show, ep = Path(show), Path(ep)
+    prices = prices or images.read(budget.PRICES)
+    prod, plan, shot, takes = ready(show, ep, sid, prices)
     pick = takes.get("picks", {}).get("stills", {}).get(sid)
     if not pick:
         raise Refused(f"{sid}: no approved still in takes.json (picks, stills)")
     still = show / pick
     if not still.is_file():
         raise Refused(f"{sid}: the approved still is missing: {still}")
+    sheets = [show / images.cast_of(show)[who]["sheet"] for who in shot.get("video_refs", [])]
+    gone = [f"missing sheet: {p}" for p in sheets if not p.is_file()]
+    move = takes.get("picks", {}).get("moves", {}).get(sid) if "move" in shot else None
+    end = takes.get("picks", {}).get("ends", {}).get(sid)
+    gone += [f"the {what} is missing: {f}" for what, f in (("filmed move", move), ("last frame", end))
+             if f and not (show / f).is_file()]
+    if gone:
+        raise Refused(f"{sid}: {'; '.join(gone)}")
     resolution = prod["resolution"]["final" if final else "try"]
-    seconds = max(math.ceil(shot["seconds"]), prices["video"].get("min_seconds", 0))
+    seconds = max(math.ceil(shot.get("film_seconds", shot["seconds"])), prices["video"].get("min_seconds", 0))
     cost = round(seconds * prices["video"]["per_second"][resolution], 4)
     model, limit = prices["video"]["model"].split()[0], prod["budget_per_episode"]
-    prompt = ("Use the attached picture as the exact first frame and animate it. Keep every face, costume, "
-              f"colour and line as drawn. One continuous shot, no cuts. {shot['video_prompt'].strip()} "
+    prompt = (f"Use the {'first ' if sheets or move or end else ''}attached picture as the exact first frame"
+              + (" and the second as the exact last frame, and film what happens between them. " if end
+                 else " and animate it. ")
+              + "Keep every face, costume, colour and line as drawn. "
+              + ("The other pictures are the characters' sheets: they only show how each one looks from every side, so "
+                 "keep to them, and never show a sheet. " if sheets else "")
+              + (f"{shot['move']['who'][0].upper() + shot['move']['who'][1:]} moves exactly like the person in the "
+                 "attached video: the same action, weight and timing. Take only the movement from it, never the "
+                 "person, the clothes or the room. " if move else "")
+              + f"One continuous shot, no cuts. {shot['video_prompt'].strip()} "
               f"{plan['style'].strip()} Natural sound of the scene only: no speech, no singing, no music.")
     images.afford(takes, cost, limit)
     lines = [f"shots {sid}: {model}, {seconds} s at {resolution}, ${cost:.3f}; "
-             f"${images.spent(takes):.2f} of ${limit:.2f} spent so far", f"still: {still}", f"prompt: {prompt}"]
+             f"${images.spent(takes):.2f} of ${limit:.2f} spent so far", f"still: {still}",
+             *([f"last frame: {show / end}"] if end else []), *(f"sheet: {p}" for p in sheets),
+             *([f"move: {show / move}"] if move else []), f"prompt: {prompt}"]
     if not go:
         return lines + ["not made: add --go to make it"]
-    body = request_body(model, prompt, still, seconds, resolution, plan.get("settings", {}).get("aspect", "16:9"))
+    files = [still, *([show / end] if end else []), *sheets, *([show / move] if move else [])]
+    body = request_body(model, prompt, files, resolution, plan.get("settings", {}).get("aspect", "16:9"), seconds)
     return lines + [images.paid_call(show, ep, "shots", sid, model, cost, limit, ep / "takes" / sid, "take",
                                      lambda: transport(body), video_in, resolution=resolution,
-                                     seconds=seconds, still=pick)]
+                                     seconds=seconds, still=pick, **({"end": end} if end else {}),
+                                     **({"move": move} if move else {}))]
 
 
 def main(argv):
     flags = {a for a in argv[1:] if a.startswith("--")}
     args = [a for a in argv[1:] if not a.startswith("--")]
-    if len(args) != 3 or flags - {"--go", "--final"}:
-        print("usage: shots.py SHOW_DIR EPISODE_DIR SHOT_ID [--final] [--go]")
+    change = args[:1] == ["fix"] and len(args) == 5 and not flags - {"--go"}
+    if not change and (len(args) != 3 or flags - {"--go", "--final"}):
+        print("usage: shots.py SHOW_DIR EPISODE_DIR SHOT_ID [--final] [--go]\n"
+              "       shots.py fix SHOW_DIR EPISODE_DIR SHOT_ID \"What to change.\" [--go]")
         return 2
     try:
-        print("\n".join(make(*args, final="--final" in flags, go="--go" in flags)))
+        print("\n".join(fix(*args[1:], go="--go" in flags) if change else
+                        make(*args, final="--final" in flags, go="--go" in flags)))
     except (Refused, OSError, json.JSONDecodeError) as e:
         print(f"refused: {e}")
         return 1

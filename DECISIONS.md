@@ -122,3 +122,9 @@ Append-only, newest at the bottom.
   yesterday's price baked in, so refreshing a price looked like a fault.
 - 2026-12-25: The log records what a picture call really used, from the token counts in the reply, not the list price.
   Why: thinking and attached pictures are billed on top, and a budget that only counts the list price runs over.
+- 2026-12-25: A shot can have an exact last frame as well as its start still (`ends` in the picks of `takes.json`).
+  Why: it was the only thing that kept a costume as designed. Seven takes without one came back with jewellery on.
+- 2026-12-25: A still is fixed one change at a time (`images.py fix`), from any picture, a frame of a take included.
+  Why: a still made again from its prompt changes everything, also what was right.
+- 2026-12-25: A person's filmed move is a guide for the movement alone, and the clip stays out of the show's repo.
+  Why: it shows a real person, and nothing but the movement belongs in the film.

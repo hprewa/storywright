@@ -92,6 +92,55 @@ class Images(unittest.TestCase):
         self.assertTrue((self.show / "cast" / "crow_try1.png").exists())
         self.assertTrue((self.show / "cast" / "crow_try2.png").exists())
 
+    def test_a_fix_changes_one_thing_in_the_newest_still(self):
+        self.make(answer=reply({"inlineData": {"mimeType": "image/png", "data": base64.b64encode(b"first").decode()}}))
+        images.fix(self.show, self.ep, "s01", "Give the crow a red beak.", go=True,
+                   transport=lambda model, body: self.sent.append((model, body)) or GOOD)
+        parts = self.sent[1][1]["contents"][0]["parts"]
+        self.assertEqual([base64.b64decode(p["inlineData"]["data"]) for p in parts[:-1]], [b"first"])
+        self.assertIn("Give the crow a red beak.", parts[-1]["text"])
+        self.assertIn("Keep everything else", parts[-1]["text"])
+        self.assertEqual((self.ep / "stills" / "s01_try2.png").read_bytes(), PIXELS)
+        call = self.calls()[1]
+        self.assertEqual((call["from"], call["change"]),
+                         ("episodes/01/stills/s01_try1.png", "Give the crow a red beak."))
+
+    def test_a_fix_attaches_only_the_sheets_it_is_given(self):
+        self.make()
+        lines = images.fix(self.show, self.ep, "s01", "Give the crow a red beak.", using=["crow"])
+        self.assertTrue(lines[1].endswith("s01_try1.png, " + str(self.show / "cast" / "crow.png")), lines[1])
+        with self.assertRaises(images.Refused):
+            images.fix(self.show, self.ep, "s01", "Give the crow a red beak.", using=["fox"])
+
+    def test_a_fix_starts_from_the_picked_still(self):
+        self.make()
+        self.make()
+        with images.locked(self.ep) as takes:
+            takes["picks"] = {"stills": {"s01": "episodes/01/stills/s01_try1.png"}}
+        lines = images.fix(self.show, self.ep, "s01", "Give the crow a red beak.")
+        self.assertIn("s01_try1.png", lines[1])
+
+    def test_a_fix_can_start_from_a_frame_of_a_take(self):
+        (self.ep / "takes").mkdir()
+        (self.ep / "takes" / "frame.png").write_bytes(b"frame")
+        more = dict(start="episodes/01/takes/frame.png", go=True,
+                    transport=lambda model, body: self.sent.append((model, body)) or GOOD)
+        images.fix(self.show, self.ep, "s01", "Give the crow a red beak.", **more)
+        first = self.sent[0][1]["contents"][0]["parts"][0]
+        self.assertEqual(base64.b64decode(first["inlineData"]["data"]), b"frame")
+        self.assertEqual(self.calls()[0]["from"], "episodes/01/takes/frame.png")
+        with self.assertRaises(images.Refused) as e:
+            images.fix(self.show, self.ep, "s01", "Give the crow a red beak.", **{**more, "start": "gone.png"})
+        self.assertIn("missing attachment", str(e.exception))
+        self.assertEqual(len(self.sent), 1)
+
+    def test_a_fix_needs_a_still_and_something_to_change(self):
+        for change, why in (("Give the crow a red beak.", "no still"), ("  ", "what to change")):
+            with self.assertRaises(images.Refused) as e:
+                images.fix(self.show, self.ep, "s01", change)
+            self.assertIn(why, str(e.exception))
+        self.assertEqual(self.calls(), [])
+
     def test_without_go_nothing_is_sent(self):
         self.make(go=False)
         self.assertEqual((self.sent, self.calls()), ([], []))

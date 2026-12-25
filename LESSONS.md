@@ -33,6 +33,8 @@ take teaches something new. Copied in part from Ludwright's animation lessons
   the bed, so the model kept that one and drew a second in the father's arms. Attach a view without the
   part you are adding, or take the extra out with one edit. (24 Dec)
 - **Edit one view at a time.** An edit asked of a whole sheet came back unchanged.
+- **A prompt that mentions the forehead puts a mark on it,** even to say it is bare. Leave the word out, and zoom in
+  on every new face. (25 Dec)
 
 ## Shots (the video model)
 
@@ -47,8 +49,16 @@ take teaches something new. Copied in part from Ludwright's animation lessons
   sheet before it goes in the cut.
 - **A moving camera invents what the still doesn't show.** Asked to rise along a palace's walls, the
   model grew two huge new towers. For buildings, hold the camera and move the weather. (24 Dec)
-- **It can add jewellery to a character** halfway through. Say what stays bare "exactly as in the first
-  frame, for the whole shot". (24 Dec)
+- **It can add jewellery to a character** halfway through. In flat colours it helped to say what stays bare "exactly
+  as in the first frame, for the whole shot". (24 Dec)
+- **A character who looks like someone famous gets their usual costume.** In the 3D look, one was dressed in the
+  necklace, bangles and forehead mark of a thousand paintings, however the prompt was worded: forbidding them and
+  never mentioning them both failed, and so did an edit of the finished take. A clean picture for the exact last
+  frame as well as the first (`ends` in `tools/shots.py`) stopped it, in all three shots tried. (25 Dec)
+- **Put the last frame far from the first.** With two poses close together, a great leap came back as a small hop.
+  (25 Dec)
+- **Say what the shot before left behind.** A door that was shut in one shot stood open in the next. (25 Dec)
+- **A quick snap and a cloud of dust** tell that someone was swallowed better than showing it slowly. (25 Dec)
 - **Compare the last frame with the first.** A face gained a painted mark half a second in. In flat
   colours a slip like that can be painted out frame by frame for nothing, and a smeared in-between frame
   can be replaced by its neighbour. (24 Dec)
@@ -111,6 +121,15 @@ take teaches something new. Copied in part from Ludwright's animation lessons
   did nothing; "four and a half heads tall, a smaller head, a long oval face" did. (25 Dec)
 - **A picture costs more than its list price.** The model's thinking and the attached pictures are billed too, which
   made a 5-cent picture 6 to 7 cents. The log now takes the cost from the reply. (25 Dec)
+- **Look at a picture before paying for the next step made from it.** A still with a badly painted patch became the
+  start of another one before anyone had looked. (25 Dec)
+- **A command that changes the plan and then spends has to stop if the change fails.** One didn't, and two takes
+  were filmed the old way. Read the free dry run every time: it lists what is sent. (25 Dec)
+- **Clean up leftovers in boxes set by hand.** A clean-up by colour alone rubbed out a prop and filled in the gaps
+  beside the arms. Small boxes that follow the body, and only fill inside its outline, left almost nothing to see. Where
+  even that smeared a hand, starting the shot a fifth of a second later was the better cure. (25 Dec)
+- **Two characters far apart don't fit in a 9:16 crop,** which is under a third of the picture. If a Short is to be
+  cut from a wide film, plan its framing with the shots. (25 Dec)
 - **Compare like with like when matching a colour.** One measure took in the floor's shadows and the other didn't, so
   the first correction went far too dark. Measure the same thing in both pictures, then look. (25 Dec)
 - **Every take gets a look before it's used.** One file in a batch of twelve was a duplicate, and

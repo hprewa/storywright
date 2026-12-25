@@ -17,8 +17,8 @@ Read the routes for `stills` and `shots` in the show's `production.json`, and ru
 `python3 tools/budget.py production.json episode.json` first.
 - **Hand:** send the cards; the person runs them on their subscription and sends the files
   back, named as the cards say. Check each file arrived under the right name before going on.
-- **API:** send each card's prompt (with its attachments) to the model the card names, save the
-  response under the card's file name, and record model, version and cost in `takes.json`.
+- **API:** `tools/images.py` makes the stills and `tools/shots.py` the takes; both write model, version and
+  cost to `takes.json`. Without `--go` they only show what would be sent and what it costs: read that first.
   Only within the budget; never change a route yourself.
 
 ## Steps
@@ -29,6 +29,15 @@ Read the routes for `stills` and `shots` in the show's `production.json`, and ru
 3. Harsh makes the video in Frames to Video, with the still as the start frame, at low
    resolution while trying. Two or three takes at most.
 4. Takes come back named by shot. Hand them to intake.
+
+## Holding a character and a movement
+
+- **One thing is wrong in a good still:** `tools/images.py fix`, one change at a time, not a new still.
+- **The look drifts during a take** (jewellery, a painted mark, other clothes): make a clean picture of the last
+  moment too, and name it under `ends` in the picks. Words alone don't hold it.
+- **The move matters** (a leap, a landing, a push): write it in the plan as the shot's `move`, make cards with
+  `tools/cards.py --moves`, and let a person film it. The clip goes under `moves` in the picks. It must show an
+  adult, only the movement is taken from it, and it is never committed.
 
 ## Rules
 

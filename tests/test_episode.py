@@ -109,6 +109,14 @@ class PlantedFaults(unittest.TestCase):
         self.expect(lambda p: p["shots"][0].update(transition="dissolve"), "s01: it is the first shot")
         self.expect(second(transition="dissolve", transition_seconds=8), "s02: its transitions take 4 s of its 7 s")
 
+    def test_filming(self):
+        self.expect(lambda p: p["shots"][0].update(film_seconds=3), "s01: film_seconds must be from 6 to 8")
+        self.expect(lambda p: p["shots"][0].update(film_seconds=9), "s01: film_seconds must be from 6 to 8")
+        self.expect(lambda p: p["shots"][0].update(video_refs=["fox"]), "s01: video_refs: 'fox' is not in the shot")
+        self.expect(lambda p: p["shots"][0].update(move={"who": "the crow"}), "s01: a move needs 'who' and 'do'")
+        self.assertEqual(planted(lambda p: p["shots"][0].update(
+            film_seconds=7, video_refs=["crow"], move={"who": "the crow", "do": "Flap twice."})), [])
+
     def test_cast_member_can_speak_off_screen(self):
         def change(p):
             p["shots"][1]["speaker"] = "crow"
@@ -211,6 +219,19 @@ class Cards(unittest.TestCase):
                               str(show / "sheets.md")], capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertEqual((show / "sheets.md").read_text().count("\n## "), 2)
+
+    def test_a_card_for_each_filmed_move(self):
+        plan = example()
+        plan["shots"][0]["move"] = {"who": "the crow", "do": "Stand still, then flap both arms twice."}
+        text = cards.move_cards(plan)
+        self.assertEqual(text.count("\n## "), 1)
+        self.assertIn("Stand still, then flap both arms twice.", text)
+        self.assertIn("`s01_move.mp4`", text)
+        for tip in ("sideways", "whole body", "3 to 5 seconds", "adult"):
+            self.assertIn(tip, text)
+
+    def test_a_plan_with_no_moves_says_so(self):
+        self.assertIn("No shot", cards.move_cards(example()))
 
     def test_refuses_a_failing_plan(self):
         bad = copy.deepcopy(example())
