@@ -80,6 +80,8 @@ Each part has "done when" criteria. "Looks fine" does not move it forward.
   `episode.json` (the plan, for tools).
 - Shots are 8 s or less; narration fits its shot (2.5 words a second at most); the total is
   within 10% of the target.
+- A plan with a fight or a chase names it (`fight`: the threat, the first and the last shot). The threat is there
+  from the first shot, and in every shot after it: itself, or something of it, such as its shadow.
 - **Done when:** a first episode of a real show passes the check and Harsh approves its script.
 
 ### Part 2: cast

@@ -25,7 +25,10 @@ shot and what is wrong. Rules (SPEC.md, Part 1):
   action a person films for the shot to copy, says "who" makes it on screen and what to "do";
 - each of a shot's "sounds" (its effects) has a "file", when it starts ("at", in seconds from the cut;
   it may ring on past the shot's end) and, if not as recorded, a "volume";
-- "music_mix" (how the music sits) sets any of "volume", "fade_in" and "fade_out", each 0 or more.
+- "music_mix" (how the music sits) sets any of "volume", "fade_in" and "fade_out", each 0 or more;
+- "fight", for a plan with a fight or a chase, names its "threat" (a cast member) and its first and last
+  shot ("from", "to"). The threat is in the cast of every shot between them, or the shot's "threat_seen"
+  says what of it we see (its shadow, its beam); in the first shot it is there itself, before anyone reacts.
 """
 
 import json
@@ -106,6 +109,34 @@ def sound_problems(shot, secs):
             out.append(f"{sid}: the sound '{name}' must start from 0 to {secs:g} s")
         elif s.get("volume", 1) < 0:
             out.append(f"{sid}: the sound '{name}' has a volume below 0")
+    return out
+
+
+def fight_problems(plan, cast):
+    """Shots of the fight that leave out who it is against, as lines of text."""
+    out, shots = [], plan["shots"]
+    for s in shots:
+        if "threat_seen" in s and not str(s["threat_seen"] or "").strip():
+            out.append(f"{s.get('id')}: threat_seen must say what of it we see")
+    if "fight" not in plan:
+        return out
+    fight, ids = plan["fight"], [s.get("id") for s in shots]
+    threat, first, last = (fight.get(k) for k in ("threat", "from", "to"))
+    if threat not in cast:
+        out.append(f"fight: '{threat}' is not in the cast")
+    out += [f"fight: there is no shot '{i}'" for i in (first, last) if i not in ids]
+    if threat not in cast or first not in ids or last not in ids:
+        return out
+    if ids.index(first) > ids.index(last):
+        return out + [f"fight: {first} comes after {last}"]
+    for s in shots[ids.index(first):ids.index(last) + 1]:
+        if threat in s.get("cast", []):
+            continue
+        if s["id"] == first:
+            out.append(f"{first}: the fight starts here, so '{threat}' itself must be on screen, before anyone reacts to it")
+        elif "threat_seen" not in s:
+            out.append(f"{s['id']}: '{threat}' is the threat of the fight and isn't in the shot; add it to the cast, "
+                       "or say in threat_seen what of it we see (its shadow, its beam)")
     return out
 
 
@@ -197,7 +228,7 @@ def problems(plan):
                 fits = int(rate(rules, lang) * secs)
                 tag = f" ({lang})" if len(langs) > 1 else ""
                 out.append(f"{sid}: {n} words of narration{tag} in {secs} s; at most {fits} fit")
-    out += transition_problems(shots)
+    out += transition_problems(shots) + fight_problems(plan, cast)
     target = plan["target_seconds"]
     if isinstance(target, (int, float)) and target > 0 and shots:
         if abs(total - target) > rules["tolerance"] * target:

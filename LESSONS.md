@@ -4,6 +4,22 @@ What making real shots has taught, dated. Read it before writing prompts, and ad
 take teaches something new. Copied in part from Ludwright's animation lessons
 (`spikes/ai-animation/LESSONS.md` there), which were learnt on game moves.
 
+## Story across the cuts
+
+From Harsh's review of a first fight test (25 Dec). Every shot had passed on its own; the story broke between them.
+Watch every cut at full speed, not just each shot on its own.
+
+- **The threat is on screen before the hero reacts to it.** The test opened on the hero's leap, while the monster
+  hung in the air doing nothing. Begin with the monster going for someone, then the hero seeing it, then the leap.
+- **Put cause and effect in the same shot wherever possible.** The shield went up in one shot and the blow fell in
+  the next, so for a second he was holding off nothing.
+- **The threat is in every fight shot:** its head, legs, a wing, its beam or its shadow. It was missing from four of
+  twelve. Name it as the plan's `fight`, and `tools/episode.py check` finds the shots that leave it out.
+- **A move that carries across a cut keeps the same direction, speed and arc. If that doesn't work, make it one
+  shot.** A leap filmed as two shots hung at the roof's edge, then came in from the side on the ground.
+- **Someone who is grabbed or swallowed is either fully hidden or fully visible, never half in.** End one shot on the
+  last frame where they can be seen whole, and start the next with the mouth already shut: the cut is the bite.
+
 ## Stills (the image model)
 
 - **Say "animated", every time.** Without it, a new character came back as a photo of a real
@@ -54,7 +70,8 @@ take teaches something new. Copied in part from Ludwright's animation lessons
 - **A character who looks like someone famous gets their usual costume.** In the 3D look, one was dressed in the
   necklace, bangles and forehead mark of a thousand paintings, however the prompt was worded: forbidding them and
   never mentioning them both failed, and so did an edit of the finished take. A clean picture for the exact last
-  frame as well as the first (`ends` in `tools/shots.py`) stopped it, in all three shots tried. (25 Dec)
+  frame as well as the first (`ends` in `tools/shots.py`) helped most: the first three shots made that way were clean.
+  In the next seven, thin bands still came back in three. (25 Dec)
 - **A giant shrinks to fit the picture.** Asked to stand up, it came back a third smaller, in the take and again in a
   still that asked for its legs "exactly as big as they are". Asking for less worked: the body stays where it is, cut
   off by the edge, and only the neck and head move. Its sheet was left out, since that shows the whole figure. With
@@ -62,6 +79,12 @@ take teaches something new. Copied in part from Ludwright's animation lessons
 - **Put the last frame far from the first.** With two poses close together, a great leap came back as a small hop.
   (25 Dec)
 - **Say what the shot before left behind.** A door that was shut in one shot stood open in the next. (25 Dec)
+- **Say exactly how many people there are, and count them in the take.** A fourth child came out from behind the
+  hero. (25 Dec)
+- **Say what has to happen first.** A door shut on the last child while he was still outside. "Only when he is out
+  of sight inside does the door shut" is an order; "they run in and the door shuts" is not. (25 Dec)
+- **A blow slows down before it lands.** Measured, a striking head was fastest almost half a second before it came
+  to rest. Leave out frames towards the end, so that it is fastest where it hits. (25 Dec)
 - **A quick snap and a cloud of dust** tell that someone was swallowed better than showing it slowly. (25 Dec)
 - **Compare the last frame with the first.** A face gained a painted mark half a second in. In flat
   colours a slip like that can be painted out frame by frame for nothing, and a smeared in-between frame
@@ -101,6 +124,12 @@ take teaches something new. Copied in part from Ludwright's animation lessons
 - **The last phrase may be cut off.** The track is exactly as long as asked, wherever the tune has got to. (25 Dec)
 - **A beat is easy to move by a little.** Lengthen a held note, or take out two beats where the music around them sounds
   most alike, and the big hit lands on its frame. (25 Dec)
+- **Time the blows by choosing frames.** Film a second more than the shot needs, then leave frames out until each
+  hit falls on the beat. Nothing is made up in between, and in quick moves a missing frame is hard to see. (25 Dec)
+- **A new opening for a track that is already right:** ask for one in the same key and at the same beat, and join
+  the two on a drum hit. (25 Dec)
+- **A take's own sound can be an effect.** A monster's growl and screech came out of its takes, cut loose and put on
+  their frames like any other effect. (25 Dec)
 - **A small speech detector finds words nobody asked for** in a take or a track, offline and for nothing (Silero).
   First let it hear a film with a narrator, so that you know it works. (25 Dec)
 
@@ -143,6 +172,16 @@ take teaches something new. Copied in part from Ludwright's animation lessons
 - **Clean up leftovers in boxes set by hand.** A clean-up by colour alone rubbed out a prop and filled in the gaps
   beside the arms. Small boxes that follow the body, and only fill inside its outline, left almost nothing to see. Where
   even that smeared a hand, starting the shot a fifth of a second later was the better cure. (25 Dec)
+- **Draw the skin on across a band instead of recolouring it.** Recolouring left traces. Taking the arm just above
+  and just below the band, and sliding the two along until they meet, left none. (25 Dec)
+- **Enlarge a flaw before calling it small.** "A pixel or two" at the wrists turned out to be a band in every frame.
+  Look at the forehead, arms, wrists and ankles three times enlarged, in every frame that is used. (25 Dec)
+- **While the camera is still, one part of a take can be repaired from its other frames:** a doorway, a corner that
+  something swept across. Look at what stands there in the frame you copy from; once it was the hero's own foot. (25
+  Dec)
+- **Forty video requests a day** is Google's limit on the first paid tier, small trials included. Film the shots
+  that matter most first. A refused call costs nothing: one that was told to wait 18 hours went through half an hour
+  later. (25 Dec)
 - **Two characters far apart don't fit in a 9:16 crop,** which is under a third of the picture. If a Short is to be
   cut from a wide film, plan its framing with the shots. (25 Dec)
 - **Compare like with like when matching a colour.** One measure took in the floor's shadows and the other didn't, so

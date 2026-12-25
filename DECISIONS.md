@@ -131,3 +131,8 @@ Append-only, newest at the bottom.
 - 2026-12-25: Sound effects are placed in the plan, by the second from their shot's cut, and the plan can say how the
   music sits (`sounds`, `music_mix`). Why: a blow has to sound on the frame where it lands, also after the shots around
   it change length; and music kept low for a narrator is too weak for a film without one.
+- 2026-12-25: The plan of a fight names its threat, and `tools/episode.py check` finds every shot that leaves it out
+  (`fight`; `threat_seen` when only its shadow or beam shows). Why: in a first fight test the monster was missing from
+  four shots of twelve. Each shot had passed on its own, and nobody noticed until Harsh watched it. Run on that plan, the
+  check names the same four. The other four story checks stay with whoever watches the cut: a plan can't show whether a
+  move goes on across it.

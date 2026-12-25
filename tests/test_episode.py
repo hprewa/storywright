@@ -117,6 +117,31 @@ class PlantedFaults(unittest.TestCase):
         self.assertEqual(planted(lambda p: p["shots"][0].update(
             film_seconds=7, video_refs=["crow"], move={"who": "the crow", "do": "Flap twice."})), [])
 
+    def test_the_threat_is_in_every_fight_shot(self):
+        fight = {"threat": "crow", "from": "s01", "to": "s03"}
+        self.assertEqual(planted(lambda p: p.update(fight=fight)), [])
+
+        def leave_it_out(p):
+            p.update(fight=fight)
+            p["shots"][1]["cast"] = []
+        self.expect(leave_it_out, "s02: 'crow' is the threat of the fight and isn't in the shot")
+
+        def show_its_shadow(p):
+            leave_it_out(p)
+            p["shots"][1]["threat_seen"] = "its shadow on the wall"
+        self.assertEqual(planted(show_its_shadow), [])
+
+        def start_without_it(p):
+            p.update(fight=fight)
+            p["shots"][0].update(cast=[], threat_seen="its shadow on the ground")
+        self.expect(start_without_it, "s01: the fight starts here, so 'crow' itself must be on screen")
+
+    def test_a_fight_names_a_threat_and_its_shots(self):
+        self.expect(lambda p: p.update(fight={"threat": "eagle", "from": "s01", "to": "s03"}), "fight: 'eagle' is not in the cast")
+        self.expect(lambda p: p.update(fight={"threat": "crow", "from": "s01", "to": "s99"}), "fight: there is no shot 's99'")
+        self.expect(lambda p: p.update(fight={"threat": "crow", "from": "s03", "to": "s01"}), "fight: s03 comes after s01")
+        self.expect(lambda p: p["shots"][1].update(threat_seen=" "), "s02: threat_seen must say what of it we see")
+
     def test_how_the_music_sits_is_checked(self):
         def mix(**kw):
             return lambda p: p.update(music_mix=kw)

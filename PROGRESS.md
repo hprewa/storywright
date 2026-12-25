@@ -11,6 +11,9 @@
 ## Part 1: story
 - [x] 1.1 Story skill used on a first episode of a real show (2026-12-24; script waits for approval)
 - [x] 1.2 Script approved by Harsh; plan passes the check (2026-12-24)
+- [ ] 1.3 The story across the cuts: the five checks from Harsh's review of a first fight test, in `LESSONS.md` and
+      the story and assemble skills, and one of them in `tools/episode.py check` (`fight`). Built and tested;
+      waiting for Harsh
 
 ## Part 2: cast
 - [x] 2.1 `cast.json` and a sheet per character the episode needs

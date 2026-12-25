@@ -16,7 +16,9 @@ in the show's repo under `episodes/NN-slug/`.
 
 1. Write the story as 5 to 7 beats first: the hook, the problem, two or three turns, the end, and
    what pulls the viewer to the next episode (or the game).
-2. Break each beat into shots of 8 seconds or less. One idea per shot; cut on action.
+2. Break each beat into shots of 8 seconds or less. One idea per shot; cut on action. In a fight or a chase,
+   keep to "Story across the cuts" in `LESSONS.md`, and name the `fight` in the plan (the header of
+   `tools/episode.py`), so that the check finds any shot the threat is missing from.
 3. Write the narration last, to fit: at most 2.5 words a second, read slowly. Leave some shots
    silent; music and ambience carry them.
 4. Fill `episode.json`: for each shot its picture, cast, still prompt, video prompt and narration, and

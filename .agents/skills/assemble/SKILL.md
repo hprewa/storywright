@@ -30,8 +30,11 @@ and a file that phones play.
 4. Add the title and any cards (the shots marked `"made_in": "edit"`).
 5. Make the Shorts: the strongest 30 to 60 seconds, cropped to 9:16 around the action, with
    captions burned in and a last line that sends viewers to the full episode.
-6. Look at every cut: the last frame of each shot beside the first frame of the next. Anyone in both must
-   be in the same place and face the same way. If not, take a shot out or put another scene between.
+6. Watch every cut at full speed, not just each shot on its own. Look at the last frame of each shot beside the
+   first frame of the next, and at the frames on both sides of the cut in a row. Anyone in both must be in the same
+   place and face the same way, and a move that goes on must keep its direction, speed and arc. If not, take a
+   shot out, put another scene between, or film the move as one shot. A fight must also pass the five checks in
+   "Story across the cuts" (`LESSONS.md`).
 7. Run the checks, then send Harsh the files.
 8. For a game, once the cut is approved, make its files in every language it has, with ffmpeg 8 or newer.
    Play them in the engine itself, in the kind of build players get, before handing them over (see "In a
