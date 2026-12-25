@@ -15,8 +15,8 @@
 ## Part 2: cast
 - [x] 2.1 `cast.json` and a sheet per character the episode needs
 - [x] 2.2 Sheets approved by Harsh (2026-12-24)
-- [ ] 2.3 A second look: sheets with their own words and pictures, and `tools/cards.py --sheets` for the hand
-      route (built 2026-12-25; done when Harsh approves the first sheets made with it)
+- [x] 2.3 A second look: sheets with their own words and pictures, and `tools/cards.py --sheets` for the hand
+      route (the first eight sheets made with it approved by Harsh, 2026-12-25)
 
 ## Part 3: shots
 - [x] 3.1 Start stills approved (2026-12-24)
