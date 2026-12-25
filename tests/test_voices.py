@@ -114,6 +114,14 @@ class Voices(unittest.TestCase):
         self.assertEqual(self.sent[1]["input"][0]["text"], "<chuckle>")
         self.assertNotIn("Whispered", self.sent[1]["input"][0]["annotations"][0]["style"])
 
+    def test_a_language_can_have_its_own_delivery(self):
+        self.plan["shots"][0]["delivery"] = {"hi": "Quick and light."}
+        self.save()
+        self.assertEqual(voices.directions(self.plan, ["s01"], "hi"), ["Quick and light"])
+        self.assertEqual(voices.directions(self.plan, ["s01"], "en"), [])
+        self.make()
+        self.assertNotIn("Quick and light", self.sent[0]["input"][0]["annotations"][0]["style"])
+
     def test_a_silent_shot_refuses(self):
         self.plan["shots"][0].pop("narration")
         self.save()

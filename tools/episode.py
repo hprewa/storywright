@@ -150,11 +150,10 @@ def problems(plan):
         speaker = shot.get("speaker", "narrator")
         if speaker != "narrator" and speaker not in cast:
             out.append(f"{sid}: speaker '{speaker}' must be 'narrator' or in the cast")
-        text = shot.get("narration")
-        if isinstance(text, dict):
-            for lang in text:
+        for key in ("narration", "delivery"):
+            for lang in shot[key] if isinstance(shot.get(key), dict) else ():
                 if lang not in langs:
-                    out.append(f"{sid}: narration in '{lang}', which is not in the episode's languages")
+                    out.append(f"{sid}: {key} in '{lang}', which is not in the episode's languages")
         spoken = any(narration(shot, lang, langs[0]) for lang in langs)
         for lang in langs:
             line = narration(shot, lang, langs[0])

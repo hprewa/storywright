@@ -46,7 +46,8 @@ def script(plan, lang):
     for who in dict.fromkeys(s.get("speaker", "narrator") for s in plan["shots"]):
         if who != "narrator" and cast[who].get("voice"):
             lines.append(f"Voice of {who}: {cast[who]['voice']}")
-    notes = plan.get("pronounce", {})
+    said = " ".join(episode.narration(s, lang, primary) for s in plan["shots"])
+    notes = {k: v for k, v in plan.get("pronounce", {}).items() if k in said}  # only the names in this language
     if notes:
         lines.append("Say these names as: " + "; ".join(f"{k} = {v}" for k, v in notes.items()))
     lines.append("")
