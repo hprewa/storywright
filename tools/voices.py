@@ -6,8 +6,9 @@ SHOTS is one shot (s01) or several joined (s01+s02), which must have the same sp
 it only prints the words, the voice and the cost. With --go it makes one recording and measures it:
 a line that runs past its shot is reported as too long.
 
-A shot may set "delivery" (how to say this one line) and "wordless" (a sound with no words, such as
-"<chuckle>", for a shot with no narration; it is left out of the captions).
+A shot may set "delivery" (how to say this one line, or {"en": ..., "hi": ...} where the languages need
+different directions) and "wordless" (a sound with no words, such as "<chuckle>", for a shot with no
+narration; it is left out of the captions).
 
 The voice comes from the speaker's entry in cast.json: "voices" ({"en": "a voice name"}) and "voice"
 (how they speak). The narrator is the cast member named by the plan's narrator, "cast". --voice tries
@@ -94,6 +95,12 @@ def lines_of(plan, ids, lang):
     return who, " ".join(text), secs
 
 
+def directions(plan, ids, lang):
+    """How the plan asks for these lines to be said, one text for each shot that says."""
+    asked = [s.get("delivery") for s in plan["shots"] if s["id"] in ids]
+    return [d.rstrip(".") for d in (x.get(lang) if isinstance(x, dict) else x for x in asked) if d]
+
+
 def request_body(model, text, voice, style):
     return {"model": model,
             "input": [{"type": "text", "text": text,
@@ -120,8 +127,7 @@ def make(show, ep, ids, lang, voice=None, go=False, prices=None, transport=shots
     if not name:
         raise Refused(f"{who} has no voice chosen in '{lang}' (cast.json, voices)")
     style = f"{cast['voice']}. {LANGUAGE.get(lang, lang)}."
-    how = [s["delivery"] for s in plan["shots"] if s["id"] in ids and s.get("delivery")]
-    style += "".join(f" {h.rstrip('.')}." for h in how)
+    style += "".join(f" {d}." for d in directions(plan, ids, lang))
     said = {k: v for k, v in plan.get("pronounce", {}).items() if k in text}
     if said:
         style += " Say the names as: " + "; ".join(f"{k} = {v}" for k, v in said.items()) + "."

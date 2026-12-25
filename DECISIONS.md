@@ -106,3 +106,6 @@ Append-only, newest at the bottom.
   nothing moves without a word: 80 of 1,638 in the first film.
 - 2026-12-25: Captions made for a game follow the voice, not the shot. Why: a line that waits a second into its
   shot would be read before it is heard.
+- 2026-12-25: How a line is to be said (`delivery`) can be set for each language; the words are never changed to
+  fit. Why: the same line has more syllables in Hindi than in English, and four of the first twelve needed a
+  direction the English didn't.

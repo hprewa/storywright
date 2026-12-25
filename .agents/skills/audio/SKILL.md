@@ -40,7 +40,8 @@ A game takes the first two as they are and plays them together: `tools/gamefiles
    - Text-to-speech: use the voice the show's bible names for the language, every episode, and
      describe the delivery in plain words ("a warm grandmother telling a bedtime story, slow").
      Generate shot by shot, so a line that runs long can be redone alone. Each line must end
-     inside its shot's time.
+     inside its shot's time. Where one language needs another pace or a word said with care, give the shot
+     a `delivery` for that language; the words stay as approved.
    - A person: they read from the timed script; record the whole episode in one sitting.
    - A real person's voice is used or copied only with their clear, recorded consent.
 3. Listen to every line. Names and feeling are where it slips; fix them in the bible's

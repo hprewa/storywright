@@ -69,6 +69,14 @@ take teaches something new. Copied in part from Ludwright's animation lessons
   mix as a phone plays it, where a name that was clear on its own can still slip. (24 Dec)
 - **Trim the silence before asking for a faster read.** Asked for "about four seconds", the model still
   took five; half a second of that was quiet. (24 Dec)
+- **Keep a direction short.** A note on how to say the last word made the voice stop before it. The same note
+  among the plan's pronunciations did not. (25 Dec)
+- **A solemn voice doesn't hear "in four seconds".** "Twice as fast as usual" took it from six to four, and it
+  stayed deep and calm. (25 Dec)
+- **Listen to how a name ends.** "Krish" was first recorded as "Kris". Measured, an "sh" is strongest around 4 to 5
+  kHz and an "s" around 8. (25 Dec)
+- **Let a recogniser hear a word you know is right before trusting it on one you doubt.** Alone, a one-syllable
+  name was misheard even in the best recording. (25 Dec)
 - **Ten recordings a minute** is the first paid tier's limit; more are refused, at no cost. (24 Dec)
 
 ## Working

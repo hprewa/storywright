@@ -54,7 +54,10 @@ class PlantedFaults(unittest.TestCase):
         self.expect(lambda p: p["shots"][2]["narration"].pop("hi"), "s03: no narration in 'hi'")
 
     def test_unlisted_language(self):
-        self.expect(lambda p: p["shots"][0]["narration"].update(ta="ஒரு காகம்"), "not in the episode's languages")
+        self.expect(lambda p: p["shots"][0]["narration"].update(ta="ஒரு காகம்"),
+                    "s01: narration in 'ta', which is not in the episode's languages")
+        self.expect(lambda p: p["shots"][0].update(delivery={"en": "slowly", "h1": "quickly"}),
+                    "s01: delivery in 'h1', which is not in the episode's languages")
 
     def test_each_language_has_its_own_pace(self):
         def change(p):
@@ -137,6 +140,13 @@ class Narration(unittest.TestCase):
         text = narration.script(example(), "en")
         self.assertIn("[s03] 13.0-21.0 s (at most 8.0 s)", text)
         self.assertIn("Voice: warm storyteller, slow and gentle", text)
+
+    def test_the_script_lists_only_the_names_its_language_says(self):
+        plan = example()
+        plan["shots"][0]["narration"] = {"en": "Ganga saw a crow.", "hi": "गंगा ने एक कौआ देखा।"}
+        plan["pronounce"] = {"Ganga": "GUN-gaa", "गंगा": "with a soft g", "Yamuna": "YUH-moo-naa"}
+        self.assertIn("Say these names as: Ganga = GUN-gaa\n", narration.script(plan, "en"))
+        self.assertIn("Say these names as: गंगा = with a soft g\n", narration.script(plan, "hi"))
 
 
 class Cards(unittest.TestCase):
