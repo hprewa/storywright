@@ -37,7 +37,7 @@ reaches them through symlinks in `.claude/skills/`, and as a plugin through `.cl
 
 - `.agents/skills/director/SKILL.md`: set up a show, or make its next episode, stage by stage
 - `.agents/skills/story/SKILL.md`: the script and the checked plan
-- `.agents/skills/cast/SKILL.md`: reference sheets for the characters
+- `.agents/skills/cast/SKILL.md`: reference sheets for the characters, in each look a show has
 - `.agents/skills/shots/SKILL.md`: stills, then video, by hand or by API
 - `.agents/skills/intake/SKILL.md`: check what came back and pick the takes
 - `.agents/skills/audio/SKILL.md`: narration per language, music, effects, the mix

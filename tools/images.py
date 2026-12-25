@@ -13,9 +13,12 @@ Every call is written to EPISODE_DIR/takes.json: step, id, file, model, version,
 is named by try (cast/dadi_try1.png, EPISODE_DIR/stills/s01_try1.png), so nothing is overwritten.
 Several can run at once: the check of the budget and each write to takes.json are done under a lock.
 A cast entry may set "pose" (default "standing") and "sheet_note", which replaces the line that
-tells the model the attached character is someone else (for a younger version of them, say).
+tells the model the attached character is someone else (for a younger version of them, say). It may
+also set "sheet_prompt" and "sheet_refs", its own words and pictures in place of the show's usual
+ones: for a second look beside the first, a place, or a second picture of the same character.
 A shot may list "still_refs": earlier stills its picture must match, such as the same room.
 A call that breaks off after it was sent is recorded at full price, since it may have been billed.
+A finished one is recorded at what its own token counts come to: the model's thinking is billed too.
 
 The key: a session whose network adds it to requests needs nothing; otherwise set GEMINI_API_KEY.
 """
@@ -73,6 +76,28 @@ def spent(takes):
     return sum(c["cost"] for c in takes["calls"])
 
 
+def cast_of(show):
+    return {c["id"]: c for c in read(Path(show) / "cast.json")["cast"]}
+
+
+def sheet(show, who):
+    """(prompt, attachments) for the sheet of one cast entry: its own, or the show's usual ones."""
+    show, cast = Path(show), cast_of(show)
+    if who not in cast:
+        raise Refused(f"'{who}' is not in cast.json")
+    c = cast[who]
+    refs = c.get("sheet_refs", read(show / "production.json").get("sheet_refs", []))
+    note = c.get("sheet_note", "do not draw the attached character.")
+    prompt = c.get("sheet_prompt") or (
+        f"Character reference sheet for {c['name']}: {c['look']}. Draw this new character in "
+        f"exactly the same art style as the attached sheet; {note} "
+        "Exactly four full-body views in a row: front, three-quarter, side and back, the same "
+        f"character, clothes and size in each, {c.get('pose', 'standing')}, on a plain light grey background. "
+        "Flat cel-shaded cartoon, clean dark outline, one darker shade per colour, not a photo, "
+        "not realistic, no text, no labels.")
+    return prompt, [show / r for r in refs]
+
+
 def job(kind, show, ep, who):
     """(step, prompt, attachments, file stem) for one image."""
     show, ep = Path(show), Path(ep)
@@ -80,20 +105,9 @@ def job(kind, show, ep, who):
     found = episode.problems(plan)
     if found:
         raise Refused("the plan does not pass the check yet: " + "; ".join(found))
-    cast = {c["id"]: c for c in read(show / "cast.json")["cast"]}
     if kind == "sheet":
-        if who not in cast:
-            raise Refused(f"'{who}' is not in cast.json")
-        c = cast[who]
-        refs = read(show / "production.json").get("sheet_refs", [])
-        note = c.get("sheet_note", "do not draw the attached character.")
-        prompt = (f"Character reference sheet for {c['name']}: {c['look']}. Draw this new character in "
-                  f"exactly the same art style as the attached sheet; {note} "
-                  "Exactly four full-body views in a row: front, three-quarter, side and back, the same "
-                  f"character, clothes and size in each, {c.get('pose', 'standing')}, on a plain light grey background. "
-                  "Flat cel-shaded cartoon, clean dark outline, one darker shade per colour, not a photo, "
-                  "not realistic, no text, no labels.")
-        return "cast", prompt, [show / r for r in refs], show / "cast" / who
+        return "cast", *sheet(show, who), show / "cast" / who
+    cast = cast_of(show)
     shot = next((s for s in plan["shots"] if s["id"] == who), None)
     if not shot or shot.get("made_in", "video") != "video":
         raise Refused(f"'{who}' is not a shot that needs a still")
@@ -133,6 +147,17 @@ def image_in(reply):
     raise Refused(f"the model sent no image ({why or 'no reason given'})")
 
 
+def used(price, reply):
+    """What the tokens in a reply come to, or None if it doesn't count them or the list has no token prices."""
+    counts, per = reply.get("usageMetadata") or {}, price.get("per_million")
+    if not counts or not per:
+        return None
+    out = {d["modality"]: d["tokenCount"] for d in counts.get("candidatesTokensDetails", [])}
+    words = counts.get("thoughtsTokenCount", 0) + out.get("TEXT", 0)
+    return round((counts.get("promptTokenCount", 0) * per["input"] + words * per["text"]
+                  + out.get("IMAGE", 0) * per["image"]) / 1e6, 6)
+
+
 def make(kind, show, ep, who, go=False, prices=None, transport=send):
     """Make one image. Returns the lines to print."""
     show, ep = Path(show), Path(ep)
@@ -159,7 +184,8 @@ def make(kind, show, ep, who, go=False, prices=None, transport=send):
         return lines + ["not made: add --go to make it"]
     body = request_body(prompt, attachments, plan_aspect(ep), size)
     return lines + [paid_call(show, ep, step, who, model, cost, limit, stem, "try",
-                              lambda: transport(model, body), image_in)]
+                              lambda: transport(model, body), image_in,
+                              price=lambda reply: used(prices["image"], reply))]
 
 
 def afford(takes, cost, limit):

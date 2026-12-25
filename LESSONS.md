@@ -73,7 +73,7 @@ take teaches something new. Copied in part from Ludwright's animation lessons
   among the plan's pronunciations did not. (25 Dec)
 - **A solemn voice doesn't hear "in four seconds".** "Twice as fast as usual" took it from six to four, and it
   stayed deep and calm. (25 Dec)
-- **Listen to how a name ends.** "Krish" was first recorded as "Kris". Measured, an "sh" is strongest around 4 to 5
+- **Listen to how a name ends.** A final "sh" was first recorded as "s". Measured, an "sh" is strongest around 4 to 5
   kHz and an "s" around 8. (25 Dec)
 - **Let a recogniser hear a word you know is right before trusting it on one you doubt.** Alone, a one-syllable
   name was misheard even in the best recording. (25 Dec)
@@ -101,5 +101,17 @@ take teaches something new. Copied in part from Ludwright's animation lessons
 - **Plan the transitions before filming, and film a second more than the shot needs.** A dissolve uses film
   from both shots. Without any to spare, takes had to be slowed by 6 to 17%, which only calm shots can
   hide. (25 Dec)
+- **Check which models are still there before writing cards.** Google's help pages took Veo 3.1 Fast and Quality
+  out of Flow on 5 December 2026 and Nano Banana Pro on the 22nd. That leaves Omni Flash 1.2 and Veo 3.1 Lite
+  for video, and Nano Banana 3 for pictures, which use no credits there. (25 Dec)
+- **A painting attached for a place keeps the result a painting.** Asked twice to rebuild one in 3D, the model gave
+  back a painting. It worked with only a finished 3D character sheet attached for the look, and the place described in
+  words. (25 Dec)
+- **Ask for a different build in numbers.** Characters made from the same sheet come out as twins. "Taller and thinner"
+  did nothing; "four and a half heads tall, a smaller head, a long oval face" did. (25 Dec)
+- **A picture costs more than its list price.** The model's thinking and the attached pictures are billed too, which
+  made a 5-cent picture 6 to 7 cents. The log now takes the cost from the reply. (25 Dec)
+- **Compare like with like when matching a colour.** One measure took in the floor's shadows and the other didn't, so
+  the first correction went far too dark. Measure the same thing in both pictures, then look. (25 Dec)
 - **Every take gets a look before it's used.** One file in a batch of twelve was a duplicate, and
   one was the wrong shot.

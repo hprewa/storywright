@@ -20,17 +20,32 @@ model and save the result. Either way the sheet is approved before any shot uses
 
 1. Write each character's look in one line: age, build, face, hair, clothes and colours, one
    detail people remember them by.
-2. Give Harsh the sheet prompt for the image model, with the style reference attached:
+2. By hand, `python3 tools/cards.py --sheets SHOW_DIR SHOW_DIR/episodes/NN-slug` writes a card for each
+   sheet the episode still needs; send them to Harsh with the pictures to attach. The usual prompt:
    "Character reference sheet for <name>, <look>, in exactly the same art style as the attached
    sheet: <style line>. Front, three-quarter, side and back views, full body, plain light
    background, the same layout as the attached sheet. Not a photo, not realistic, no text."
 3. Check the sheet that comes back against the look line and the style reference. If it looks
-   like a photo, add "flat cel-shaded cartoon" and try again.
+   like a photo, add "flat cel-shaded cartoon" (in a 3D look, "hand-sculpted animated film character")
+   and try again.
 4. Record it in `cast.json`: id, name, sheet (its Drive path or name), look, voice.
+
+## A second look
+
+To take a cast into another look (a game's 2D art into a 3D film look, say), leave the first entries alone
+and add new ones:
+
+- `sheet_refs`: the character's first sheet, or a clean copy: a plain grey background, no colour swatches.
+- `sheet_prompt`: "Turn this character into ... Keep the design exactly: ..." and then every part by name.
+- One picture per entry. The four views come first. Close-ups of faces, or a pose with the wings spread, are
+  a second entry that attaches the first one's picture.
+- Characters who are new to both looks attach a finished sheet in the new look, for its style and build.
+- A place that shots must match gets an entry too, with nobody in it and the light it has all episode.
+- Check each sheet against its first-look source part by part before it is used.
 
 ## Rules
 
-- One sheet per character, made once and reused for every episode. Never redraw a character for
-  one shot; change the shot instead.
+- One sheet per character and look, made once and reused for every episode. Never redraw a character
+  for one shot; change the shot instead.
 - A character shared with a game uses the game's own sheet as the style reference.
 - Real people are never cast.

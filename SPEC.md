@@ -86,6 +86,10 @@ Each part has "done when" criteria. "Looks fine" does not move it forward.
 - Skill `cast`: one reference sheet per character (front, three-quarter, side, back) in the
   show's style, made in Nano Banana with the style line and a style reference attached.
 - `cast.json` lists each character, their sheet, a one-line look description and their voice.
+- A show can have a second look beside its first: a game's flat 2D art and a 3D film look, say. The second
+  look has entries and sheets of its own, made from the first look's sheets. An entry can carry its own words
+  and pictures (`sheet_prompt`, `sheet_refs`), and a place that shots must match can have a sheet too.
+- By hand, `tools/cards.py --sheets` writes a card for every sheet the episode still needs.
 - **Done when:** Harsh approves every sheet the first episode needs, and the check finds every
   cast member a shot names.
 
@@ -165,4 +169,5 @@ language that is live, and `tools/launch.py uploads` says what goes to which pla
 ## Out of scope for now
 
 Lip-sync and on-screen dialogue (every voice is off screen: the narrator, or a character heard
-but not seen speaking), 3D, live action, and any automatic posting.
+but not seen speaking), 3D models and rendering (a 3D look is fine: it comes from the same image and video
+models), live action, and any automatic posting.

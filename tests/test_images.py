@@ -14,8 +14,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+import budget  # noqa: E402
 import cards  # noqa: E402
 import images  # noqa: E402
+
+budget.PRICES = ROOT / "tests" / "prices.json"  # fixed, so refreshing a price can't change what these show
 
 PIXELS = b"not really a picture"
 
@@ -77,6 +80,12 @@ class Images(unittest.TestCase):
         self.assertEqual(len(body["contents"][0]["parts"]), 2)  # the crow's sheet, then the prompt
         self.assertEqual(body["generationConfig"]["imageConfig"], {"aspectRatio": "16:9", "imageSize": "2K"})
 
+    def test_the_cost_is_what_the_reply_says_was_used(self):
+        used = {"promptTokenCount": 1500, "thoughtsTokenCount": 1000,
+                "candidatesTokensDetails": [{"modality": "IMAGE", "tokenCount": 1120}, {"modality": "TEXT", "tokenCount": 100}]}
+        self.make(answer={**GOOD, "usageMetadata": used})
+        self.assertAlmostEqual(self.calls()[0]["cost"], (1500 * 2 + 1100 * 12 + 1120 * 120) / 1e6)
+
     def test_a_second_try_keeps_the_first(self):
         self.make("sheet", "crow")
         self.make("sheet", "crow")
@@ -131,6 +140,17 @@ class Images(unittest.TestCase):
         self.assertIn("perched", prompt)
         self.assertIn("A younger one.", prompt)
         self.assertNotIn("do not draw the attached", prompt)
+
+    def test_a_sheet_can_carry_its_own_prompt_and_pictures(self):
+        cast = json.loads((self.show / "cast.json").read_text())
+        cast["cast"].append({"id": "crow_clay", "name": "Crow", "sheet": "cast/crow_clay.png", "look": "the crow",
+                             "sheet_prompt": "The attached crow, modelled in clay.", "sheet_refs": ["cast/crow.png"]})
+        (self.show / "cast.json").write_text(json.dumps(cast))
+        (self.show / "cast" / "crow.png").write_bytes(b"the crow")
+        self.make("sheet", "crow_clay")
+        picture, words = self.sent[0][1]["contents"][0]["parts"]
+        self.assertEqual(words["text"], "The attached crow, modelled in clay.")
+        self.assertEqual(base64.b64decode(picture["inlineData"]["data"]), b"the crow")  # not the show-wide one
 
     def test_a_still_can_follow_an_earlier_one(self):
         plan = json.loads((self.ep / "episode.json").read_text())

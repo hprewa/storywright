@@ -1,11 +1,13 @@
 {
-  "as_of": "2026-12-24",
+  "as_of": "2026-12-25",
   "currency": "USD",
   "note": "Prices change. Refresh each entry from Google's own pricing page before a budget decision rests on it, and update as_of.",
   "image": {
-    "model": "gemini-3-pro-image (Nano Banana Pro)",
-    "per_image": {"1k": 0.134, "2k": 0.134, "4k": 0.24},
-    "source": "https://aistudio.google.com/docs/models/gemini-3-pro-image"
+    "model": "gemini-nano-banana-3 (Nano Banana 3)",
+    "per_image": {"1k": 0.047, "2k": 0.064, "4k": 0.127},
+    "per_million": {"input": 1.5, "text": 7.5, "image": 30.0},
+    "source": "https://aistudio.google.com/docs/models/gemini-nano-banana-3",
+    "note": "Google lists $0.0336, $0.0504 and $0.113 for the picture alone. Its thinking and the attached pictures added 1.0 to 1.9 cents on the first three calls (25 Dec 2026), so per_image has 1.4 cents on top. The log records what each call really used."
   },
   "video": {
     "model": "gemini-omni-1.2-flash",

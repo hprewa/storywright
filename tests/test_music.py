@@ -10,8 +10,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+import budget  # noqa: E402
 import images  # noqa: E402
 import music  # noqa: E402
+
+budget.PRICES = ROOT / "tests" / "prices.json"  # fixed, so refreshing a price can't change what these show
 
 REPLY = {"steps": [{"type": "model_output", "content": [
     {"type": "text", "text": "[Intro]"},
