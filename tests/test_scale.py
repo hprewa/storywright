@@ -46,6 +46,11 @@ class Stills(Case):
         staged.picked(self.show, self.ep)
         self.assertEqual(scale.seen(self.show, self.ep), ([], []))
 
+    def test_nobody_with_a_colour_of_their_own_is_said_not_crashed_on(self):
+        staged.picked(self.show, self.ep)
+        staged.write(self.show, cast={"cast": [{k: v for k, v in c.items() if k != "key"} for c in staged.CAST]})
+        self.expect(scale.stills(self.show, self.ep), "the hero has no key colour in cast.json")
+
     def test_each_fault_is_found_in_its_own_picture(self):
         def spoil(name, plan, lay):
             who = {b["id"]: b["who"] for b in plan["beats"]}

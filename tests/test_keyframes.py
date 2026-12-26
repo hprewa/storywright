@@ -64,6 +64,30 @@ class Case(unittest.TestCase):
 
 
 class Requests(Case):
+    def test_someone_in_disguise_is_never_named(self):
+        """A python that lay as a hill with a cave was named in the request, and a small snake came back in the cave."""
+        plan, lay, cast = staged.fresh()
+        plan["beats"][0]["light"] = "morning sun, low, from behind the giant"
+        plan["beats"][0]["what"] = "The hero looks at the giant."
+        cast["giant"]["disguise"] = {"stand": "the hill"}
+        staged.write(self.ep, episode=plan)
+        staged.write(self.show, cast={"cast": list(cast.values())})
+        prompt, pictures = self.request("s01")
+        self.assertNotIn("giant", prompt.lower())
+        self.assertNotIn("The state of things", prompt)
+        self.assertNotIn("cast/giant.png", pictures)
+        self.assertIn("The moment: the small blue boy looks at the hill.".lower(), prompt.lower())
+
+    def test_what_belongs_to_someone_out_of_sight_is_not_named(self):
+        plan, _, cast = staged.fresh()
+        plan["beats"][2]["state"] = {"door": "shut", "jaws": "open"}
+        staged.write(self.ep, episode=plan)
+        self.pick("s01", "s01_end", "s02")
+        self.assertIn("jaws open", self.request("s02_end")[0])
+        cast["child"]["parts"] = ["jaws"]  # the child is inside the house
+        staged.write(self.show, cast={"cast": list(cast.values())})
+        self.assertNotIn("jaws open", self.request("s02_end")[0])
+
     def test_a_start_in_another_place_gives_only_the_looks(self):
         plan, lay, _ = staged.fresh()
         lay["places"]["garden"] = {**lay["places"]["yard"], "name": "the garden", "cameras": {"gate": lay["places"]["yard"]["cameras"]["main"]}}

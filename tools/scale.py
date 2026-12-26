@@ -219,7 +219,7 @@ def empty(show, place, camera, people):
     eye = view.camera(place, camera)
     if not eye["picture"]:
         return {}
-    look = next(planes(Path(show) / eye["picture"], people, eye["part"]))
+    look = next(planes(Path(show) / eye["picture"], people, eye["part"]), {})  # nobody with a colour of their own
     return {who: grown(plane) for who, plane in look.items() if 255 in plane}
 
 
@@ -322,6 +322,8 @@ def in_one(show, lay, plan, cast, frame, file):
     out, unsure, name, doubt, judge = [], [], f"{frame['shot']} {frame['which']}", doubtful(show, lay, plan, frame), {}
     beat = next(b for b in plan["beats"] if b["id"] == frame["beat"])
     people, plate = keys(cast, set(beat["who"])), bool(view.camera(lay["places"][beat["place"]], frame["camera"])["picture"])
+    if not people:
+        return out, unsure  # nobody with a colour of their own, and `unkeyed` says so
     masks = left_out(show, lay, plan, frame, people)
     meant, found = expected(show, lay, plan, frame, people, masks), measured(Path(show) / file, people, masks)[0]
     shown, lead = view.present(show, view.figures(show, lay, plan, frame)), beats.about(beats.shot_of(plan, frame["shot"]), frame["which"])

@@ -29,6 +29,9 @@ A shot adds to them with "still_prompt" for its start and "end_prompt" for its e
 is what prompts call them ("the small blue boy"), when their name makes a model draw somebody else. In cast.json their "wears" is what a
 painter gets wrong about their clothes, as what is there: {"body": "bare arms and bare wrists", "feet": "bare ankles"}, the feet only
 where they are in the picture.
+Someone nobody may recognise yet has a "disguise" in cast.json, by pose: {"lying, mouth open": "the hill with the cave"}. In that pose
+they are never named, and neither their sheet nor their state goes along. "parts" (["jaws"]) are the things of a beat's state that are
+theirs: those aren't named either while they are out of sight.
 """
 
 import re
@@ -79,6 +82,12 @@ def listed(names):
 
 def first_up(words):
     return words[:1].upper() + words[1:]
+
+
+def names(lay, who, text):
+    """Does a text name someone? A painter paints whatever is named, wanted or not."""
+    man = lay["people"][who]
+    return any(re.search(rf"\b{re.escape(re.sub(r'^(the|a|an) ', '', n, flags=re.I))}\b", text, re.I) for n in {man["name"], called(lay, who)})
 
 
 def in_sight(show, lay, plan, frame):
@@ -150,6 +159,11 @@ def request(show, ep, name, rough=False):
     camera, people = view.camera(place, frame["camera"]), view.figures(show, lay, plan, frame)
     feet = {f["who"]: bool(f["ground"]) for f in people if f["stands"] and 0 < f["stands"][0] < 1 and 0 < f["stands"][1] < 1}
     order = [w for w in shot.get("cast", []) if w in shown] + [w for w in shown if w not in shot.get("cast", [])]
+    # someone nobody may recognise yet, such as a demon that looks like a hill: painted as that, and never named
+    poses = {w: frame["poses"].get(w) or beat["who"][w].get("pose") for w in order}
+    veiled = {w: cast[w]["disguise"][poses[w]] for w in order if poses[w] in cast[w].get("disguise", {})}
+    order = [w for w in order if w not in veiled]
+    unseen = [w for w in lay["people"] if w not in order]
     said = []
     for who in order:
         now, face = beat["who"][who], cast[who].get("expressions", {}).get(beat["who"][who].get("face"))
@@ -184,21 +198,28 @@ def request(show, ep, name, rough=False):
     # to name a thing is to ask for it: so nothing of what isn't there or in view, and of the hidden only those whom the picture before shows
     hidden = [f"{called(lay, who)} ({now['hidden']})" for who, now in beat["who"].items() if "hidden" in now and who in earlier]
     state = ", ".join(f"{thing} {how}" for thing, how in beat.get("state", {}).items()
-                      if how != "none" and view.shows_thing(camera, place, thing))
+                      if how != "none" and view.shows_thing(camera, place, thing)
+                      and not veiled and not any(names(lay, w, f"{thing} {how}") or thing in cast[w].get("parts", []) for w in unseen if w in cast))
+    light, moment = view.lit_by(place, lit, frame["camera"]), beats.says(shot, frame["which"], beat)
+    if sun and any(names(lay, w, light) for w in unseen):
+        light = ""  # it names someone who isn't there, and where the sun stands is said anyway
+    for who, words in veiled.items():
+        moment = re.sub(re.escape(lay["people"][who]["name"]), words, moment, flags=re.I)
     extra = shot.get("end_prompt" if frame["which"] == "end" else "still_prompt", "")
     prompt = " ".join(filter(None, [
         "Finish the first attached picture. It is one frame of a film, put together roughly: "
         f"{'the place in it is painted already' if camera['picture'] else 'the place in it is drawn in plain shapes'}, and everyone in it is a "
         "cut-out, pasted on top. " + KEEP, CHANGE + ("." if sun else ", with soft shadows where they stand."),
-        f"The light: {view.lit_by(place, lit, frame['camera'])}.", view.lit(sun, bool(feet), camera.get("against")),
+        f"The light: {light}." if light else "", view.lit(sun, bool(feet), camera.get("against")),
         f"The coloured shapes in the picture stand for {listed(shapes)}: paint the real thing." if shapes else "",
-        renamed(f"The moment: {beats.says(shot, frame['which'], beat)} {extra.strip()}".strip(), lay),
+        renamed(f"The moment: {moment} {extra.strip()}".strip(), lay),
         WEIGHT if any(feet.values()) else "",
         f"The state of things: {state}." if state else "",
         *said,
-        f"In the picture: {listed(called(lay, w) for w in order)}, and nobody else"
+        (f"In the picture: {listed(called(lay, w) for w in order)}, and nobody else" if order else "In the picture: the place alone, with no person "
+         "and no animal in it")
         + (f". Out of sight, so not in the picture at all: {listed(hidden)}." if hidden else "."),
-        f"The other pictures: {'; '.join(notes)}. They only show how things look: never copy their background or their layout.",
+        f"The other pictures: {'; '.join(notes)}. They only show how things look: never copy their background or their layout." if notes else "",
         plan["style"].strip()]))
     return prompt, pictures
 

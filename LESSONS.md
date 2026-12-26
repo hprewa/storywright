@@ -176,6 +176,10 @@ From Harsh's fourth review of that layout (26 Dec), which approved all of it but
   to the pots on the shelf. (24 Dec)
 - **The sheet doesn't carry every part.** With the sheet attached but the hair bun and feather not
   named, a still came back without them. Name each one in the prompt as well. (24 Dec)
+- **Never name what must stay a secret.** A python that lay as a hill with a cave was named in the request, and a small snake came
+  back in the cave. The request now calls it a hill (`disguise`), and its sheet stays out. (26 Dec)
+- **Keep what was right when you fix what was wrong.** A fix of two faces also took the patch off a calf and put a shawl on a boy. The
+  two tries line up, so take only the faces from the new one, with a soft edge. It costs nothing. (26 Dec)
 - **Say "nothing modern".** Asked for lamplight in an ancient hut, the model hung glass lanterns. On a
   plain wall a slip like that can be painted out for nothing; check the background first. (24 Dec)
 - **A reference picture brings everything in it along.** The picture of the room already had the baby on
