@@ -25,7 +25,9 @@ and the shot after it takes after that end with the look on it. What isn't there
 door counts as there when this camera sees it on the map.
 Write a beat's "what" so that it stands on its own, with names: a model doesn't know who "he" is.
 A shot adds to them with "still_prompt" for its start and "end_prompt" for its end. In layout.json a person's "called"
-is what prompts call them ("the small blue boy"), when their name makes a model draw somebody else.
+is what prompts call them ("the small blue boy"), when their name makes a model draw somebody else. In cast.json their "wears" is what a
+painter gets wrong about their clothes, as what is there: {"body": "bare arms and bare wrists", "feet": "bare ankles"}, the feet only
+where they are in the picture.
 """
 
 import re
@@ -139,6 +141,7 @@ def request(show, ep, name, rough=False):
         now, face = beat["who"][who], cast[who].get("expressions", {}).get(beat["who"][who].get("face"))
         attach(show / (shown[who]["sheet"] or cast[who]["sheet"]), f"the sheet of {called(lay, who)}")
         words, dark = [f"the {prop} {where}" for prop, where in now.get("props", {}).items()], DARK if feet.get(who) else ""
+        words += [worn for part, worn in cast[who].get("wears", {}).items() if part != "feet" or who in feet]
         if shown[who]["dark"] and not shown[who]["dim"]:
             words = ["only a dark shape against the light, with a bright edge" + dark]
         elif shown[who]["back"]:

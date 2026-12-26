@@ -75,6 +75,23 @@ class Requests(Case):
             self.assertIn(words, prompt)
         self.assertNotIn("the hero", prompt)  # a name can make a model draw somebody else
 
+    def test_what_someone_wears_is_said_as_far_as_it_shows(self):
+        """A hero who looks like someone famous is given their bangles, unless the words say what is bare. Words about the feet would make a
+        painter step back from a close view until it has them, and a dark shape has no clothes to speak of."""
+        plan, lay, cast = staged.fresh()
+        cast["hero"]["wears"] = {"body": "bare arms and bare wrists", "feet": "bare ankles"}
+        cameras = lay["places"]["yard"]["cameras"]
+        cameras["tight"] = {"crop": "main", "zoom": 6, "centre": [0.35, 0.7]}
+        cameras["sunward"] = {**cameras["main"], "picture": None, "against": True}
+        staged.write(self.show, cast={"cast": list(cast.values())})
+        for camera, words in (("main", "calm; the stick in his belt; bare arms and bare wrists; bare ankles."),
+                              ("tight", "the stick in his belt; bare arms and bare wrists."), ("sunward", "with a bright edge")):
+            plan["shots"][0]["camera"] = camera
+            staged.write(self.ep, episode=plan, layout=lay)
+            hero = self.request("s01")[0].split("The small blue boy: ")[1].split(" The giant: ")[0]
+            self.assertIn(words, hero)
+            self.assertEqual("bare" in hero, camera != "sunward", hero)
+
     def test_what_isnt_there_is_not_mentioned(self):
         """"Dust none, dome none" is how a model comes to paint a dome."""
         plan = staged.fresh()[0]

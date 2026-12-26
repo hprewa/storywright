@@ -263,3 +263,6 @@ Append-only, newest at the bottom.
   for the stills, the animatic and the film.
 - 2026-12-26: Approvals from before a look existed keep their seals: a look is part of a seal only where a shot has one. Why: a new feature
   must not take back what was approved.
+- 2026-12-26: What a painter gets wrong about someone's clothes is kept with them in cast.json (`wears`), and every still request says it, the
+  feet only where they show. Why: the sheets that came back without jewellery all said "bare arms, bare wrists", and nobody should have to
+  remember that for thirty pictures.

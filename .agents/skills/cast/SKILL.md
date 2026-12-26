@@ -45,6 +45,8 @@ A model asked for an expression in words invents one: a menacing monster told to
 - **A key colour,** so that tools can measure them: a colour nobody and nothing near them has (`key`; the header of
   `tools/scale.py`). Try it with `tools/scale.py measure`, on a rough frame too: in the shade a colour is darker. If there is
   none, say why in `unkeyed`; then they are checked by eye.
+- **What a painter gets wrong about their clothes** (`wears`): someone who looks like a famous figure is given their jewellery. Say what
+  is there, "bare arms and bare wrists", and every still is asked for it (the header of `tools/keyframes.py`).
 - **Marks:** the small things that make them who they are, such as red eyes (`marks`; the header of `tools/takes.py`).
 
 ## A second look
