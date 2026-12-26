@@ -122,6 +122,8 @@ def request(show, ep, name, rough=False):
     if not film:
         before = next((f for f in frames[:-1] if f["beat"] == frame["beat"]), None)
 
+    came = lay["places"][by_id[before["beat"]]["place"]] if before else place  # a shot can begin in one place and end in another
+
     def alike():  # is the light the same in the picture before: the cameras', and on everyone who is in both
         eyes = [view.camera(place, f["camera"]) for f in (before, frame)]
         return all(eyes[0].get(key) == eyes[1].get(key) for key in ("against", "light")) and all(
@@ -130,10 +132,16 @@ def request(show, ep, name, rough=False):
         if not still(before):
             raise Refused(f"{name}: pick the shot's start still first, since the end is made from it")
         earlier = in_sight(show, lay, plan, before)
-        since = [what for what, true in (("the camera moved", view.travel(place, before["camera"], frame["camera"]).startswith("moves")),
-                                         ("the light turned", not alike())) if true]
-        attach(still(before), "how this shot starts, a moment earlier" + (f", before {listed(since)}" if since else "")
-               + (": the same place, light, clothes and colours" if alike() else ": the same place, clothes and dust"))
+        if came is not place:
+            if set(earlier) & set(shown):
+                attach(still(before), "how this shot starts, in another place: take from it only how everyone looks and what they wear, "
+                                      "never its place or its light")
+        else:
+            since = [what for what, true in (
+                ("the camera moved", view.travel(place, before["camera"], frame["camera"]).startswith("moves")),
+                ("the light turned", not alike())) if true]
+            attach(still(before), "how this shot starts, a moment earlier" + (f", before {listed(since)}" if since else "")
+                   + (": the same place, light, clothes and colours" if alike() else ": the same place, clothes and dust"))
     elif before and before["beat"] == frame["beat"] and still(before):
         earlier = in_sight(show, lay, plan, before)
         attach(still(before), f"the same moment {'seen from another side' if film else 'in the film'}"

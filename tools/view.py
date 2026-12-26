@@ -65,8 +65,11 @@ def lit_by(place, beat, name):
     return camera(place, name).get("light", beat["light"]).strip()
 
 
-def travel(place, first, last):
-    """How a camera moves from one view to another, in words, and whether the light turns meanwhile; "" if all stays as it is."""
+def travel(place, first, last, into=None):
+    """How a camera moves from one view to another, in words, and whether the light turns meanwhile; "" if all stays as it is.
+    `into` is the place where it ends, for a shot that goes from one place to another."""
+    if into is not None and into is not place:
+        return "moves slowly"
     a, b = camera(place, first), camera(place, last)
     spot, closer = a["at"] == b["at"] and a["heading"] == b["heading"], b["lens"] / a["lens"]
     moves = "" if spot and all(abs(a[key] - b[key]) < 1e-6 for key in ("lens", "horizon", "middle")) else "moves slowly" + (
@@ -434,9 +437,18 @@ def cast_on(layer, names, place, view, people):
     layer.data[3::4] = bytes(map(min, layer.data[3::4], on.data[3::4]))
 
 
+def in_front(at, place, view, people):
+    """Is a spot, or someone's hand, in front of the camera? Someone behind it is not among the `people` it sees."""
+    if isinstance(at, str) and at not in place["spots"]:
+        return any(f["who"] == at.partition(".")[0] for f in people)
+    return seen_from(view, spot(place, at))[1] >= NEAR
+
+
 def drawn_effect(effect, place, view, people, size=SIZE):
     """One effect as a layer of its own, and how soft its edges are."""
     layer = Layer(size, effect["colour"] if effect["shape"] != "shade" else "#000000")
+    if not all(in_front(effect[k], place, view, people) for k in ("at", "from", "to") if k in effect):
+        return layer, 1  # it begins or ends behind the camera
     if effect["shape"] == "beam":
         (x0, y0, p0), (x1, y1, p1) = (where(effect[k], place, view, people) for k in ("from", "to"))
         dx, dy = (x1 - x0) * ASPECT, y1 - y0

@@ -1,6 +1,7 @@
 """The layout is what every picture is made from and measured against, so its faults are planted here and must be found."""
 
 import base64
+import copy
 import json
 import math
 import re
@@ -57,6 +58,28 @@ class Case(unittest.TestCase):
 class PlantedFaults(Case):
     def test_a_layout_that_holds_has_no_faults(self):
         self.assertEqual(layout.problems(self.show, self.lay, self.plan, self.cast), [])
+
+    def two_places(self):
+        """The last shot begins in the yard and ends in a garden, which has a camera of its own."""
+        self.lay["places"]["garden"] = {**copy.deepcopy(self.yard), "name": "the garden"}
+        self.lay["places"]["garden"]["cameras"]["gate"] = self.lay["places"]["garden"]["cameras"].pop("main")
+        self.plan["beats"][3]["place"] = "garden"
+        self.plan["shots"][2]["camera"] = ["main", "gate"]
+
+    def test_a_shot_can_end_in_another_place_with_a_camera_of_that_place(self):
+        self.two_places()
+        self.assertFalse([p for p in layout.problems(self.show, self.lay, self.plan, self.cast) if "there is no camera" in p])
+        self.plan["shots"][2]["camera"] = ["main", "low down"]
+        self.expect("there is no camera 'low down' in garden")
+
+    def test_the_light_of_another_place_is_not_a_turn_of_the_light(self):
+        self.two_places()
+        self.plan["beats"][3]["light"] = "cold blue storm light"
+        by_id = {b["id"]: b for b in self.plan["beats"]}
+        self.assertEqual(layout.turning(self.show, self.lay, self.plan["shots"][2], by_id), [])
+        yard, garden = self.yard, self.lay["places"]["garden"]
+        self.assertEqual(view.travel(yard, "main", "gate", into=garden), "moves slowly")
+        self.assertEqual(view.travel(yard, "main", "main", into=yard), "")
 
     def test_the_empty_corner_under_a_wing_is_nobody(self):
         wings = view.Layer((600, 600))  # spread wide, high above a thin body
@@ -337,6 +360,19 @@ class Sizes(Case):
 
 
 class Drawing(Case):
+    def test_an_effect_that_ends_behind_the_camera_is_not_drawn(self):
+        people = view.figures(self.show, self.lay, self.plan, staged.frame_of(self.plan, "s01"))
+        eye = view.camera(self.yard, "main")
+        beam = {"what": "a beam", "shape": "beam", "from": [-1, 10, 1], "to": [1, 10, 1], "size": 0.3, "colour": "#30ff30"}
+
+        def seen(**way):
+            return any(view.drawn_effect({**beam, **way}, self.yard, eye, people)[0].data[3::4])
+        self.assertTrue(seen())
+        self.assertTrue(seen(to="giant.hand"))
+        self.assertFalse(seen(to=[0, -5, 1]))
+        people = [f for f in people if f["who"] != "giant"]  # it is behind the camera
+        self.assertFalse(seen(to="giant.hand"))
+
     def test_people_and_effects_are_where_the_beat_has_them(self):
         del self.yard["sun"]  # or everyone's front lies in shade (Light)
         at, box = self.draw("s01"), next(f["box"] for f in view.figures(self.show, self.lay, self.plan, staged.frame_of(self.plan, "s01"))

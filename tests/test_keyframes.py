@@ -64,6 +64,16 @@ class Case(unittest.TestCase):
 
 
 class Requests(Case):
+    def test_a_start_in_another_place_gives_only_the_looks(self):
+        plan, lay, _ = staged.fresh()
+        lay["places"]["garden"] = {**lay["places"]["yard"], "name": "the garden", "cameras": {"gate": lay["places"]["yard"]["cameras"]["main"]}}
+        plan["beats"][3]["place"], plan["shots"][2]["camera"] = "garden", ["main", "gate"]
+        staged.write(self.ep, episode=plan, layout=lay)
+        self.pick("s01", "s01_end", "s02", "s02_end", "s03")
+        prompt = self.request("s03_end")[0]
+        self.assertIn("how this shot starts, in another place: take from it only how everyone looks", prompt)
+        self.assertNotIn("a moment earlier", prompt)
+
     def test_a_start_still_is_made_from_the_layout_and_the_sheets(self):
         prompt, pictures = self.request("s01")
         self.assertEqual(pictures, ["episodes/01/layout/s01_start.jpg", "cast/hero.png", "cast/giant.png", "cast/faces/giant_angry.png",

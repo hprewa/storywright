@@ -161,8 +161,8 @@ def misplaced(show, lay, plan, cast):
                 out.append(f"{bid}: {effect['what']} has the shape of '{effect['as']}', but there is no such pose")
     for shot in filter(None, [*plan["shots"], beats.poster(plan)]):
         if shot.get("beats"):
-            place = next(b["place"] for b in plan["beats"] if b["id"] == shot["beats"][0])
-            for name in dict.fromkeys(beats.camera(shot, end) for end in (0, -1)):
+            where = {b["id"]: b["place"] for b in plan["beats"]}  # a shot can begin in one place and end in another
+            for place, name in dict.fromkeys((where[shot["beats"][end]], beats.camera(shot, end)) for end in (0, -1)):
                 if name not in lay.get("places", {}).get(place, {}).get("cameras", {}):
                     out.append(f"{called(shot['id'])}: there is no camera '{name}' in {place}")
     return out
@@ -323,6 +323,8 @@ def turning(show, lay, shot, by_id):
     """What is wrong with how the light of a shot turns, as lines of text: the edit does that, and no video model."""
     (first, last), (start, end) = (by_id[b] for b in beats.ends(shot)), (beats.camera(shot, n) for n in (0, -1))
     place, sid = lay["places"][first["place"]], shot["id"]
+    if first["place"] != last["place"]:  # it travels to another place, which has a light of its own
+        return [f"{sid}: its grade needs two cameras with the same view, and it goes to another place"] if beats.look(shot) else []
     was, now = view.lit_by(place, first, start), view.lit_by(place, last, end)
     turns = was != now and not view.travel(place, start, end).startswith("moves")
     look = beats.look(shot)
