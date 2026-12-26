@@ -265,6 +265,15 @@ class Requests(Case):
         self.assertNotIn("cast/giant.png", pictures)  # painted in daylight, a sheet makes them light again
         self.assertEqual(pictures[0], "episodes/01/layout/s01_start.jpg")  # and their outline is in the rough frame
 
+    def test_a_rough_frame_that_goes_alone_is_not_called_an_example(self):
+        plan = staged.fresh()[0]
+        plan["shots"][0]["dark"] = list(plan["beats"][0]["who"])  # dark shapes need no sheets, so nothing else goes along
+        staged.write(self.ep, episode=plan)
+        prompt, pictures = self.request("s01")
+        self.assertEqual(pictures, ["episodes/01/layout/s01_start.jpg"])
+        self.assertNotIn("The other pictures", prompt)
+        self.assertNotIn("never copy", prompt)  # said of the frame itself, it would undo "keep this frame exactly as it is"
+
     def test_whoever_left_before_is_not_named(self):
         """Three children had gone inside, and ten requests in a row still spoke of them."""
         self.pick("s02_end")

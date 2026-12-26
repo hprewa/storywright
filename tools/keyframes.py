@@ -190,7 +190,7 @@ def request(show, ep, name, rough=False):
         *said,
         f"In the picture: {listed(called(lay, w) for w in order)}, and nobody else"
         + (f". Out of sight, so not in the picture at all: {listed(hidden)}." if hidden else "."),
-        f"The other pictures: {'; '.join(notes)}. They only show how things look: never copy their background or their layout.",
+        f"The other pictures: {'; '.join(notes)}. They only show how things look: never copy their background or their layout." if notes else "",
         plan["style"].strip()]))
     return prompt, pictures
 
