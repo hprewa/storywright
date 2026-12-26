@@ -147,7 +147,7 @@ def motion_cards(show, ep, plan):
         body.append("\n".join([f"## {shot['id']} · {shot['picture']}", "", f"**First frame:** {start}", "",
                                *([f"**Last frame:** {end}", ""] if end else []),
                                f"> One continuous shot, no cuts. {words} {plan['style'].strip()}", "",
-                               f"Settings: {settings.get('aspect', '16:9')}, {budget.filmed(shot, prices)} s. Two to four takes. Save them as "
+                               f"Settings: {settings.get('aspect', '16:9')}, {budget.filmed(shot, prices, beats.spare(plan, shot["id"]))} s. Two to four takes. Save them as "
                                f"`{shot['id']}_take1.mp4`, `{shot['id']}_take2.mp4`."]))
     head = [f"# Motion cards: {plan['show']} episode {plan['episode']}, {plan['title']}", "",
             "Hand route: Frames to Video, with the approved stills as the first and the last frame. Never from words alone.", ""]

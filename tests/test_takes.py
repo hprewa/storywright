@@ -98,6 +98,15 @@ class Parts(unittest.TestCase):
         self.assertEqual(takes.settle(self.shot, "a.mp4", moving, (1, 2.5), 4), [])
         self.assertIn("in the last second", takes.settle(self.shot, "a.mp4", moving, (1.9, 3.4), 4)[0])
 
+    def test_at_a_continuous_join_a_take_is_used_to_its_last_frame(self):
+        """A second was cut off on both sides of a join that nobody should see, so the film would have skipped two."""
+        self.assertEqual(takes.used(self.shot, {}, "a.mp4", 3, (1, 0)), (1, 3))
+        self.assertEqual(takes.used(self.shot, {}, "a.mp4", 3, (0, 1)), (0, 1.5))
+        self.assertEqual(takes.used(self.shot, {}, "a.mp4", 2, (0, 0)), (0, 2))
+        moving = [20.0] * 96
+        self.assertEqual(takes.settle(self.shot, "a.mp4", moving, (1, 4), 4, (1, 0)), [])
+        self.assertIn("in the last second", takes.settle(self.shot, "a.mp4", moving, (0, 3.4), 4, (0, 1))[0])
+
     def test_what_the_plan_explains_is_let_be(self):
         still, part = [20.0] * 50 + [0.0] * 50, (1, 2.5)
         self.assertEqual(len(takes.settle(self.shot, "a.mp4", still, part, 4)), 1)

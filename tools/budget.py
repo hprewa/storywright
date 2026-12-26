@@ -61,9 +61,10 @@ def problems(prod, prices):
     return out
 
 
-def filmed(shot, prices):
-    """How many seconds of video are made for a shot: a staged one runs a second longer at both ends."""
-    long = shot.get("film_seconds", shot["seconds"] + (2 if shot.get("beats") else 0))
+def filmed(shot, prices, spare=(1, 1)):
+    """How many seconds of video are made for a shot: a staged one runs a second longer at both ends, but not at a continuous
+    join (`spare`: beats.spare)."""
+    long = shot.get("film_seconds", shot["seconds"] + (sum(spare) if shot.get("beats") else 0))
     return max(math.ceil(long), prices["video"].get("min_seconds", 0))
 
 
@@ -74,7 +75,7 @@ def estimate(prod, plan, prices, launch=None):
     shortest = prices["video"].get("min_seconds", 0)
     shots = [s for s in plan["shots"] if s.get("made_in", "video") == "video"]
     takes = prod.get("takes_per_shot", 2)
-    gen = [filmed(s, prices) if s.get("beats") else max(s["seconds"], shortest) for s in shots]
+    gen = [filmed(s, prices, beats.spare(plan, s["id"])) if s.get("beats") else max(s["seconds"], shortest) for s in shots]
     langs = live_languages(plan, launch)
     primary = episode.languages(plan)[0]
     spoken = sum(s["seconds"] for s in plan["shots"]

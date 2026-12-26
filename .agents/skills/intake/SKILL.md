@@ -14,7 +14,8 @@ description: "Check the stills and takes that came back, by hand or by API, agai
 
 1. Match every file to a shot by its name. A file that matches no shot, or two files that are the
    same take, get flagged, not guessed.
-2. Check each take's length, frame rate and size against the plan. A take of a staged shot is two seconds longer than its shot.
+2. Check each take's length, frame rate and size against the plan. A take of a staged shot is two seconds longer than its shot,
+   less one for each `continuous` join.
 3. Run the checks. They find someone who changes size or vanishes, colours and marks that drift, a part that melts, and an
    end that slows to a stop. They can't tell whether the acting is right, or whether a foot slides. Whom they couldn't measure
    they name ("by eye"): look at those people yourself.

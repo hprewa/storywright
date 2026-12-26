@@ -5,7 +5,8 @@
     python3 tools/takes.py stills SHOW_DIR EPISODE_DIR                      # the colours of the picked keyframes
 
 - settle: the part to be used still moves at its end, and stays clear of the take's last second, where a generated clip
-  slows down. The part is the shot's trim in takes.json (picks, trims); without one, it starts a second in.
+  slows down. The part is the shot's trim in takes.json (picks, trims); without one, it starts a second in. At a
+  "continuous" join it runs to the very end, on which the next clip starts.
 - scale: everyone is there, at the size of the start and end stills (tools/scale.py).
 - colour: everyone keeps their colours. A take is held against its stills, a still against the sheets. Someone's
   "marks" in cast.json are the small things that make them who they are, and must not get lost on the way. In a still
@@ -48,19 +49,21 @@ LIGHT = 1.8  # a scene's light changes a sheet's colours, so a still may be this
 STEP, MARK = 4, 12  # looks at the colours each second; points of a mark's colour that are more than noise
 
 
-def used(shot, takes, file, length):
-    """(from, to): the part of a take that goes into the film, in seconds."""
+def used(shot, takes, file, length, spare=(1, 1)):
+    """(from, to): the part of a take that goes into the film, in seconds. At a continuous join it runs to the very end of the take
+    (`spare`: beats.spare)."""
     trim = takes.get("picks", {}).get("trims", {}).get(shot["id"])
     if trim and takes["picks"].get("shots", {}).get(shot["id"]) in (file, None):
         return trim["from"], trim["to"]
-    start = min(LEAD, max(0, length - LEAD - shot["seconds"]))
-    return start, start + shot["seconds"]
+    before, after = (LEAD * one for one in spare)
+    start = min(before, max(0, length - after - shot["seconds"]))
+    return start, start + shot["seconds"] if after else length
 
 
-def settle(shot, file, moves, part, length):
+def settle(shot, file, moves, part, length, spare=(1, 1)):
     """Does the part to be used run on up to its end?"""
     out, sid = [], shot["id"]
-    if part[1] > length - LEAD + 0.05 and not shot.get("holds"):
+    if part[1] > length - LEAD * spare[1] + 0.05 and not shot.get("holds"):
         out.append(f"{sid}: {Path(file).name}: the part used ends at {part[1]:.2f} s of {length:.2f}, in the last second, where a "
                    "take slows down: end it earlier, or film longer")
     inner = moves[round(part[0] * FPS) + 1:round(part[1] * FPS)]
@@ -274,7 +277,8 @@ def checked(show, ep, sid, file):
     if not path.is_file():
         raise Refused(f"{sid}: there is no take {file}")
     length = assemble.seconds_of(path)
-    part = used(shot, takes, file, length)
+    spare = beats.spare(plan, sid)
+    part = used(shot, takes, file, length, spare)
     names = {who: lay["people"][who]["name"] for who in people}
     frames = [f for f in beats.frames(plan, filmed=True) if f["shot"] == sid]
     known = {who: name for who, name in names.items() if not any(who in scale.doubtful(show, lay, plan, f) for f in frames)}
@@ -284,7 +288,7 @@ def checked(show, ep, sid, file):
         still = show / still if still and (show / still).is_file() else layout.picture(ep, frame)
         here, looks = there(show, lay, plan, frame), colours(still, people, marks) if still.is_file() else []
         stills += [{who: now if who in here else None for who, now in look.items()} for look in looks]
-    return {"settle": settle(shot, file, cuts.movement(path), part, length),
+    return {"settle": settle(shot, file, cuts.movement(path), part, length, spare),
             "scale": [f"{sid}: {Path(file).name}:{line.partition(':')[2]}" for line in scale.take(show, ep, sid, file, part)],
             "colour": colour(shot, file, colours(path, people, marks, STEP), stills, known, part),
             "smear": smear(shot, file, detail(path, people), names, part)}

@@ -37,12 +37,15 @@ description: "Turn the approved start and end stills into moving shots, by hand 
   nothing of it in `video_prompt`.
 - **Faces come from the expression sheets.** A face changes only from the one in the start still to the one in the end still.
 - **Film a second more at both ends, and never use the last one:** there a take slows down. The tools add the two seconds.
+  Not at a `continuous` join: there one clip ends on the picture that the next one starts from, and both are used up to it.
 - **The sound that comes with a take isn't used.** The whole sound is built in the sound stage.
 - **Fast moves are blurred,** as a camera would see them. The request asks for it; if a take comes back sharp, add it in the edit.
 
 ## Holding a character and a movement
 
 - **One thing is wrong in a good take or still:** `fix` in `tools/shots.py` and `tools/images.py`, one change at a time.
+- **Rehearse small, then make it sharp:** try a shot at the "try" resolution until a take is right, pick it, and have the same clip made again in high
+  definition with `fix ... --final`. Say what should be seen, never what shouldn't.
 - **The look drifts during a take** (jewellery, a painted mark, other clothes): clean the end still. Words alone don't hold it.
 - **A filmed move** must show an adult; only the movement is taken from it, and it is never committed.
 

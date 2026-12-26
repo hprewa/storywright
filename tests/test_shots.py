@@ -130,11 +130,11 @@ class Shots(unittest.TestCase):
         self.assertEqual(self.sent[0]["response_format"]["duration"], "7s")
         self.assertAlmostEqual(images.load_takes(self.ep)["calls"][0]["cost"], 7 * 0.023)
 
-    def fix(self, change="Take off the hat.", go=True):
+    def fix(self, change="Take off the hat.", go=True, final=False):
         def transport(body):
             self.sent.append(body)
             return reply(VIDEO)
-        return shots.fix(self.show, self.ep, "s01", change, go=go, transport=transport)
+        return shots.fix(self.show, self.ep, "s01", change, go=go, final=final, transport=transport)
 
     def test_a_fix_changes_one_thing_in_a_take(self):
         self.make(final=True)
@@ -149,6 +149,14 @@ class Shots(unittest.TestCase):
         self.assertEqual([call[k] for k in ("file", "from", "change", "seconds", "resolution", "cost")],
                          ["episodes/01/takes/s01_take2.mp4", "episodes/01/takes/s01_take1.mp4", "Take off the hat.",
                           6, "1080p", 0.624])
+
+    def test_a_rehearsal_is_made_again_at_the_final_resolution(self):
+        self.make()
+        for final, resolution, cost in ((False, "360p", 6 * 0.023), (True, "1080p", 0.624)):
+            self.fix(final=final)
+            call = images.load_takes(self.ep)["calls"][-1]
+            self.assertEqual((self.sent[-1]["response_format"]["resolution"], call["resolution"]), (resolution, resolution))
+            self.assertAlmostEqual(call["cost"], cost)
 
     def test_a_fix_starts_from_the_picked_take_or_the_newest(self):
         with self.assertRaisesRegex(images.Refused, "no take of s01"):

@@ -36,7 +36,8 @@ and a file that phones play.
 
 ### Steps
 
-1. Trim each pick to its shot's length. Skip the hold at the start of a take, and never use its last second.
+1. Trim each pick to its shot's length. Skip the hold at the start of a take, and never use its last second. At a
+   `continuous` join it is the other way round: use the take up to its last frame, and the next one from its first.
 2. Lay the shots in order, and choose how each one comes in (`"transition"` in the plan). Cut straight on
    action, inside a scene. Between scenes or times, use a `dissolve` (half a second; a second for night into
    day). Turn a `page` between pages of a book, or where the same person is in both pictures: a dissolve

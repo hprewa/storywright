@@ -473,6 +473,10 @@ class OnTheApiRoute(Case):
         two["beats"][2]["who"]["giant"] = dict(staged.INSIDE)
         self.assertIn("By the end the child and the giant are out of sight: inside the house. Nobody else",
                       shots.between(self.show, self.ep, two, two["shots"][1], images.load_takes(self.ep))[2])
+        new = staged.fresh()[0]
+        del new["beats"][0]["who"]["child"]  # the first beat doesn't know them yet
+        self.assertIn("By the end the child is in the picture too.",
+                      shots.between(self.show, self.ep, new, new["shots"][0], images.load_takes(self.ep))[2])
         plan = staged.fresh()[0]
         plan["shots"][1]["camera"] = "tight"
         plan["shots"][1]["beats"] = ["b1", "b2"]  # the giant comes into the close view
@@ -481,6 +485,48 @@ class OnTheApiRoute(Case):
         staged.write(self.ep, episode=plan, layout=lay)
         self.assertIn("By the end the giant is in the picture too.",
                       shots.between(self.show, self.ep, plan, plan["shots"][1], images.load_takes(self.ep))[2])
+
+    def test_a_clip_that_goes_on_from_the_last_one_wastes_no_second(self):
+        plan = staged.fresh()[0]
+        plan["shots"][1].update(continuous="dust rolls across the lens", camera="main", seconds=5)
+        self.assertEqual([beats.spare(plan, s["id"]) for s in plan["shots"]], [(1, 0), (0, 1), (1, 1)])
+        staged.write(self.ep, episode=plan)
+        staged.picked(self.show, self.ep)
+        first, second = (shots.between(self.show, self.ep, plan, s, images.load_takes(self.ep))[2] for s in plan["shots"][:2])
+        self.assertIn("For about the first second", first)
+        self.assertIn("still moving there", first)
+        self.assertNotIn("in that last second", first)
+        self.assertNotIn("For about the first second", second)
+        self.assertIn("in that last second", second)
+        takes = images.load_takes(self.ep)  # the first take is cut short, so the next one goes on from where it was cut
+        takes["picks"]["joins"] = {"s01": "a.png", "s02": "b.png"}
+        starts = [shots.between(self.show, self.ep, plan, s, takes)[0] for s in plan["shots"][:2]]
+        self.assertEqual(starts, ["episodes/01/stills/s01_try1.jpg", "b.png"])
+
+    def test_a_clip_uses_the_name_that_the_cast_gives_for_it(self):
+        """A model that heard the hero's name dressed him in the jewellery of a thousand paintings."""
+        cast = staged.fresh()[2]
+        cast["giant"]["called"] = "the big hill man"
+        staged.write(self.show, cast={"cast": list(cast.values())})
+        staged.picked(self.show, self.ep)
+        plan = staged.fresh()[0]
+        words = shots.between(self.show, self.ep, plan, plan["shots"][0], images.load_takes(self.ep))[2]
+        self.assertIn("The big hill man comes through the gate", words)
+        self.assertNotIn("The giant", words)
+
+    def test_a_clip_never_names_someone_in_disguise(self):
+        """The hill that is a demon was "out of the picture" by the end, and so the video model heard of a python."""
+        plan, _, cast = staged.fresh()
+        cast["giant"]["disguise"] = {"stand": "the hill"}
+        staged.write(self.show, cast={"cast": list(cast.values())})
+        plan["shots"][1]["camera"] = "tight"
+        plan["shots"][1]["beats"] = ["b1", "b2"]
+        lay = staged.fresh()[1]
+        lay["places"]["yard"]["cameras"]["tight"] = {"crop": "main", "zoom": 4, "centre": [0.32, 0.77]}
+        staged.write(self.ep, episode=plan, layout=lay)
+        staged.picked(self.show, self.ep)
+        words = shots.between(self.show, self.ep, plan, plan["shots"][1], images.load_takes(self.ep))[2]
+        self.assertIn("Nobody appears or disappears.", words)
 
     def test_a_clip_is_not_asked_for_a_face_nobody_sees(self):
         self.close()

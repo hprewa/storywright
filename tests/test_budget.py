@@ -106,6 +106,7 @@ class MadeInStages(unittest.TestCase):
     def test_the_length_filmed_is_the_length_billed(self):
         shots = staged.fresh()[0]["shots"]
         self.assertEqual([budget.filmed(s, PRICES) for s in shots], [4, 4, 3])
+        self.assertEqual(budget.filmed({**shots[0], "seconds": 4}, PRICES, (0, 1)), 5)
         self.assertEqual(budget.filmed({"seconds": 1.5}, PRICES), 3)  # not made in stages: as it was
         self.assertEqual(budget.filmed({**shots[0], "film_seconds": 6}, PRICES), 6)
 
