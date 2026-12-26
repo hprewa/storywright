@@ -28,9 +28,10 @@ shot and what is wrong. Rules (SPEC.md, Part 1):
 - "music_mix" (how the music sits) sets any of "volume", "fade_in" and "fade_out", each 0 or more;
 - "fight", for a plan with a fight or a chase, names its "threat" (a cast member) and its first and last
   shot ("from", "to"). The threat is in the cast of every shot between them, or the shot's "threat_seen"
-  says what of it we see (its shadow, its beam); in the first shot it is there itself, before anyone reacts;
-- an episode made in stages has "beats", and they hold (tools/beats.py). Its shots need no prompts yet: the
-  stills are made from the beats, and a video prompt is written when the pictures are approved.
+  says what of it we see (its shadow, its beam); in the first shot it is there itself, before anyone reacts.
+  In a beat where it is there, nobody else has a smiling face, unless their "why" says that it is meant;
+- an episode made in stages has "beats", and they hold (tools/beats.py). Its shots need no prompts: stills and
+  takes are made from the beats, and a "video_prompt" only adds what happens on the way from one to the next.
 """
 
 import json
@@ -44,6 +45,7 @@ import beats  # noqa: E402
 DEFAULTS = {"max_shot_seconds": 8, "max_words_per_second": 2.5, "tolerance": 0.10}
 SHOT_ID = re.compile(r"^s\d{2,3}[a-z]?$")
 MADE_IN = {"video", "edit"}
+SMILE = re.compile(r"smil|grin|giggl|laugh|smirk|\bcheer|\bhappy|\bjoy|\bplayful", re.I)
 TRANSITIONS = {"dissolve": 0.5, "page": 0.83, "dip": 0.6, "flash": 0.25}  # and how long each takes unless the shot says
 
 
@@ -117,8 +119,14 @@ def sound_problems(shot, secs):
     return out
 
 
+def fought(plan):
+    """The ids of the shots of the plan's fight, from its first to its last; none without a fight."""
+    fight, ids = plan.get("fight"), [s.get("id") for s in plan["shots"]]
+    return ids[ids.index(fight["from"]):ids.index(fight["to"]) + 1] if fight else []
+
+
 def fight_problems(plan, cast):
-    """Shots of the fight that leave out who it is against, as lines of text."""
+    """Shots of the fight that leave out who it is against, and people who smile at it, as lines of text."""
     out, shots = [], plan["shots"]
     for s in shots:
         if "threat_seen" in s and not str(s["threat_seen"] or "").strip():
@@ -134,14 +142,21 @@ def fight_problems(plan, cast):
         return out
     if ids.index(first) > ids.index(last):
         return out + [f"fight: {first} comes after {last}"]
-    for s in shots[ids.index(first):ids.index(last) + 1]:
-        if threat in s.get("cast", []):
+    for s in shots:
+        if s["id"] not in fought(plan) or threat in s.get("cast", []):
             continue
         if s["id"] == first:
             out.append(f"{first}: the fight starts here, so '{threat}' itself must be on screen, before anyone reacts to it")
         elif "threat_seen" not in s:
             out.append(f"{s['id']}: '{threat}' is the threat of the fight and isn't in the shot; add it to the cast, "
                        "or say in threat_seen what of it we see (its shadow, its beam)")
+    used = {b for s in shots if s["id"] in fought(plan) for b in s.get("beats", [])}
+    for beat in plan.get("beats", []):
+        here = beat.get("who") or {}
+        if beat.get("id") in used and beats.seen(here.get(threat, {})):
+            out += [f"{beat['id']}: {who} has the face '{now['face']}' while {threat} is there: nobody smiles in danger. If it is meant, "
+                    'say so in "why"' for who, now in here.items()
+                    if who != threat and SMILE.search(str(now.get("face") or "")) and not now.get("why")]
     return out
 
 

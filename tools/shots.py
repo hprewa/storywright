@@ -20,9 +20,10 @@ file is under picks, moves in takes.json, the take copies that movement:
                "moves": {"s01": "episodes/01-name/moves/s01_move.mp4"}}, "calls": [...]}
 
 In an episode made in stages (tools/stage.py) a clip is only ever made between its approved start still and its
-approved end still; a shot whose ending doesn't matter says why in "no_end". The words come from the two beats, with the
-motion rules (skills/shots) and the shot's own "video_prompt" added. The clip runs a second longer than the shot at each
-end, because the last second, in which a take slows down, is never used. "camera_move" says how the camera moves, if it does.
+approved end still; a shot whose ending doesn't matter says why in "no_end". The words come from the two beats and the
+motion rules (skills/shots). The shot's own "video_prompt" goes between the beats: what happens on the way, in its order.
+"camera_move" says how the camera moves, if it does. The clip runs a second longer than the shot at each end, because the
+last second, in which a take slows down, is never used.
 
 Takes are saved as EPISODE_DIR/takes/s01_take1.mp4 and recorded with their resolution and length.
 
@@ -150,17 +151,28 @@ def between(show, ep, plan, shot, takes):
     if missing:
         raise Refused(f"{shot['id']}: no approved still for {' and '.join(missing)}")
     first, last = (next(b for b in plan["beats"] if b["id"] == e) for e in beats.ends(shot))
+    start, end = (keyframes.in_sight(show, lay, plan, f) for f in (frames[0], frames[-1]))
     turns = [f"{keyframes.called(lay, who)} goes from {now['face']} to {last['who'][who]['face']}" for who, now in first["who"].items()
-             if now.get("face") and last["who"].get(who, {}).get("face") not in (None, now["face"])]
+             if who in start and who in end and keyframes.face_shows(start[who]) and keyframes.face_shows(end[who])
+             and now["face"] != last["who"][who]["face"]]
+    ways = {}
+    for who in [w for w in first["who"] if w in {*start, *end}]:
+        if who not in end:
+            ways.setdefault(f"out of sight: {last['who'][who]['hidden']}" if "hidden" in last["who"].get(who, {}) else "out of the picture", []).append(who)
+        elif who not in start:
+            ways.setdefault("in the picture too", []).append(who)
+    moved = [f"{keyframes.listed(keyframes.called(lay, w) for w in them)} {'is' if len(them) == 1 else 'are'} {way}" for way, them in ways.items()]
     words = " ".join(filter(None, [
         "For about the first second they only go on with what they are doing in the first picture.",
-        keyframes.renamed(f"It starts: {first['what'].strip()} It ends: {last['what'].strip()} {shot.get('video_prompt', '').strip()}".strip(), lay),
+        keyframes.renamed(f"It starts: {first['what'].strip()} " + (f"Then: {shot['video_prompt'].strip()} " if shot.get("video_prompt") else "")
+                          + f"It ends: {last['what'].strip()}", lay),
         f"The faces change only as in the two pictures: {'; '.join(turns)}." if turns else "Every face keeps the expression it has.",
         "They are already moving in the first moment. " + ("The action is over about a second before the end, and in that last second "
                                                            "everything goes on moving, as in the last picture: nobody stops, poses or waits."
                                                            if len(stills) > 1 else "Nobody stops, poses or waits before the end."),
         "Fast movements have natural motion blur. Weight is real: feet step and grip the ground and never slide, and hands, claws "
-        "and wings keep their shape. Everyone keeps their size; nobody appears, disappears, grows or shrinks.",
+        "and wings keep their shape. Everyone keeps their size.",
+        f"By the end {', and '.join(moved)}. Nobody else appears or disappears." if moved else "Nobody appears or disappears.",
         f"The camera {shot['camera_move'].strip()}." if shot.get("camera_move") else "The camera doesn't move.",
         "Nothing passes in front of the camera."]))
     return stills[0], (stills[1] if len(stills) > 1 else None), words

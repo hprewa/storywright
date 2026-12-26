@@ -136,3 +136,39 @@ Append-only, newest at the bottom.
   four shots of twelve. Each shot had passed on its own, and nobody noticed until Harsh watched it. Run on that plan, the
   check names the same four. The other four story checks stay with whoever watches the cut: a plan can't show whether a
   move goes on across it.
+- 2026-12-25: An episode is made in eight stages, stills first (beats, layout, keyframes, animatic, motion, edit, sound,
+  final), each with a gate, as Harsh asked in his change request CR-01 after a second fight test still looked made by a machine.
+  Why: every fault he found came from making a shot in one step, from words and a sheet. The same way of working had solved it
+  for game animation in Ludwright.
+- 2026-12-25: Approvals live in the show's production.json, with the person's own words and a seal: a short sum of what was
+  approved. images.py and shots.py refuse to run ahead of a gate, or on work that changed after it was approved. Why: a rule
+  that only a skill states can be forgotten; a tool that won't spend the money can't.
+- 2026-12-25: Places and sizes are worked out in metres and drawn as cut-outs pasted to scale, by a script, before anything is
+  painted. Why: it costs nothing, it can be checked, and it is what the image model copies. This is not 3D rendering, which
+  stays out of scope: the shapes are flat, and every picture in the film is still painted by the image model.
+- 2026-12-25: A closer view is a crop of the wide one where it can be. Why: then places and sizes hold by themselves. A view
+  from another side has to be painted first, and is checked by eye.
+- 2026-12-25: Sizes are measured by a key colour in cast.json, as CR-01 asks, and someone is only flagged when both their
+  height and their area are off by 15%. Why: a crouch changes the height and a turn changes the area, and neither is a mistake.
+- 2026-12-25: Someone who can't be measured is listed for the eye, on the page that Harsh approves. Why: a check that stays
+  silent about what it didn't look at says more than it knows.
+- 2026-12-25: The request for a still or a take is written by a tool from the approved layout and beats; a shot can only add to
+  it. Why: what was approved is then exactly what is asked for, on both routes.
+- 2026-12-25: A staged take is filmed two seconds longer than its shot, and its last second is never used. Why: that is where
+  a take slows down, and 10 cuts of 11 in the second test landed there.
+- 2026-12-25: The takes' own sound is switched off in a staged episode. Beds run under the whole film instead. Why: every take
+  brought another sound, and the level jumped at every other cut. An episode without stages keeps its takes' sound.
+- 2026-12-25: In a fight, the layout's check looks for the threat in the rough frames themselves, whatever the plan's
+  `threat_seen` says. Why: two shots of a real layout claimed a beam and feathers that weren't drawn, and Harsh had already
+  been sent the pack.
+- 2026-12-25: The request for a picture names only who and what its rough frame shows, and says what the coloured shapes in it
+  stand for. Why: a model paints whatever is named, also after "no", and it can't guess that a pale ball is a flash of light.
+- 2026-12-25: Every check logs what it finds, also when it is run on its own, and work that is still to do isn't logged. Why:
+  a take that failed and was thrown away never reaches a gate, and those are the failures to learn from.
+- 2026-12-25: Rule 12, the craft checks, the retell test's exact form and the reference profile are left as marked places.
+  Why: CR-01 builds on them, but they are in none of the repos here, and a made-up version would look like Harsh's.
+- 2026-12-26: Whoever stands in a dome or a shadow, and whatever is left of someone who burst, is judged by eye and not by the
+  tools; the checks name them. Why: colours prove nothing there. A check that calls right things wrong blocks the gate, and
+  soon nobody believes it.
+- 2026-12-26: The plan check refuses a smiling face in front of a fight's threat, unless the beat says why. Why: Harsh found it
+  in a finished film, and it came back in the next plan, where it costs nothing to find.

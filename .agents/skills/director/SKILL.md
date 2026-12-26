@@ -1,12 +1,12 @@
 ---
 name: director
-description: "Run a Storywright show from chat: set up a new show, or make its next episode, trailer or Short one checked stage at a time (story, cast, shots, intake, audio, assemble, publish), on the routes and budget the show sets. Use when the person asks to start a show, make the next episode, or continue one, or asks where an episode stands."
+description: "Run a Storywright show from chat: set up a new show, or make its next episode, trailer or Short one checked stage at a time (beats, layout, keyframes, animatic, motion, edit, sound, final review, publishing), on the routes and budget the show sets. Use when the person asks to start a show, make the next episode, or continue one, or asks where an episode stands."
 ---
 
 # Director
 
 The entry point. It runs the stage skills in order, checks each stage with its tool, and stops
-at every gate for the person's approval. SPEC.md is the source; AGENTS.md's rules hold.
+at every gate for the person's approval. SPEC.md ("Stages") is the source; AGENTS.md's rules hold.
 
 ## A show's repo
 
@@ -15,11 +15,13 @@ Each show lives in its own repo (private by default), with its media in the show
 ```
 bible.md          the world, the characters, the narrator, the style line, how to say the names
 cast.json         one entry per character: id, name, sheet, look, voice
-production.json   the route (api or hand) for each step, the budget per episode, tries and takes
+production.json   the route (api or hand) for each step, the budget per episode, tries and takes, and the stage each
+                  episode is at, with every approval
 launch.json       the launch phases: languages and platforms, and which phase is live
 metrics.csv       views, watch time and subscribers per video, per week
-episodes/NN-slug/ episode.md (the script and a stage checklist), episode.json (the plan),
-                  cards.md, takes.json, audio/, publish.md
+episodes/NN-slug/ episode.md (the script), episode.json (the plan and its beats), layout.json and layout/ (the rough
+                  frames), stills/, takes/, audio/, takes.json (every call and every pick), fingerprints.jsonl (every
+                  check that failed), publish.md
 ```
 
 ## Setting up a show
@@ -31,24 +33,33 @@ person before any model is used.
 
 ## Making an episode
 
-Keep a checklist of the stages at the top of `episode.md` and tick each one as its gate passes.
+Stills first, then motion. Every stage ends at a gate: its checks pass, then the person approves. `tools/stage.py` keeps the
+order and the approvals, and the tools that spend money refuse to run ahead of it.
 
-1. **Story** (skill `story`): script and plan. Gate: `tools/episode.py check`, then the person
-   approves the script.
-2. **Cast** (skill `cast`), only for characters with no sheet yet. Gate: the person approves
-   each sheet.
-3. **Budget:** `tools/budget.py production.json episodes/NN-slug/episode.json launch.json`.
-   Over budget: show the person the list it prints and let them choose. Never change a route or
-   the budget yourself.
-4. **Shots** (skill `shots`): stills first, then video, on each step's route. Gate: the person
-   approves each still before its video.
-5. **Intake** (skill `intake`): every take checked and a pick per shot. Gate: the person
-   confirms the picks.
-6. **Audio** (skill `audio`): narration in every live language, music, effects. Gate: the
-   person listens to the primary language's narration and approves it.
-7. **Assemble** (skill `assemble`): the cut, the mix, captions, Shorts. Gate: the person
-   approves the master and each Short.
-8. **Publish** (skill `publish`): `tools/launch.py check`, then the package. The person posts it.
+| Stage | Skill | What the person approves |
+| --- | --- | --- |
+| beats | `story` | the script, and who is where, holding and showing what, at every beat |
+| layout | `layout`, and `cast` for a new sheet, face or pose | the layout pack: the map, the sizes, every shot in rough |
+| keyframes | `keyframes` | the board: the start and end still of every shot, in order |
+| animatic | `assemble` | the stills in time with temporary sound, watched at full speed |
+| motion | `shots`, `intake` | the picked takes |
+| edit | `assemble` | the cut |
+| sound | `audio` | the cut with its music, effects and voices |
+| final | `assemble` | the finished film, against the pass bar of its brief |
+
+Then `publish`: `tools/launch.py check`, and the package. The person posts it.
+
+At every stage:
+
+1. `python3 tools/stage.py show SHOW_DIR EPISODE_DIR` says where the episode is. Once the plan has beats, `start` begins it.
+2. Do the stage's work with its skill. Before the first keyframe, and again before the first take, run `tools/budget.py`. Over
+   budget: show the person the list it prints and let them choose. Never change a route or the budget yourself.
+3. `tools/stage.py check SHOW_DIR EPISODE_DIR [FILE]` runs the stage's checks and logs what fails. Fix the cause, not the line.
+4. Send the person what the stage made, on one page or as one film, with what the checks couldn't judge, and wait.
+5. `tools/stage.py approve SHOW_DIR EPISODE_DIR STAGE "their words" [FILE]` records the approval. Only ever their own words. If
+   they want changes, make them and send it again.
+6. Something approved has to change after all: `tools/stage.py back`, with the reason. The later approvals go with it.
+7. `tools/fingerprints.py SHOW_DIR` lists the checks that keep failing. Three times is a lesson, and a check a stage earlier.
 
 ## Rules
 

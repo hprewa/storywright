@@ -8,6 +8,23 @@
 - [x] 0.3 Repo created (private), CI green on main (2026-12-24)
 - [x] 0.4 Harsh approves Part 0 (2026-12-24)
 
+## Staged production (CR-01): stills first, then motion
+
+Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
+
+- [ ] S.1 The stages and their gates: `tools/stage.py`, and paid tools that refuse to run ahead of one. Built and tested
+- [ ] S.2 Beats in the plan, checked across every cut (`tools/beats.py`). Built and tested
+- [ ] S.3 The layout: skill, `tools/layout.py`, the map, the lineup, the rough frames and the pack. Built and tested; the
+      first pack was corrected and waits for Harsh
+- [ ] S.4 The keyframes: skill, `tools/keyframes.py`, the board. Built and tested; not used on a real episode yet
+- [ ] S.5 The animatic: `tools/animatic.py`. Built and tested, and tried on a real episode's rough frames
+- [ ] S.6 Motion: the shots skill rewritten, takes filmed between two stills, `tools/scale.py` and `tools/takes.py`. Built and
+      tested, and tried on the takes of the test that Harsh turned down; no staged take filmed yet
+- [ ] S.7 Edit and sound: `tools/cuts.py`, the flash, one bed under every cut. Built and tested, and tried on three real films
+- [ ] S.8 Failed checks are logged, and what keeps coming back is named: `tools/fingerprints.py`. Built and tested
+- [ ] S.9 The craft checks (rule 12), the retell test and the reference profile: waiting for the file from Harsh
+- [ ] S.10 A first film made through all eight stages, approved by Harsh
+
 ## Part 1: story
 - [x] 1.1 Story skill used on a first episode of a real show (2026-12-24; script waits for approval)
 - [x] 1.2 Script approved by Harsh; plan passes the check (2026-12-24)
@@ -23,7 +40,7 @@
 
 ## Part 3: shots
 - [x] 3.1 Start stills approved (2026-12-24)
-- [ ] 3.2 Intake tool: checks takes and makes a contact sheet
+- [ ] 3.2 Intake tool: checks takes (built for staged episodes: `tools/takes.py`) and makes a contact sheet (still to do)
 - [x] 3.3 Every shot has a picked take in `takes.json` (2026-12-24)
 - [ ] 3.4 Holding a character and a movement: an exact last frame, sheets and a person's filmed move go with a shot
       (`tools/shots.py`), cards for the moves (`tools/cards.py --moves`), and one change at a time to a still or a take

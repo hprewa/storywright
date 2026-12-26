@@ -1,6 +1,6 @@
 ---
 name: cast
-description: "Make and keep the reference sheets for a show's characters, so every shot draws them the same. Use before the first shot of a new character, or when a face drifts."
+description: "Make and keep the reference sheets for a show's characters: how they look, every face they will need, and every pose, so that every shot draws them the same. Use before the first shot of a new character, when a story needs a new face or pose, or when a face drifts."
 ---
 
 # Cast
@@ -29,6 +29,20 @@ model and save the result. Either way the sheet is approved before any shot uses
    like a photo, add "flat cel-shaded cartoon" (in a 3D look, "hand-sculpted animated film character")
    and try again.
 4. Record it in `cast.json`: id, name, sheet (its Drive path or name), look, voice.
+
+## Every face and pose, before it is needed
+
+A model asked for an expression in words invents one: a menacing monster told to look surprised became a goofy cartoon bird.
+
+- **Expression sheets.** List every face the beats name (`face`), and draw each on a sheet made from the character's own: the
+  same head at the same angle, a few faces to a sheet, and nothing else changed. Say what must stay: a threat that is
+  shocked is still a threat. Cut each face out to a picture of its own, and name it under `expressions` in `cast.json`:
+  `{"shocked": "cast/faces/giant_shocked.jpg"}`. Harsh approves them with the layout.
+- **Poses.** One picture for each pose the beats name, on a plain background, whole, in the view the camera has.
+  `tools/layout.py cut` takes it off its sheet (skill `layout`).
+- **A key colour,** so that tools can measure them: a colour nobody and nothing near them has (`key`; the header of
+  `tools/scale.py`). Try it with `tools/scale.py measure`. If there is none, say why in `unkeyed`; then they are checked by eye.
+- **Marks:** the small things that make them who they are, such as red eyes (`marks`; the header of `tools/takes.py`).
 
 ## A second look
 

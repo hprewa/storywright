@@ -27,6 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import beats  # noqa: E402
 import episode  # noqa: E402
+import fingerprints  # noqa: E402
 from images import Refused  # noqa: E402
 
 FPS, WIDE, HIGH = 24, 160, 90
@@ -238,6 +239,9 @@ def main(argv):
     except (Refused, OSError, ValueError, KeyError) as e:
         print(f"refused: {e}")
         return 1
+    if len(argv) == 3:
+        fingerprints.logged(argv[2], "edit", {k: lines for k, lines in wrong.items() if k != "jump"}, argv[1])
+        fingerprints.logged(argv[2], "sound", {"jump": wrong["jump"]}, argv[1])
     print(f"{len(plan['shots'])} shots, {sum(1 for s in planned(plan) if s[3] != 'on')} cuts or transitions between them")
     for name, lines in wrong.items():
         print(f"{name}: " + ("ok" if not lines else f"{len(lines)} to fix"))

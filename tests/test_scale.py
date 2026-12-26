@@ -147,6 +147,49 @@ class Takes(Case):
 
 
 class Effects(Case):
+    def look(self, painted, told, name="s01"):
+        """(what is wrong, what is left to the eye) in a picture of one plan, held against another."""
+        _, lay, cast = staged.fresh()
+        cast["hero"]["key"] = [{**colour, "value": [0.6, 1]} for colour in cast["hero"]["key"]]  # a shadow is too dark for it
+        frame, file = staged.frame_of(told, name), self.ep / "painted.jpg"
+        view.rough(self.show, lay, painted, frame, file)
+        return scale.in_one(self.show, lay, told, cast, frame, file.relative_to(self.show))
+
+    def test_whoever_stands_in_a_dome_or_a_shadow_is_left_to_the_eye(self):
+        """Gold light turns a blue boy green, and a shadow turns him black: nobody's size can be read off their colour there."""
+        bare = staged.fresh()[0]
+        for effect in ({"shape": "dome", "size": 1.7, "colour": "#ffd27a"}, {"shape": "shade", "size": 1.7, "flat": 0.9}):
+            plan = staged.fresh()[0]
+            plan["beats"][0]["effects"] = [{"what": "the veil", "at": "hero", **effect}]
+            wrong, by_eye = self.look(plan, plan)
+            self.assertEqual(wrong, [], effect)
+            self.expect(by_eye, "s01 start: the hero: in the veil colours change, so judge them by eye")
+        self.expect(self.look(plan, bare)[0], "the hero is")  # the same picture, but nobody said that there is a shadow
+        self.assertEqual(self.look(bare, bare), ([], []))
+
+    def test_what_is_left_of_someone_is_not_them(self):
+        """A monster that burst leaves a cloak in its own colour, and nobody knows where the painter will put it."""
+        painted, told = staged.fresh()[0], staged.fresh()[0]
+        cloak = {"what": "the cloak it left", "shape": "beam", "size": 1.2, "colour": "#7a52b8", "of": "giant"}
+        for plan, x, z in ((painted, -0.5, 3), (told, 2, 0.4)):
+            plan["beats"][3]["who"]["giant"] = {"hidden": "burst like a bubble", "shown": "b3"}
+            plan["beats"][3]["effects"] = [{**cloak, "from": [x, 10, z], "to": [x + 1.5, 10, z]}]
+        wrong, by_eye = self.look(painted, told, "s03_end")
+        self.assertEqual(wrong, [])
+        self.expect(by_eye, "s03 end: the giant: the cloak it left may have their colours, so judge them by eye")
+        del told["beats"][3]["effects"][0]["of"]
+        self.expect(self.look(painted, told, "s03_end")[0], "the giant shows, but b4 says they are hidden: burst like a bubble")
+
+    def test_a_dome_that_springs_up_in_a_take_makes_nobody_disappear(self):
+        file = staged.film(self.show, self.ep, "s01", "dome", seconds=3.4, people={"hero": "hue=h=120:enable='gt(t,1.8)'"})
+        self.expect(scale.take(self.show, self.ep, "s01", file, (1, 2.5)), "the hero disappears at")
+        plan = staged.fresh()[0]
+        plan["beats"][1]["effects"] = [{"what": "the dome", "shape": "dome", "at": "hero", "size": 1.7, "colour": "#ffd27a"}]
+        staged.write(self.ep, episode=plan)
+        self.assertEqual(scale.take(self.show, self.ep, "s01", file, (1, 2.5)), [])
+        self.expect(scale.by_eye(self.show, self.ep, "s01"), "s01 end: the hero, the child: in the dome colours change, so judge them by eye")
+        self.assertEqual(scale.by_eye(self.show, self.ep, "s03"), [])
+
     def test_a_beam_in_the_heros_colour_is_no_part_of_him(self):
         plan, lay, cast = staged.fresh()
         plan["beats"][0]["effects"] = [{"what": "the beam", "shape": "beam", "from": [-1.0, 10, 1], "to": "giant", "size": 1.4, "colour": "#3f7fd8"}]

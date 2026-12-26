@@ -17,8 +17,50 @@ Watch every cut at full speed, not just each shot on its own.
   twelve. Name it as the plan's `fight`, and `tools/episode.py check` finds the shots that leave it out.
 - **A move that carries across a cut keeps the same direction, speed and arc. If that doesn't work, make it one
   shot.** A leap filmed as two shots hung at the roof's edge, then came in from the side on the ground.
-- **Someone who is grabbed or swallowed is either fully hidden or fully visible, never half in.** End one shot on the
-  last frame where they can be seen whole, and start the next with the mouth already shut: the cut is the bite.
+- **Someone who is grabbed or swallowed is either fully hidden or fully visible, never half in.** But don't hide the bite in
+  the cut: in the second test that looked as if he had vanished. Show it in a quick close-up of its own, which starts with him
+  whole between the open jaws and ends with them shut.
+
+## Stills first, then motion
+
+From Harsh's review of a second fight test (25 Dec). The story now read; it still looked made by a machine. Every fault had
+one cause: each shot was made in one step, from words and a sheet, so nothing held where everyone was, how big they were, or
+how one shot ended and the next began. SPEC.md ("Stages") is the cure, and these are the faults it is for.
+
+- **Show the place first.** The film opened on the monster about to land, with the hero nowhere in sight. The next shot had
+  him on a roof, as if it were another scene. One wide picture has to hold them all, or something must tie the two views
+  together, such as a shadow that passes over both.
+- **Fix sizes in metres, not in words.** The hero changed size from shot to shot, and after one cut he was as big as a hut.
+- **Show the moment they touch.** He vanished in a puff of dust, and nobody saw the bite. Dust or a cut may hide what comes
+  after the contact, never the contact.
+- **A somersault in the air looked unreal.** Split such a move: a burst of light, a cut inside the flash, and then he lands.
+  The eye fills in the rest. (Still to be proved in a finished film.)
+- **A face asked for in words is made up.** "Surprised" turned a menacing monster into a comic bird, halfway through a shot.
+  Draw every face on a sheet first, and say what must not change: the shape of the head, the colour of the eyes.
+- **Watch what everyone else is doing.** The hero smiled while children were being attacked, and stood idle just before he
+  was eaten. Give everyone a face and a pose in every beat. The next plan still had him smile, with the monster at his back:
+  `tools/episode.py check` finds a smile now, but not someone who stands idle.
+- **Say where each prop is, in every beat.** A flute wandered between his hand and his belt.
+- **A take slows down at its end.** Ten cuts of eleven landed on an almost still picture, so the film kept stopping and
+  starting. Film a second more at both ends, and never use the last one.
+- **Every take comes with another sound.** The level jumped by 3 dB or more at six cuts of eleven. Leave that sound out, and
+  lay one bed under the whole film.
+
+## Checking pictures by script
+
+- **Compare shapes, not colours, to find a cut.** Two shots of one place share their colours, and a white flash changes every
+  colour and no shape. (25 Dec)
+- **Compare with what the layout shows, not with a number.** A check for "red eyes" asked for six red points. The comic bird
+  had eight: a red speck in each white eye. The approved layout showed 1,451 there. (25 Dec)
+- **Try a check on the film that went wrong.** That one passed its own tests, and let through the very picture it was built
+  for. (25 Dec)
+- **A plan can claim what its picture doesn't show.** Two shots of a layout said that the threat was there, by its beam or its
+  feathers, and neither was drawn. The check had only read the words. Where there is a picture, check the picture. (25 Dec)
+- **Try it on pictures that are right, too.** On a layout's own rough frames the size check called eight things wrong: a golden
+  dome and a shadow change everyone's colours, and loose feathers look like the bird they came from. Such people are listed
+  for the eye now. (26 Dec)
+- **Measure one colour that nobody else has.** Someone whose colour is also the grass's, or who is hidden behind others,
+  can't be measured. Let the check say so, and look at those by eye. (25 Dec)
 
 ## Stills (the image model)
 
@@ -51,6 +93,9 @@ Watch every cut at full speed, not just each shot on its own.
 - **Edit one view at a time.** An edit asked of a whole sheet came back unchanged.
 - **A prompt that mentions the forehead puts a mark on it,** even to say it is bare. Leave the word out, and zoom in
   on every new face. (25 Dec)
+- **Name only what the picture shows.** Someone who has gone indoors, a door that isn't in the view, "no dust": each is a
+  word that asks for the thing. Asked for a face that was out of the picture, the model moved the camera until it had one.
+  (25 Dec)
 
 ## Shots (the video model)
 
@@ -85,7 +130,8 @@ Watch every cut at full speed, not just each shot on its own.
   of sight inside does the door shut" is an order; "they run in and the door shuts" is not. (25 Dec)
 - **A blow slows down before it lands.** Measured, a striking head was fastest almost half a second before it came
   to rest. Leave out frames towards the end, so that it is fastest where it hits. (25 Dec)
-- **A quick snap and a cloud of dust** tell that someone was swallowed better than showing it slowly. (25 Dec)
+- **A quick snap** tells that someone was swallowed better than showing it slowly. But the jaws have to be seen closing on
+  him: a cloud of dust in place of that moment looked as if he had vanished. (25 Dec)
 - **Compare the last frame with the first.** A face gained a painted mark half a second in. In flat
   colours a slip like that can be painted out frame by frame for nothing, and a smeared in-between frame
   can be replaced by its neighbour. (24 Dec)
@@ -135,7 +181,7 @@ Watch every cut at full speed, not just each shot on its own.
 
 ## Working
 
-- **Two or three takes at most.** If a shot fails twice, rewrite the shot, not the prompt.
+- **Two to four takes.** If a shot fails twice, rewrite the shot, not the prompt.
 - **Try at low resolution, finish at 1080p**, and only for shots that made the rough cut.
 - **Check every cut as well as every shot.** Two good shots of the same room jumped: a child lay on the bed
   facing us, then sat with their back to us. Plan where each person is and which way they face from one

@@ -82,6 +82,23 @@ class PlantedFaults(Case):
         self.lay["people"]["hero"]["tall"] = 0.4
         self.expect("s01 start: hero is only 5% of the picture's height, too small to see on a phone")
 
+    def test_something_of_the_threat_is_in_a_picture_of_every_shot_of_a_fight(self):
+        """A plan said "its dark beam, straining against his", and the picture had no beam in it."""
+        shot, beat = self.plan["shots"][1], self.plan["beats"][2]
+        self.yard["cameras"]["tight"] = {"crop": "main", "zoom": 4, "centre": [0.32, 0.77]}
+        self.yard["spots"]["in front of the gate"] = [9, 12]
+        shot.update(cast=["hero"], camera="tight", threat_seen="its shadow falls over him")
+        words = "s02: it should show 'its shadow falls over him', but nothing of the giant is in either of its pictures"
+        self.expect(words)
+        beat["effects"] = [{"what": "its shadow", "shape": "shade", "at": [9, 12], "size": 2, "colour": "#000000", "of": "giant"}]
+        self.expect(words)  # drawn, but out of the picture
+        beat["effects"][0].update(at=[-9, 30], size=1)
+        self.expect(words)  # in the picture, but a speck
+        beat["effects"][0].update(at="by the door", size=2)
+        self.assertEqual([line for line in layout.problems(self.show, self.lay, self.plan, self.cast) if "either of its pictures" in line], [])
+        beat["effects"][0].pop("of")  # a shadow of nobody's
+        self.expect(words)
+
     def test_each_side_of_a_fight_keeps_its_side(self):
         self.yard["spots"]["by the door"] = [4, 10]
         self.expect("s01 start: hero belongs on the left of giant, and is on the right")
@@ -235,6 +252,24 @@ class Pages(Case):
         self.assertEqual(page.count("data:image/jpeg"), 6)
         self.assertLess(page.index("The giant reaches for the hero."), page.index("Closer: he ducks."))
         self.assertIn("Cut: the same moment, seen another way.", page)
+        self.assertIn("The automatic checks pass", page)
+        self.assertNotIn("Judge these by eye", page)
+
+    def test_the_keyframe_board_says_what_both_checks_found_and_what_they_cannot_measure(self):
+        self.cast["child"].pop("key")
+        self.cast["child"]["unkeyed"] = "their coat is the colour of the wall"
+        staged.write(self.show, cast={"cast": list(self.cast.values())})
+        staged.figure(self.show / "cast" / "giant_dull.png", (330, 660), "#7a52b8", eyes="#101010")
+
+        def spoil(name, _, lay):
+            lay["people"]["giant"]["poses"]["stand"]["file"] = "cast/giant_dull.png"
+            return name == "s03_end"
+        staged.picked(self.show, self.ep, spoil)
+        page = board.keyframe_board(self.show, self.ep)
+        self.assertNotIn("The automatic checks pass", page)
+        self.assertIn("s03 end: the giant has lost the red eyes", page)
+        eye = page.index("Judge these by eye")
+        self.assertIn("the child can&#x27;t be measured: their coat is the colour of the wall", page[eye:])
 
 
 if __name__ == "__main__":

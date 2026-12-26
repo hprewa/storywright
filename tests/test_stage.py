@@ -4,14 +4,18 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
+import cuts  # noqa: E402
 import fingerprints  # noqa: E402
 import images  # noqa: E402
+import scale  # noqa: E402
 import shots  # noqa: E402
 import stage  # noqa: E402
 import staged  # noqa: E402
+import takes  # noqa: E402
 
 DAY = "2026-01-05"
 
@@ -150,6 +154,31 @@ class Fingerprints(unittest.TestCase):
         self.assertIn("  3 x motion, settle: in 3 places", report[0])
         self.assertIn("keeps coming back", report[0])
         self.assertNotIn("keeps coming back", report[2])
+
+    def test_work_still_to_do_is_no_failure(self):
+        lines = ["s01 start: no picked still yet", "s02 end: the hero is 30% bigger than the size the lineup gives them there"]
+        self.assertEqual(fingerprints.log(self.ep, "keyframes", "scale", lines), 1)
+        self.assertEqual([f["shot"] for f in fingerprints.read(self.ep)], ["s02"])
+
+    def test_a_fault_that_is_still_there_in_the_next_film_counts_again(self):
+        line = "s02: the sound jumps +5.0 dB at the cut to it, at 1.50 s"
+        for name, new in (("v1", 1), ("v1", 0), ("v2", 1)):
+            self.assertEqual(fingerprints.log(self.ep, "sound", "jump", [line], f"out/{name}.mp4", today=DAY), new)
+        self.assertEqual([f["file"] for f in fingerprints.read(self.ep)], ["v1.mp4", "v2.mp4"])
+
+    def test_the_checks_log_what_they_find_without_waiting_for_the_gate(self):
+        show, ep, wrong = str(self.show), str(self.ep), ["s02: something is wrong with it"]
+        for tool, asked, gives, args, logged in (
+                (takes, "side_by_side", [{"settle": wrong, "smear": []}], ["check", show, ep, "s02", "a.mp4"], [("motion", "settle")]),
+                (takes, "picked", {"picked": ["s01: no picked take yet"], "smear": wrong}, ["picked", show, ep], [("motion", "smear")]),
+                (takes, "colours_of_stills", wrong, ["stills", show, ep], [("keyframes", "colour")]),
+                (scale, "seen", (wrong, []), ["stills", show, ep], [("keyframes", "scale")]),
+                (cuts, "checks", {"cuts": wrong, "settle": wrong, "jump": wrong}, ["v1.mp4", ep],
+                 [("edit", "cuts"), ("edit", "settle"), ("sound", "jump")])):
+            with self.subTest(asked), mock.patch.object(tool, asked, return_value=gives):
+                self.assertEqual(tool.main([tool.__name__, *args]), 1)
+                self.assertEqual([(f["stage"], f["check"]) for f in fingerprints.read(self.ep)], logged)
+                (self.ep / "fingerprints.jsonl").unlink()
 
     def test_a_show_without_failures_says_so(self):
         self.assertEqual(fingerprints.report(self.show), ["no failed checks logged"])

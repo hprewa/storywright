@@ -1,6 +1,6 @@
 ---
 name: audio
-description: "Make an episode's sound: the narration in every language, the music bed and the effects, mixed so a new language only needs a new voice track. Use once the script is approved, alongside the shots."
+description: "Make an episode's sound: the narration in every language, the music, and an effect on every contact, built as one continuous track under the whole film, so that a new language only needs a new voice track. Use for the voices once the script is approved, and for the sound stage once the cut is."
 ---
 
 # Audio
@@ -13,6 +13,19 @@ shared by every language; captions per language.
 for the timed scripts and captions; `tools/voices.py` and `tools/music.py` on the API route; the mix is
 `tools/assemble.py`.
 **Approved by:** Harsh, by listening to each language's narration before the mix.
+
+## The sound stage
+
+In an episode made in stages the sound is built once the cut is approved, as one track that runs under all of it. The takes'
+own sound is not used at all: every take comes with another one, and the film jumped at every cut.
+
+- **A bed under everything:** the place itself (wind, water, birds), running on over every cut (`beds` in the plan).
+- **The music,** made for the length and the turns of the approved cut.
+- **An effect on every contact,** on the frame where it lands (the shot's `sounds`). The check names any contact nobody hears.
+- **The voices** on top.
+- **Check:** `python3 tools/cuts.py FILM.mp4 EPISODE_DIR` finds every cut where the level jumps by 3 dB or more. Carry a sound
+  over the cut, or bring the next one in earlier. If a jump is meant (silence after a slam), say why in the shot's `jump`.
+- **Approved by:** Harsh, on the film with its sound: `tools/stage.py approve ... sound "his words" FILM.mp4`.
 
 ## Routes
 
@@ -48,9 +61,9 @@ A game takes the first two as they are and plays them together: `tools/gamefiles
    pronunciation notes, not by changing the words.
 4. **Music.** A licensed bed: generated (a music model) or from a library that allows it on the
    platform. Record its source and licence in `takes.json`.
-5. **Effects.** Keep the takes' own ambience, and add effects where a shot is silent or a blow needs weight. Find the
-   frame where the blow lands, and place the effect on it in the plan (the shot's `sounds`: a file, when it starts,
-   how loud). They come from a CC0 library, or are made from noise and tones with a few lines of code.
+5. **Effects.** Find the frame where a blow lands, and place the effect on it in the plan (the shot's `sounds`: a file, when
+   it starts, how loud). They come from a CC0 library, or are made from noise and tones with a few lines of code. (An
+   episode made without stages keeps its takes' own ambience, with effects where a shot is silent or a blow needs weight.)
 6. **Mix:** narration on top, the music ducked under it, the whole episode near -14 LUFS. The music sits low, for a
    narrator; a film without one sets `music_mix` in the plan. Measure the takes, the effects and the music apart:
    a loud take can bury the music where it matters most.

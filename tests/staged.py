@@ -109,8 +109,9 @@ def save(layer, path):
                     "-frames:v", "1", "-update", "1", str(path)], input=bytes(layer.data), check=True)
 
 
-def figure(path, size, skin, clothes=None, eyes="#101010", bend=0):
-    """A person out of ovals: a head with eyes, a striped body, two legs, an arm that points left or right."""
+def figure(path, size, skin, clothes=None, eyes="#101010", bend=0, iris=None):
+    """A person out of ovals: a head with eyes (an iris of another colour in them, if asked), a striped body, two legs, an
+    arm that points left or right."""
     layer = view.Layer(size)
     dark = "#{:02x}{:02x}{:02x}".format(*(round(c * 0.62) for c in view.rgb(skin)))
     left = 0.3 if bend else 0.5
@@ -125,7 +126,8 @@ def figure(path, size, skin, clothes=None, eyes="#101010", bend=0):
     if clothes:
         layer.shape([(0.26, 0.54), (0.74, 0.54), (0.78, 0.72), (0.22, 0.72)], clothes)
     for x in (-0.09, 0.07):
-        layer.oval(left + x * min(1, size[1] / size[0] / 2), 0.12, 0.09 * min(1, size[1] / size[0] / 2), 0.05, eyes)
+        for share, colour in ((1, eyes), (0.36, iris)) if iris else ((1, eyes),):
+            layer.oval(left + x * min(1, size[1] / size[0] / 2), 0.12, 0.09 * share * min(1, size[1] / size[0] / 2), 0.05 * share, colour)
     save(layer, path)
 
 

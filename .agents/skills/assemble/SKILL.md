@@ -1,9 +1,25 @@
 ---
 name: assemble
-description: "Cut the picked takes into the episode with narration, music and captions, plus Shorts crops and a game's files. Use once every shot has a pick."
+description: "Time the approved stills into an animatic, to see whether the story reads before it is filmed; then cut the picked takes into the episode with narration, music and captions, plus Shorts crops and a game's files. Use once the keyframes are approved, and again once every shot has a pick."
 ---
 
 # Assemble
+
+This skill has two stages of an episode: the animatic, before anything is filmed, and the edit.
+
+## The animatic
+
+**In:** the approved keyframes, and temporary sound: a bed, rough effects, a scratch reading of the lines. None of it is kept.
+**Made by:** `python3 tools/animatic.py SHOW_DIR EPISODE_DIR LANG OUT.mp4`. Each still gets half of its shot. What has no sound
+yet is listed, and an unrecorded line is written in the picture.
+**Approved by:** Harsh, by watching it at full speed: `tools/stage.py approve ... animatic "his words" OUT.mp4`.
+
+1. Watch it once, at full speed, before looking at anything else. If the story doesn't read as stills, video won't fix it.
+2. Do the retell test here: someone who doesn't know the story watches it once, and tells it back. Whatever they miss or get
+   wrong is a fault of the beats or the keyframes. (Its exact form belongs to the craft checks, which aren't in this repo yet.)
+3. Change lengths and order now, while they cost nothing: the takes are filmed to these times. A new still goes back a stage.
+
+## The edit
 
 **In:** `episode.json`, `takes.json`, the recorded narration, and a music bed the show may use.
 **Out:** a 16:9 master, captions (SRT from the narration), and 9:16 Shorts of 30 to 60 seconds.
@@ -18,13 +34,14 @@ A game's files: `python3 tools/gamefiles.py SHOW_DIR EPISODE_DIR OUT_DIR LANG [L
 and a file that phones play.
 **Approved by:** Harsh, on the master and each Short.
 
-## Steps
+### Steps
 
-1. Trim each pick to its shot's length, skipping the hold at the start of the take.
+1. Trim each pick to its shot's length. Skip the hold at the start of a take, and never use its last second.
 2. Lay the shots in order, and choose how each one comes in (`"transition"` in the plan). Cut straight on
    action, inside a scene. Between scenes or times, use a `dissolve` (half a second; a second for night into
    day). Turn a `page` between pages of a book, or where the same person is in both pictures: a dissolve
-   shows two of them. Use a `dip` to black where someone changes place, and before a title. The scenes'
+   shows two of them. Use a `dip` to black where someone changes place, and before a title. Use a `flash` of white for
+   a move no model can do: a burst of light, and in it the cut to the landing. The scenes'
    sounds overlap at every cut without asking.
 3. Lay the narration, then the music under it, lowered while the voice speaks.
 4. Add the title and any cards (the shots marked `"made_in": "edit"`).
@@ -35,8 +52,11 @@ and a file that phones play.
    place and face the same way, and a move that goes on must keep its direction, speed and arc. If not, take a
    shot out, put another scene between, or film the move as one shot. A fight must also pass the five checks in
    "Story across the cuts" (`LESSONS.md`).
-7. Run the checks, then send Harsh the files.
-8. For a game, once the cut is approved, make its files in every language it has, with ffmpeg 8 or newer.
+7. Run `python3 tools/cuts.py FILM.mp4 EPISODE_DIR`. It names every cut that lands on a picture that has almost stopped, that
+   nobody can see, or that the plan doesn't have, and every jump in the sound. Cut on the move: leave the settling frames
+   out. A shot that is meant to end still says why (`holds`). The edit is approved before its sound is built (skill `audio`).
+8. Run the checks, then send Harsh the files.
+9. For a game, once the cut is approved, make its files in every language it has, with ffmpeg 8 or newer.
    Play them in the engine itself, in the kind of build players get, before handing them over (see "In a
    Godot game").
 

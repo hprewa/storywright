@@ -10,7 +10,7 @@ picks, stills and ends) in the order the viewer sees them, and says how each sho
 
 What only the person can decide goes at the top: "ask" in layout.json, a list of questions. So does "answers": what
 they asked for, and which shot shows it ({"Same size": "shot 11, after he is thrown out"}). The page also says what the
-automatic checks found, so nothing is approved over a fault nobody mentioned.
+automatic checks found, and what they can't measure, so nothing is approved over a fault nobody mentioned.
 """
 
 import base64
@@ -25,6 +25,7 @@ import images  # noqa: E402
 import layout  # noqa: E402
 import scale  # noqa: E402
 import setmap  # noqa: E402
+import takes  # noqa: E402
 from images import Refused  # noqa: E402
 
 STYLE = """
@@ -163,6 +164,12 @@ def verdict(found, fine):
         f"<li>{escape(line)}</li>" for line in found) + "</ul>"
 
 
+def by_eye(lines):
+    """What no check can measure, so that whoever looks at the page knows where to look."""
+    return "<p>Judge these by eye: the checks can't measure them.</p><ul>" + "".join(
+        f"<li>{escape(line)}</li>" for line in lines) + "</ul>" if lines else ""
+
+
 def page(title, body):
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,'
             f'initial-scale=1"><title>{escape(title)}</title><style>{STYLE}</style></head><body><main>' + "\n".join(body)
@@ -209,15 +216,16 @@ def layout_pack(show, ep):
 def keyframe_board(show, ep):
     show, ep = Path(show), Path(ep)
     lay, plan, _ = layout.opened(show, ep)
-    takes = images.load_takes(ep)
-    files = {(f["shot"], f["which"]): images.keyframe(takes, f) for f in beats.frames(plan)}
+    picks = images.load_takes(ep)
+    files = {(f["shot"], f["which"]): images.keyframe(picks, f) for f in beats.frames(plan)}
     missing = [f"{shot} {which}" for (shot, which), file in files.items() if not file or not (show / file).is_file()]
     if missing:
         raise Refused(f"no picked still yet for: {', '.join(missing)}")
-    title = f"{plan['title']}: the keyframes"
+    title, (found, unsure) = f"{plan['title']}: the keyframes", scale.seen(show, ep)
     body = [f"<h1>{escape(title)}</h1>", '<p class="soft">The start and end of every shot, in the order you will see them. If the story '
             "doesn't read here, video won't fix it.</p>", *asked(lay),
-            verdict(scale.stills(show, ep), "The automatic checks pass: everyone who should be there is, at the size the lineup gives them."),
+            verdict(found + takes.colours_of_stills(show, ep), "The automatic checks pass: everyone who should be there is, at the size "
+                    "the lineup gives them, in the colours of their sheet."), by_eye(unsure),
             *shot_cards(plan, lambda f: show / files[(f["shot"], f["which"])])]
     return page(title, body)
 

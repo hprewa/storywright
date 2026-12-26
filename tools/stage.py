@@ -151,9 +151,7 @@ def checks(show, ep, stage, file=None):
 def check(show, ep, stage, file=None):
     """Run a stage's checks and log what failed. Returns the lines."""
     import fingerprints
-    found = checks(show, ep, stage, file)
-    for name, lines in found.items():
-        fingerprints.log(ep, stage, name, lines)
+    found = fingerprints.logged(ep, stage, checks(show, ep, stage, file), file)
     return [line for lines in found.values() for line in lines]
 
 

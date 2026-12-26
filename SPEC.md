@@ -20,25 +20,61 @@ lives in its own private repo.
 ## The pipeline
 
 ```
-idea → story (episode.json) → cast (reference sheets) → shots (stills + video prompts)
-     → Flow, by hand → intake (takes checked, picks made)
-     → audio (narration per language, music, effects) → assemble (the cut, the mix)
+idea → beats (the script and the plan) → layout (the map, the sizes, every shot in rough) → keyframes (start and end stills)
+     → animatic (the stills in time) → motion (takes between the stills) → edit (the cut) → sound → final review
      → publish (YouTube episode + Shorts, with a sound track per language)
 ```
 
-Every arrow is a file. `episode.json` is the plan for one episode: its shots, their length,
-their prompts, their narration and who appears in each. `takes.json` records every take that came
-back from Flow, its model and version, and which one was picked.
+Every arrow is a file, and a gate ("Stages", below). `episode.json` is the plan for one episode: its beats, its shots, their
+length, their narration and who appears in each. `layout.json` says where everyone is and how big. `takes.json` records every
+still and take that came back, its model and version, and which one was picked. `production.json` keeps every approval.
+
+## Stages
+
+A shot made in one step, from words and a character sheet, leaves the model to decide where everyone is, how big they are, and
+how the shot ends. It decides afresh each time, so people change size, vanish and swap places between shots, however good each
+shot is. So an episode is settled in stills first, and moved afterwards.
+
+Every stage ends at a gate: its automatic checks pass, then Harsh approves. `tools/stage.py` keeps the order, runs the checks,
+and records each approval with its date, his words, and a seal of what was approved. If that changes later, the approval no
+longer holds. The tools that spend money refuse to run ahead of a gate.
+
+| Stage | What is made | Checked by | Approved on |
+| --- | --- | --- | --- |
+| 1. beats | the script, and in the plan every moment a picture must show: who is where, facing what, in which pose, with which face, holding what; who is out of sight and where; the light; the state of things | `tools/episode.py check` (`tools/beats.py`) | the script |
+| 2. layout | the place in metres (a map from above, the cameras, everyone's height), a sheet for every face and pose, a rough frame for the start and end of every shot, the continuity sheet | `tools/layout.py check` | the layout pack (`tools/board.py layout`) |
+| 3. keyframes | a painted start still for every shot, and an end still wherever the ending matters, made from the rough frames and the sheets (`tools/keyframes.py`) | `tools/scale.py stills`, `tools/takes.py stills` | the board (`tools/board.py keyframes`) |
+| 4. animatic | the stills in time, with temporary voice, music and effects | `tools/animatic.py` | the film, watched at full speed |
+| 5. motion | two to four takes of every shot, from its start still to its end still | `tools/takes.py` | the picks |
+| 6. edit | the cut: on the move, without the settling frames, a flash over what no model can move | `tools/cuts.py` | the cut |
+| 7. sound | one continuous track: a bed, the music, an effect on every contact, the voices | `tools/cuts.py`, `tools/assemble.py` | the cut with its sound |
+| 8. final | the finished film, held against the pass bar of its brief | all of the above, on the finished file | the film |
+
+- **What the checks see.** That everyone is placed, on their own side, in the picture and as big as the lineup says; that
+  nobody vanishes, and every contact is on a picture; that sizes, colours and marks hold in stills and takes; that a take
+  still moves where it is cut, and nothing in it melts; that every cut can be seen, and the sound doesn't jump by 3 dB at any.
+- **What they don't see.** Whether the acting is right, a foot slides, a move looks real, or a stranger can follow the story.
+  A check that can't measure something says so, and the page to approve lists it.
+- **Contact is always on a picture,** and nobody leaves without a picture that shows where they went.
+- **What the model can't do** (flips, tumbles, two who grapple) is acted out by a person for it to copy, or hidden in a cut or
+  a flash. The plan has to say which.
+- **Every failed check is logged** (`tools/fingerprints.py`) with its stage, its name, the shot and what failed, also when the
+  take it failed on is thrown away. What comes back three times becomes a lesson, and then a check a stage earlier.
+- **Cost.** Two stills a shot, plus retries: about $5 to $15 for each minute of film by API, or the same pictures by hand on a
+  subscription. They should save more than that in takes, since a fault seen in a still is never filmed.
+- **Still to come:** the craft checks (among them the retell test) and the reference profile that the final review compares
+  with. They were written elsewhere and aren't in this repo yet; the places for them are marked.
+- An episode made before there were stages has no entry in `production.json`, and works as it did.
 
 ## How it stays cheap
 
 - Quality bar: the same faces and voice in every shot, and a clear story. Not studio polish.
-- Plan in text first; a shot only gets made once its still is approved.
+- Plan in text first, then in rough frames that cost nothing, then in stills. A shot is only filmed between approved stills.
 - Try at low resolution (360p or 720p), make finals at 1080p, and only for shots in the cut.
 - Narration is a separate track, never the video model's voice, so it never changes.
 - Every language shares the same picture. No lip-sync and no words in the picture, so a new
   language is a translation, a narration track and captions: a few pence, not new shots.
-- 2 to 3 takes per shot at most. If a shot fails twice, rewrite the shot, not the prompt.
+- 2 to 4 takes per shot. If a shot fails twice, rewrite the shot, not the prompt.
 
 ## Two routes, chosen by budget
 
@@ -81,7 +117,9 @@ Each part has "done when" criteria. "Looks fine" does not move it forward.
 - Shots are 8 s or less; narration fits its shot (2.5 words a second at most); the total is
   within 10% of the target.
 - A plan with a fight or a chase names it (`fight`: the threat, the first and the last shot). The threat is there
-  from the first shot, and in every shot after it: itself, or something of it, such as its shadow.
+  from the first shot, and in every shot after it: itself, or something of it, such as its shadow. In an episode made in
+  stages, the layout's check looks for it in the rough frames, not only in the plan's words.
+- An episode made in stages has its beats in the plan ("Stages"), and the check holds them across every cut.
 - **Done when:** a first episode of a real show passes the check and Harsh approves its script.
 
 ### Part 2: cast
@@ -92,15 +130,18 @@ Each part has "done when" criteria. "Looks fine" does not move it forward.
   look has entries and sheets of its own, made from the first look's sheets. An entry can carry its own words
   and pictures (`sheet_prompt`, `sheet_refs`), and a place that shots must match can have a sheet too.
 - By hand, `tools/cards.py --sheets` writes a card for every sheet the episode still needs.
+- Every face and pose the beats name is drawn on a sheet before a picture needs it. No model is asked to invent one.
+- Each character has a key colour, by which `tools/scale.py` measures them, or a note that says why they can't have one.
 - **Done when:** Harsh approves every sheet the first episode needs, and the check finds every
   cast member a shot names.
 
 ### Part 3: shots (hand route first)
-- Skill `shots`: a start still per shot, then the video prompt. Prompt cards (`tools/cards.py`)
-  say for each shot what to attach, what to paste, the settings, and the file name to save the
-  download as.
-- Skill `intake`: takes come back named by shot (`s03_take2.mp4`); a tool checks each one's
-  length, frame rate and size against the plan, and makes a contact sheet to pick from.
+- Skills `layout`, `keyframes` and `shots`: the stages from the map to the takes ("Stages"). On both routes the request is
+  written by a tool from the approved work. By hand, `tools/cards.py --keyframes` and `--motion` say for each picture and take
+  what to attach, what to paste, the settings, and the file name to save the download as.
+- Skill `intake`: stills and takes come back named by shot (`s03_take2.mp4`); tools check each one against the plan, the
+  stills and the sheets, and put the take with the fewest faults first. Still to come: a contact sheet to pick from.
+- An episode without stages has a start still per shot, then its video prompt (`tools/cards.py`).
 - **Done when:** every shot of the first episode has a picked take, recorded in `takes.json`
   with its model and version.
 
@@ -114,7 +155,7 @@ Each part has "done when" criteria. "Looks fine" does not move it forward.
 
 ### Part 4: assemble
 - Skill `assemble`: ffmpeg cut from `episode.json` and `takes.json`: trims, the transitions the
-  plan asks for (dissolve, page turn, dip to black), scene sound that overlaps at every cut, the
+  plan asks for (dissolve, page turn, dip to black, a flash of white), scene sound that overlaps at every cut, the
   narration track, a music bed ducked under the voice, captions from the narration, a 16:9 master
   and a 9:16 crop for Shorts.
 - For a film that plays inside a game (`tools/gamefiles.py`): the picture with its effects and no narration,

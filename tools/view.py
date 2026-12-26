@@ -296,6 +296,12 @@ def drawn_effect(effect, place, view, people, size=SIZE):
     return layer, 10
 
 
+def shows(effect, place, view, people):
+    """How much of the picture an effect covers, as a share of it."""
+    alpha = drawn_effect(effect, place, view, people, size=(320, 180))[0].data[3::4]
+    return 1 - alpha.count(0) / len(alpha)
+
+
 def opened(view, place, beat, size=SIZE):
     """The doors that stand open in this beat ("state": {"door": "open"}, for the door with that "id"), as dark holes."""
     layer = Layer(size)

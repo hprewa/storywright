@@ -28,6 +28,9 @@ the next unchecked item.
     runs them on their subscription and brings the files back). Never switch a step to the API
     route, or raise a budget, without Harsh saying so.
 11. No one speaks on screen. Voices come from the audio step, off screen; no lip-sync.
+12. (Kept for the craft checks that the staged production builds on. They aren't in this repo yet.)
+13. An episode is made in stages, stills first (SPEC.md, "Stages"). Nothing is made ahead of its gate, an approval is only
+    ever recorded in Harsh's own words, and no picture or clip is made from words alone.
 
 ## Skills
 
@@ -36,12 +39,14 @@ reaches them through symlinks in `.claude/skills/`, and as a plugin through `.cl
 `tests/test_skills.py` checks both. Start with the director, which runs the others in order:
 
 - `.agents/skills/director/SKILL.md`: set up a show, or make its next episode, stage by stage
-- `.agents/skills/story/SKILL.md`: the script and the checked plan
-- `.agents/skills/cast/SKILL.md`: reference sheets for the characters, in each look a show has
-- `.agents/skills/shots/SKILL.md`: stills, then video, by hand or by API
+- `.agents/skills/story/SKILL.md`: the script and the checked plan, beat by beat
+- `.agents/skills/cast/SKILL.md`: reference sheets for the characters, their faces and poses, in each look a show has
+- `.agents/skills/layout/SKILL.md`: the map, everyone's size, every shot in rough, and the continuity sheet
+- `.agents/skills/keyframes/SKILL.md`: the start and end still of every shot, by hand or by API
+- `.agents/skills/shots/SKILL.md`: the motion between approved stills, by hand or by API
 - `.agents/skills/intake/SKILL.md`: check what came back and pick the takes
-- `.agents/skills/audio/SKILL.md`: narration per language, music, effects, the mix
-- `.agents/skills/assemble/SKILL.md`: the cut, captions, Shorts and a game's files
+- `.agents/skills/audio/SKILL.md`: narration per language, music, effects, and one continuous sound for the film
+- `.agents/skills/assemble/SKILL.md`: the animatic, the cut, captions, Shorts and a game's files
 - `.agents/skills/publish/SKILL.md`: the package per platform and language, and the metrics
 
 Each SKILL.md says what goes in, what comes out, which tool checks it, and what Harsh approves.

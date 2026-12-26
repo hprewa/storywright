@@ -8,7 +8,8 @@
   slows down. The part is the shot's trim in takes.json (picks, trims); without one, it starts a second in.
 - scale: everyone is there, at the size of the start and end stills (tools/scale.py).
 - colour: everyone keeps their colours. A take is held against its stills, a still against the sheets. Someone's
-  "marks" in cast.json are the small things that make them who they are, and must not get lost on the way:
+  "marks" in cast.json are the small things that make them who they are, and must not get lost on the way. In a still
+  there must be about as much of them as the layout shows at that distance; two red specks aren't red eyes:
 
       {"id": "giant", "key": {...}, "marks": {"red eyes": {"hue": [350, 372], "saturation": [0.7, 1], "value": [0.7, 1]}}}
 
@@ -31,9 +32,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import assemble  # noqa: E402
 import beats  # noqa: E402
 import cuts  # noqa: E402
+import fingerprints  # noqa: E402
 import images  # noqa: E402
 import layout  # noqa: E402
 import scale  # noqa: E402
+import view  # noqa: E402
 from images import Refused  # noqa: E402
 
 LEAD = 1.0  # seconds filmed before the beat and after it; the last of them is never used
@@ -216,6 +219,11 @@ def drift(now, then, times=1):
     return None
 
 
+def gone(now, meant):
+    """Is a mark lost, where so many points of it are meant to be seen? A speck that is left of it doesn't count."""
+    return meant >= MARK and now < max(MARK / 2, meant / 5)
+
+
 def colour(shot, file, looks, stills, names, part):
     """Do they keep the colours and the marks of their stills all the way through?"""
     out = []
@@ -224,7 +232,7 @@ def colour(shot, file, looks, stills, names, part):
     first, last = (round(p * STEP) for p in part)
     for who, name in names.items():
         known = [s[who] for s in stills if s.get(who)]
-        off, gone = 0, {}
+        off, lost_for = 0, {}
         for n, look in enumerate(looks[first:last + 1], first):
             now = look.get(who)
             if not now or not known:
@@ -235,8 +243,8 @@ def colour(shot, file, looks, stills, names, part):
                 out.append(f"{shot['id']}: {Path(file).name}: {name} turns {said[0]} from {(n - 1) / STEP:.1f} s")
             for mark in now["marks"]:
                 least = min(k["marks"].get(mark, 0) for k in known) if len(known) == len(stills) else 0
-                gone[mark] = gone.get(mark, 0) + 1 if least >= MARK and now["marks"][mark] < max(MARK / 2, least / 5) else 0
-                if gone[mark] == 2:
+                lost_for[mark] = lost_for.get(mark, 0) + 1 if gone(now["marks"][mark], least) else 0
+                if lost_for[mark] == 2:
                     out.append(f"{shot['id']}: {Path(file).name}: {name} loses the {mark} from {(n - 1) / STEP:.1f} s")
     return out
 
@@ -262,6 +270,7 @@ def checked(show, ep, sid, file):
     part = used(shot, takes, file, length)
     names = {who: lay["people"][who]["name"] for who in people}
     frames = [f for f in beats.frames(plan) if f["shot"] == sid]
+    known = {who: name for who, name in names.items() if not any(who in scale.doubtful(show, lay, plan, f) for f in frames)}
     marks, stills = marks_of(cast, people), []
     for frame in frames:
         still = images.keyframe(takes, frame)
@@ -269,7 +278,7 @@ def checked(show, ep, sid, file):
         stills += colours(still, people, marks) if still.is_file() else []
     return {"settle": settle(shot, file, cuts.movement(path), part, length),
             "scale": [f"{sid}: {Path(file).name}:{line.partition(':')[2]}" for line in scale.take(show, ep, sid, file, part)],
-            "colour": colour(shot, file, colours(path, people, marks, STEP), stills, names, part),
+            "colour": colour(shot, file, colours(path, people, marks, STEP), stills, known, part),
             "smear": smear(shot, file, detail(path, people), names, part)}
 
 
@@ -297,42 +306,49 @@ def picked(show, ep):
     return out
 
 
-def colours_of_stills(show, ep):
-    """What is wrong with the colours in the picked keyframes, against the sheets: as lines of text."""
-    show, out, sheets = Path(show), [], {}
-    lay, plan, cast = layout.opened(show, ep)
-    takes, by_id = images.load_takes(ep), {b["id"]: b for b in plan["beats"]}
-    shots = {s["id"]: s for s in plan["shots"]}
-    for frame in beats.frames(plan):
-        file, who_is = images.keyframe(takes, frame), by_id[frame["beat"]]["who"]
-        people = scale.keys(cast, set(who_is))
-        if frame["same"] or not people or not file or not (show / file).is_file() or shots[frame["shot"]].get("lit"):
+def in_still(show, ep, frame, file):
+    """What is wrong with the colours in one keyframe: they are held against the sheets, the marks against the layout, since
+    only the layout knows how much of an eye can be seen from that far away."""
+    out, (lay, plan, cast) = [], layout.opened(show, ep)
+    who_is = next(b for b in plan["beats"] if b["id"] == frame["beat"])["who"]
+    people = scale.keys(cast, set(who_is))
+    marks, doubt = marks_of(cast, people), scale.doubtful(show, lay, plan, frame)
+    looks = colours(show / file, people, marks)
+    for who, now in (looks[0] if looks else {}).items():
+        if not now or "hidden" in who_is[who] or who in doubt:
             continue
-        look = colours(show / file, people, marks_of(cast, people))[0]
-        for who, now in look.items():
-            face = cast[who].get("expressions", {}).get(who_is[who].get("face"))
-            if not now or not face:
-                continue
-            for picture in (cast[who]["sheet"], face):
-                if picture not in sheets:
-                    sheets[picture] = colours(show / picture, {who: people[who]}, marks_of(cast, [who]))[0][who]
-            called = f"{frame['shot']} {frame['which']}: {lay['people'][who]['name']}"
-            if sheets[cast[who]["sheet"]]:
-                said = drift(now["colour"], sheets[cast[who]["sheet"]]["colour"], LIGHT)
-                out += [f"{called} is {said} on the sheet"] if said else []
-            for mark, points in (sheets[face] or {"marks": {}})["marks"].items():
-                if points >= MARK and not now["marks"].get(mark, 0) >= MARK / 2:
-                    out.append(f"{called} has lost the {mark} that this face has on its sheet")
+        called = f"{frame['shot']} {frame['which']}: {lay['people'][who]['name']}"
+        sheet = colours(show / cast[who]["sheet"], {who: people[who]}, {})[0][who]
+        said = drift(now["colour"], sheet["colour"], LIGHT) if sheet else None
+        out += [f"{called} is {said} on the sheet"] if said else []
+        if now["marks"] and any(f["who"] == who and view.inside(f["box"]) > 0 for f in view.figures(show, lay, plan, frame)):
+            with tempfile.TemporaryDirectory() as tmp:
+                view.alone(show, lay, plan, frame, who, Path(tmp) / "alone.jpg")
+                meant = colours(Path(tmp) / "alone.jpg", {who: people[who]}, marks_of(cast, [who]))[0][who]
+            out += [f"{called} has lost the {mark} that the layout shows there" for mark, points in (meant or {"marks": {}})["marks"].items()
+                    if gone(now["marks"].get(mark, 0), points)]
     return out
 
 
+def colours_of_stills(show, ep):
+    """What is wrong with the colours in the picked keyframes, as lines of text."""
+    show, ep = Path(show), Path(ep)
+    _, plan, _ = layout.opened(show, ep)
+    takes, lit = images.load_takes(ep), {s["id"] for s in plan["shots"] if s.get("lit")}
+    files = [(f, images.keyframe(takes, f)) for f in beats.frames(plan) if not f["same"] and f["shot"] not in lit]
+    jobs = [(show, ep, frame, file) for frame, file in files if file and (show / file).is_file()]
+    with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+        return [line for lines in pool.map(in_still, *zip(*jobs)) for line in lines] if jobs else []
+
+
 def compared(show, ep, sid, files=None):
-    """[(file, lines)] for the takes of a shot, the one with the fewest faults first."""
+    """[(file, lines)] for the takes of a shot, the one with the fewest faults first. The faults go into the log."""
     made = [c["file"] for c in images.load_takes(ep)["calls"] if c["step"] == "shots" and c["id"] == sid and c.get("file")]
     files = list(files or [f for f in made if (Path(show) / f).is_file()])
     if not files:
         raise Refused(f"there is no take of {sid} yet")
-    found = [[f"{name}: {line}" for name, lines in one.items() for line in lines] for one in side_by_side(show, ep, [(sid, f) for f in files])]
+    found = [[f"{name}: {line}" for name, lines in fingerprints.logged(ep, "motion", one).items() for line in lines]
+             for one in side_by_side(show, ep, [(sid, f) for f in files])]
     return sorted(zip(files, found), key=lambda one: len(one[1]))
 
 
@@ -343,11 +359,13 @@ def main(argv):
             for file, lines in found:
                 print(f"{file}: " + ("ok" if not lines else f"{len(lines)} to look at"))
                 print("".join(f"  {line}\n" for line in lines), end="")
+            print("".join(f"by eye: {line}\n" for line in scale.by_eye(argv[2], argv[3], argv[4])), end="")
             return 1 if found[0][1] else 0
         if len(argv) == 4 and argv[1] == "picked":
-            lines = [f"{name}: {line}" for name, some in picked(argv[2], argv[3]).items() for line in some]
+            found = fingerprints.logged(argv[3], "motion", picked(argv[2], argv[3]))
+            lines = [f"{name}: {line}" for name, some in found.items() for line in some]
         elif len(argv) == 4 and argv[1] == "stills":
-            lines = colours_of_stills(argv[2], argv[3])
+            lines = fingerprints.logged(argv[3], "keyframes", {"colour": colours_of_stills(argv[2], argv[3])})["colour"]
         else:
             print("usage: takes.py check SHOW_DIR EPISODE_DIR SHOT_ID [FILE ...]\n       takes.py picked|stills SHOW_DIR EPISODE_DIR")
             return 2

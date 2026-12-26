@@ -8,7 +8,7 @@
     {
       "name": "storywright",
       "source": "./",
-      "description": "Make animated story videos with your coding agent, from chat, one checked stage at a time, by API or by hand on your own subscriptions."
+      "description": "Make animated story videos with your coding agent, from chat, one checked stage at a time, stills first and motion after, by API or by hand on your own subscriptions."
     }
   ]
 }

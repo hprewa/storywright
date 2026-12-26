@@ -20,7 +20,7 @@ image, and never retries by itself. It refuses to start when:
 - an attachment is missing.
 
 Every call is written to EPISODE_DIR/takes.json: step, id, file, model, version, cost. The file
-is named by try (cast/dadi_try1.png, EPISODE_DIR/stills/s01_try1.png), so nothing is overwritten.
+is named by try (cast/grandma_try1.png, EPISODE_DIR/stills/s01_try1.png), so nothing is overwritten.
 Several can run at once: the check of the budget and each write to takes.json are done under a lock.
 A cast entry may set "pose" (default "standing") and "sheet_note", which replaces the line that
 tells the model the attached character is someone else (for a younger version of them, say). It may

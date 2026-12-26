@@ -1,22 +1,26 @@
 ---
 name: intake
-description: "Check the stills and takes that came back, by hand or by API, against the plan, and record the picks in takes.json. Use when a batch of files arrives."
+description: "Check the stills and takes that came back, by hand or by API, against the plan and the sheets, and record the picks in takes.json. Use when a batch of files arrives."
 ---
 
 # Intake
 
-**In:** takes named `sNN_takeK.mp4`, and the episode's `episode.json`.
-**Out:** `takes.json` (every take: shot, file, length, frame rate, size, model and version, the
-problems found, and whether it was picked) and a contact sheet of frames per take to pick from.
-**Checked by:** a tool, built in Part 3 (SPEC.md); until then, ffprobe by hand.
+**In:** stills named `sNN_tryK` or `sNN_end_tryK` and takes named `sNN_takeK.mp4`, and the episode's `episode.json`.
+**Out:** `takes.json`: every file with its shot, model and version, and which one was picked.
+**Checked by:** `tools/scale.py stills` and `tools/takes.py stills` for keyframes, `tools/takes.py check` for takes.
 **Approved by:** Harsh, on the picks.
 
 ## Steps
 
 1. Match every file to a shot by its name. A file that matches no shot, or two files that are the
    same take, get flagged, not guessed.
-2. Check each take's length (at least the shot's), frame rate and size against the plan.
-3. Look at every take: does each face match its sheet, is the action the one asked for, is there
+2. Check each take's length, frame rate and size against the plan. A take of a staged shot is two seconds longer than its shot.
+3. Run the checks. They find someone who changes size or vanishes, colours and marks that drift, a part that melts, and an
+   end that slows to a stop. They can't tell whether the acting is right, or whether a foot slides. Whom they couldn't measure
+   they name ("by eye"): look at those people yourself.
+4. Look at every take: does each face match its sheet, is the action the one asked for, do feet step and grip, is there
    text or a logo in the picture? Note what is wrong in plain words.
-4. Propose a pick per shot, with the reason. Harsh confirms or swaps.
-5. Record the model and version of each take, as Flow names it.
+5. Propose a pick per shot, with the reason. Harsh confirms or swaps.
+6. Record the model and version of each take, as Flow names it.
+7. `tools/fingerprints.py SHOW_DIR` lists what keeps failing. Anything seen three times goes into `LESSONS.md`, and, if a
+   script could see it a stage earlier, becomes a check there.

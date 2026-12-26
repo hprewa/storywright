@@ -1,16 +1,20 @@
 # Storywright
 
 A gated process for making animated story videos with agents: episodes, trailers and Shorts,
-one step at a time. It sits beside [Ludwright](https://github.com/hprewa/ludwright), which makes
+one step at a time, stills first and motion after. It sits beside [Ludwright](https://github.com/hprewa/ludwright), which makes
 the games; a show and its game can share one cast.
 
 The agent writes, plans and checks. The picture comes from image and video models: Nano Banana
-for character sheets and start stills, and Veo or Gemini Omni for the shots. The voice comes from
+for character sheets and stills, and Veo or Gemini Omni for the shots. The voice comes from
 a text-to-speech model or a person, and an episode can go out in several languages over the
 same picture. Each of those
 steps runs by API (the agent calls the model and pays per use) or by hand (the agent writes
 prompt cards, you run them on your own subscription, such as Google Flow, and send the files
 back in chat). The show picks the route per step, by budget; `tools/budget.py` does the sums.
+
+Before anything is filmed, the story is settled in pictures that cost little or nothing: a map with everyone's
+place and size, a rough frame for every shot, then painted start and end stills, then those stills in time with
+temporary sound. Each stage has its own checks, and waits for a person's approval.
 
 Shows live in repos of their own, with their media in a Drive folder. This repo holds only the
 process: skills, tools and their tests. CI fails if an image, sound or video is committed here.
@@ -24,6 +28,13 @@ python3 tools/cards.py examples/thirsty-crow/episode.json           # prompt car
 python3 tools/cards.py --sheets SHOW_DIR SHOW_DIR/episodes/01-name  # cards for the sheets still to make
 python3 tools/cards.py --moves PATH/episode.json                    # cards for the moves a person films
 python3 tools/narration.py examples/thirsty-crow/episode.json out/  # timed script + captions, per language
+python3 tools/stage.py show SHOW_DIR EPISODE_DIR                    # which stages are approved, and what comes next
+python3 tools/layout.py check SHOW_DIR EPISODE_DIR                  # who is where, how big, and what each camera sees
+python3 tools/board.py layout SHOW_DIR EPISODE_DIR OUT.html         # the layout on one page, to approve
+python3 tools/keyframes.py SHOW_DIR EPISODE_DIR                     # the stills it needs, and what to send for each
+python3 tools/animatic.py SHOW_DIR EPISODE_DIR en OUT.mp4           # the stills, timed, with temporary sound
+python3 tools/takes.py check SHOW_DIR EPISODE_DIR s01               # a shot's takes, the one with the fewest faults first
+python3 tools/cuts.py FILM.mp4 EPISODE_DIR                          # every cut: seen, on the move, and no jump in the sound
 python3 tools/launch.py check examples/thirsty-crow/launch.json examples/thirsty-crow/episode.json
 python3 tools/launch.py uploads examples/thirsty-crow/launch.json examples/thirsty-crow/episode.json
 python3 tools/budget.py examples/thirsty-crow/production.json examples/thirsty-crow/episode.json examples/thirsty-crow/launch.json

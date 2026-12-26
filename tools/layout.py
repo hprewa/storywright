@@ -24,7 +24,8 @@ The plan's beats (tools/beats.py) say who is where; EPISODE_DIR/layout.json says
 - "map" and "close" are the parts the set map shows (tools/setmap.py): [left, near, right, far].
 - "tall": a character's standing height in metres; a pose's is its share of that (1 if not given).
 - a pose's "looks" is the way it faces in its file: it is turned round when a beat faces the other way. "foot" is the
-  point of the file that stands on the spot ([0.5, 1], the middle of its lower edge) and "points" names others. A
+  point of the file that stands on the spot ([0.5, 1], the middle of its lower edge) and "points" names others: a "hand"
+  that touches, or the "face", so that nobody asks for an expression where it is out of the picture. A
   pose that "flies" casts no shadow at its feet. Someone "with" another in the beats is part of that one's pose.
 - a camera: its place and height, the way it looks ("heading", degrees to the right of y), its "lens" (how far away
   something as tall as the picture is, in picture heights per metre: 1.67 sees 56 degrees across a 16:9 picture),
@@ -34,6 +35,7 @@ The plan's beats (tools/beats.py) say who is where; EPISODE_DIR/layout.json says
 - a door with an "id" is drawn open when a beat's "state" says so: {"door": "open"}.
 - a beat's "effects" are drawn too: {"what": "the dome", "shape": "dome", "at": "hero", "size": 3, "colour": "#ffd27a"},
   shapes dome, glow, puff, bits and shade ("at" a person, a "hero.hand" or a spot; "size" in metres), and beam ("from", "to").
+  One that is a part of somebody without being "at" or "from" them says whose it is: a shadow on the ground is "of": "giant".
 - "upright": 0.25, if an upright cut (a Short) will be made from it: how far from the edges the first in a shot's cast
   must stay, as a share of the width, so that a tall, narrow window fits round them.
 
@@ -43,7 +45,8 @@ tools/scale.py measures its pictures against.
 
 Checked: everyone placed, in a known pose, with a face that is on their sheet; the first shot of a place shows everyone
 who is there, or the next shot's "link" says what ties the two views together; whoever is in a shot is in its picture,
-and whoever is in its picture is in its cast; who touches does touch; the two sides of a fight keep their sides; a cut
+and whoever is in its picture is in its cast; who touches does touch; the threat of a fight, or something of it, is in a
+picture of every one of its shots, whatever its "threat_seen" says; the two sides of a fight keep their sides; a cut
 at the same moment changes the view enough not to look like a jump; nobody who matters is too small to see on a phone;
 whoever a shot is about stays clear of the edges, if an upright cut will be made.
 """
@@ -61,6 +64,7 @@ import view  # noqa: E402
 from images import Refused  # noqa: E402
 
 SMALL = 0.06  # of the picture's height: anyone smaller is lost on a phone
+HINT = 0.01  # of the picture: the least that must be seen of a fight's threat, or of its beam or shadow
 JUMP = 1.25  # two views of one moment from the same side must differ more than this in size
 
 
@@ -117,6 +121,17 @@ def touching(a, b):
     return min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]) > 0 and min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]) > 0
 
 
+def threat_shown(show, lay, plan, frame, threat):
+    """Is the threat, or something of it (a beam, a shadow), in one of the plan's pictures?"""
+    beat = next(b for b in plan["beats"] if b["id"] == frame["beat"])
+    place, people = lay["places"][beat["place"]], view.figures(show, lay, plan, frame)
+    if any(p["who"] == threat and view.inside(p["box"]) >= HINT for p in people):
+        return True
+    eye = view.camera(place, frame["camera"])
+    return any(threat in (e.get("of"), *(str(e.get(k)).partition(".")[0] for k in ("at", "from")))
+               and view.shows(e, place, eye, people) >= HINT for e in beat.get("effects", []))
+
+
 def problems(show, lay, plan, cast):
     """Every reason the layout is not ready, as lines of text."""
     out = misplaced(show, lay, plan, cast)
@@ -126,6 +141,12 @@ def problems(show, lay, plan, cast):
     pictures = [(f, {p["who"]: p for p in view.figures(show, lay, plan, f)}) for f in beats.frames(plan)]
     sides = plan.get("fight", {}).get("sides", {})
     met, before = set(), None
+    for sid in episode.fought(plan):
+        both, threat = [f for f in beats.frames(plan) if f["shot"] == sid], plan["fight"]["threat"]
+        if both and not any(threat_shown(show, lay, plan, f, threat) for f in both):
+            says = shots[sid].get("threat_seen")
+            out.append(f"{sid}: " + (f"it should show '{says}', but nothing" if says else "nothing") + f" of the {threat} is in either of its "
+                       f"pictures: move the camera, or draw what is seen of it as an effect (\"of\": \"{threat}\")")
     for frame, people in pictures:
         shot, name = shots[frame["shot"]], f"{frame['shot']} {frame['which']}"
         shown = {w for w, p in people.items() if view.inside(p["box"]) >= 0.2}

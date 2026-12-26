@@ -11,7 +11,8 @@
                "contact": [["giant", "hero"]]}]
 
 - "at" is a spot on the place's map (layout.json), "pose" one of the poses drawn there, "face" an expression
-  on the character's sheet (cast.json). tools/layout.py checks those three. Someone drawn in one picture with another
+  on the character's sheet (cast.json). tools/layout.py checks those three. Whoever smiles while the threat of the plan's
+  fight is there needs a "why" ("he dares it to come closer"). Someone drawn in one picture with another
   (three children huddled together) is "with" them, instead of "at" a spot of their own.
 - Someone out of sight is "hidden": where they are, and "shown": the beat whose picture shows them going there.
 - "contact" names the pairs that touch in this beat: a grab, a bite, a blow. Each is a person, a point of their pose

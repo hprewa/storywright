@@ -43,6 +43,21 @@ class PlantedFaults(unittest.TestCase):
             self.expect(lambda plan: plan["beats"][0]["who"]["hero"].pop(key), f"b1: hero needs '{key}'")
         self.expect(lambda plan: plan["beats"].append(dict(plan["beats"][0])), "b1: two beats have this id")
 
+    def test_nobody_smiles_in_front_of_the_threat(self):
+        """A hero who grins at the start of an attack, or while the monster is behind his back, has not noticed the story."""
+        plan = staged.fresh()[0]
+        plan["beats"][1]["who"]["hero"]["face"] = "quiet smile"
+        self.assertEqual(episode.problems(plan), ["b2: hero has the face 'quiet smile' while giant is there: nobody smiles in danger. If "
+                                                  "it is meant, say so in \"why\""])
+        plan["beats"][1]["who"]["hero"]["why"] = "he dares it to come closer"
+        self.assertEqual(episode.problems(plan), [])
+        plan["beats"][3]["who"].update(giant={"hidden": "back over the hill", "shown": "b3"})
+        plan["beats"][3]["who"]["hero"]["face"] = "proud grin"
+        del plan["beats"][3]["effects"]
+        self.assertEqual(episode.problems(plan), [])  # it is over, so he may
+        plan["beats"][0]["who"]["giant"]["face"] = "grinning"
+        self.assertEqual(episode.problems(plan), [])  # and a monster always may
+
     def test_nobody_vanishes(self):
         self.expect(lambda plan: plan["beats"][2]["who"].pop("child"), "b3: child was there in b2 and is gone")
         for hidden, words in (({"hidden": "inside the house"}, "child is hidden, so say where"),

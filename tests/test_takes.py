@@ -1,5 +1,7 @@
 """Each fault a generated take can have is planted in a clip drawn here, and the check that is for it must find it."""
 
+import contextlib
+import io
 import re
 import sys
 import unittest
@@ -137,7 +139,55 @@ class Stills(unittest.TestCase):
         staged.picked(show, ep, spoil)
         found = takes.colours_of_stills(show, ep)
         self.assertIn("s01 start: the giant is darker", found[0])
-        self.assertEqual(found[-1], "s03 end: the giant has lost the red eyes that this face has on its sheet")
+        self.assertEqual(found[-1], "s03 end: the giant has lost the red eyes that the layout shows there")
+
+    def test_a_speck_of_a_mark_is_not_the_mark(self):
+        """A menacing face came back as a comic one: two red dots were left of its burning eyes, and they counted as red eyes."""
+        show, ep = staged.show(self)
+        staged.figure(show / "cast" / "giant_comic.png", (330, 660), "#7a52b8", eyes="#f4efe6", iris="#ff1414")
+
+        def spoil(name, _, lay):
+            lay["people"]["giant"]["poses"]["stand"]["file"] = "cast/giant_comic.png"
+            return name == "s03_end"
+        staged.picked(show, ep, spoil)
+        self.assertEqual(takes.colours_of_stills(show, ep), ["s03 end: the giant has lost the red eyes that the layout shows there"])
+
+    def test_someone_in_a_shadow_is_not_called_darker(self):
+        show, ep = staged.show(self)
+        shadow = [{"what": "the shadow", "shape": "shade", "at": "giant", "size": 9, "flat": 1}]
+
+        def spoil(name, plan, _):
+            plan["beats"][0]["effects"] = shadow
+            return name == "s01"
+        staged.picked(show, ep, spoil)
+        self.assertIn("s01 start: the giant is darker", takes.colours_of_stills(show, ep)[0])
+        plan = staged.fresh()[0]
+        plan["beats"][0]["effects"] = shadow
+        staged.write(ep, episode=plan)
+        self.assertEqual(takes.colours_of_stills(show, ep), [])
+        file = staged.film(show, ep, "s01", people=PLANTED["turns"]["people"])  # nor, in a take, someone who comes out of one
+        self.assertEqual(takes.checked(show, ep, "s01", file)["colour"], [])
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            takes.main(["takes.py", "check", str(show), str(ep), "s01", file])
+        self.assertIn("by eye: s01 start: the child, the giant: in the shadow colours change, so judge them by eye", said.getvalue())
+
+    def test_a_mark_too_small_to_see_is_not_missed(self):
+        """Far away, or with the head out of the picture, there is no mark to lose."""
+        show, ep = staged.show(self)
+        lay = staged.fresh()[1]
+        far = lay["places"]["yard"]["spots"]["in front of the gate"]
+        lay["places"]["yard"]["spots"]["in front of the gate"] = [far[0] * 6, far[1] * 6]
+        staged.write(ep, layout=lay)
+        staged.figure(show / "cast" / "giant_dull.png", (520, 500), "#7a52b8", eyes="#101010", bend=0.92)
+
+        def spoil(name, _, spoilt):
+            spoilt["places"]["yard"]["spots"]["in front of the gate"] = lay["places"]["yard"]["spots"]["in front of the gate"]
+            spoilt["people"]["giant"]["poses"]["bend"]["file"] = "cast/giant_dull.png"
+            return name in ("s01_end", "s02_end", "s03")
+        staged.picked(show, ep, spoil)  # in the close shot (s02) the eyes can still be seen, in the wide ones they can't
+        self.assertEqual([line for line in takes.colours_of_stills(show, ep) if "red eyes" in line],
+                         ["s02 end: the giant has lost the red eyes that the layout shows there"])
 
 
 if __name__ == "__main__":
