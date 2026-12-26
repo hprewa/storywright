@@ -134,6 +134,8 @@ From Harsh's review of a first layout (26 Dec), and from putting it right.
   round hut that was drawn square came back square. (26 Dec)
 - **To correct one thing, attach a close crop of it,** not the whole wide view: with that one along, half of the picture was set out
   like it. (26 Dec)
+- **Count the pictures you send along.** Google's docs say that Nano Banana 3 takes up to 14 in one request, and keeps up to 4
+  characters and 10 things alike. A wide shot with five characters and their faces already came to 12. (26 Dec)
 - **Name only what the picture shows.** Someone who has gone indoors, a door that isn't in the view, "no dust": each is a
   word that asks for the thing. Asked for a face that was out of the picture, the model moved the camera until it had one.
   (25 Dec)
