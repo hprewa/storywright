@@ -1022,6 +1022,7 @@ class Pages(Case):
     def test_a_sheet_in_the_air_is_not_on_the_map(self):
         """The edge of a roof, traced off a picture for a shadow to fall on, was named in the middle of the map."""
         self.yard["things"].append({"kind": "flat", "name": "the awning", "shape": [[0, 9, 2], [2, 9, 2], [2, 9.5, 2.5], [0, 9.5, 2.5]]})
+        self.assertIn("#a9c7cf", setmap.svg(self.lay, self.plan, "yard"))  # the pond, in its own colour
         drawn = setmap.svg(self.lay, self.plan, "yard", people=False)
         self.assertIn("the pond", drawn)
         self.assertNotIn("the awning", drawn)
