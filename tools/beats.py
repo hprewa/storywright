@@ -30,6 +30,9 @@ for a moment on the way (then "middle 2"). A picture is about the first in the s
 another says so: "about": {"end": "hero"}. If the light turns while it stands still, two cameras with one view say from what to what, and
 the edit turns it, with a "grade" (tools/grade.py): the shot is painted and filmed in the light of the first.
 
+A join that nobody should see is marked on the shot it leads into, with what hides it: "continuous": "dust rolls across the lens". That
+shot goes on from the end still of the one before, so the two share one still, one beat and one camera, and the film must show no cut there.
+
 The picture that people will choose the film by may be a still of its own, which is in no shot: "thumbnail": {"beat": "b3",
 "camera": "poster", "cast": ["hero", "giant"], "poses": {"hero": "turned"}, "shows": "The hero stands up to the giant."}. It is drawn,
 checked, asked for and approved like the stills of a shot. Checked:
@@ -42,7 +45,9 @@ checked, asked for and approved like the stills of a shot. Checked:
 - a shot has an end still, unless "no_end" says why its ending doesn't matter;
 - a move the models can't do (a somersault, a flip, a tumble, two who grapple) is filmed by a person first
   ("move"), or "split" says how a cut or a flash hides its middle;
-- the cuts don't come at an even beat: with eight shots or more, one of them is at least twice as long as most.
+- a continuous join goes on from the end still before it, through the same camera, with no transition and no gap;
+- the cuts don't come at an even beat: with eight shots or more, one of them is at least twice as long as most. Shots joined
+  by continuous joins count as one long shot.
 """
 
 import re
@@ -129,7 +134,8 @@ def frames(plan, middle=False, filmed=False):
             last = None
             continue
         start = picture(shot, "start", named[0], 0)
-        if last and not any(shot.get(k) for k in COVERS) and all(last[k] == start[k] for k in ("beat", "camera", "poses", "dark", "look")):
+        alike = ("beat", "camera") if shot.get("continuous") else ("beat", "camera", "poses", "dark", "look")
+        if last and not any(shot.get(k) for k in COVERS) and all(last[k] == start[k] for k in alike):
             start["same"] = last["same"] or (last["shot"], last["which"])
         out.append(start)
         last = None
@@ -209,18 +215,42 @@ def silent(plan):
 
 def even(plan):
     """Do the cuts come at an even beat? One line of text, or none."""
-    lengths = [s["seconds"] for s in plan["shots"] if isinstance(s.get("seconds"), (int, float))]
+    lengths = []
+    for s in plan["shots"]:
+        if isinstance(s.get("seconds"), (int, float)):
+            if s.get("continuous") and lengths:
+                lengths[-1] += s["seconds"]
+            else:
+                lengths.append(s["seconds"])
     if len(lengths) < MANY or max(lengths) >= LONG * statistics.median(lengths):
         return []
     return [f"the {len(lengths)} shots last {min(lengths):g} to {max(lengths):g} s, so the cuts come at an even beat, like a machine's: let one "
             f"of them run {LONG * statistics.median(lengths):g} s or more"]
 
 
+def joins(plan):
+    """What is wrong with the joins that nobody should see, as lines of text."""
+    out, before = [], None
+    for shot in plan["shots"]:
+        sid, hides = shot.get("id"), shot.get("continuous")
+        if hides:
+            if not isinstance(hides, str) or not hides.strip():
+                out.append(f"{sid}: 'continuous' must say what hides the join")
+            out += [f"{sid}: is continuous, so it can't have a {key}" for key in COVERS if shot.get(key)]
+            if not before or before.get("no_end") or not before.get("beats"):
+                out.append(f"{sid}: is continuous, but no shot before it has an end still to go on from")
+            elif seen_through(before) and seen_through(shot) and camera(before, -1) != camera(shot, 0):
+                out.append(f"{sid}: is continuous, but its camera starts at '{camera(shot, 0)}' and the shot before ends at "
+                           f"'{camera(before, -1)}'")
+        before = shot
+    return out
+
+
 def problems(plan):
     """Everything wrong with the beats and with how the shots use them, as lines of text."""
     if "beats" not in plan:
         return []
-    out, order = even(plan), [b.get("id") for b in plan["beats"]]
+    out, order = even(plan) + joins(plan), [b.get("id") for b in plan["beats"]]
     by_id, cast = {b.get("id"): b for b in plan["beats"]}, {c.get("id") for c in plan["cast"]}
     out += [f"{b}: two beats have this id" for b in dict.fromkeys(order) if order.count(b) > 1]
     for beat in plan["beats"]:

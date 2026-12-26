@@ -271,3 +271,6 @@ Append-only, newest at the bottom.
   half as far again. Asked this way, it has kept every frame since.
 - 2026-12-26: Whoever stands dark before the sun goes into a request without their sheet and without their face. Why: a sheet is painted in
   daylight, and the painter took the light along with the colours, twice. Their outline is in the rough frame, and dark it stays.
+- 2026-12-26: A shot can be marked `continuous`, with what hides its join. It then has no start still of its own: it goes on from the end still
+  before it. Why: long takes are made of several clips, since a clip that has to end on a set picture can't run past 10 s. `cuts.py` called a
+  join that nobody can see a stutter, and the even-beat check counted joins as cuts.
