@@ -17,9 +17,12 @@ from images import Refused  # noqa: E402
 ASPECT, SIZE = 16 / 9, (1280, 720)
 NEAR = 0.3  # metres in front of the camera from which something can be seen
 WAYS = "left", "right", "us", "away"
-BEHIND, ASIDE, LOW = 60, 120, 25  # degrees from where a camera looks: up to there the sun is behind everyone, then beside them; and a low sun
-GOLD, SHADED, DARK = "#ffd9a0", 0.72, 0.2  # the edge that a sun behind someone makes, how much of its colour their front keeps, and a dark shape
-ROWS = 48  # how finely a cut-out is looked at to throw its shadow
+BEHIND, ASIDE, LOW = 60, 120, 20  # degrees from where a camera looks: up to there the sun is behind everyone, then beside them; and a low sun
+GOLD, SHADED, DARK = "#ffd9a0", 0.72, 0.2  # the light of a sun behind someone, how much of its colour their front keeps, and a dark shape
+SHINE, SHEEN = 1.15, 0.5  # what that light makes of their own colours: so many times as bright, and so much of its own colour over them
+RIM = 1.5, 8, 0.013  # how far that light reaches into a figure: this share of their height, and at least and at most so many points of the picture
+ROWS, FINE = 48, 160  # how finely a cut-out is looked at to throw its shadow, and when the shadow itself is what is to be seen
+INKY, ENOUGH = 70, 0.6  # of 255: as dark as a shape against the sun; and how much of the dark a picture is meant to have it must have
 GLIMPSE, SPECK = 0.02, 0.0005  # how much of someone must be in a picture to be named in its words; and how much of it a beam or a glow must fill
 PUFF = ((0, 0, 0.9, 110), (-0.35, -0.12, 0.6, 120), (0.3, -0.2, 0.65, 120), (0.1, 0.3, 0.6, 130), (-0.25, 0.28, 0.5, 130),
         (0.42, 0.16, 0.45, 110), (0, -0.38, 0.5, 100))
@@ -34,7 +37,7 @@ def camera(place, name):
         return {"middle": 0.5, "picture": None, "part": (0, 0, 1), **cam, "from": name}
     base, zoom, (u, v) = camera(place, cam["crop"]), cam["zoom"], cam["centre"]
     left, top, share = base["part"]
-    return {**base, "lens": base["lens"] * zoom, "horizon": 0.5 + (base["horizon"] - v) * zoom,
+    return {**base, **({"sun": cam["sun"]} if "sun" in cam else {}), "lens": base["lens"] * zoom, "horizon": 0.5 + (base["horizon"] - v) * zoom,
             "middle": 0.5 + (base["middle"] - u) * zoom,
             "part": (left + (u - 0.5 / zoom) * share, top + (v - 0.5 / zoom) * share, share / zoom)}
 
@@ -62,32 +65,52 @@ def travel(place, first, last):
     return "moves slowly" + ("" if a["from"] != b["from"] else " closer" if closer > 1.02 else " back" if closer < 0.98 else " across")
 
 
+def sun_over(place, view):
+    """The sun of a place, moved for a camera that has one of its own; None if there is none."""
+    return {**place.get("sun", {}), **view.get("sun", {})} or None
+
+
 def light(place, view):
     """Where the sun is for a camera: how far to the right of where it looks ("turn", in degrees; behind it at 180), and how
     high ("up"). None for a place without a sun."""
-    if "sun" not in place:
+    sun = sun_over(place, view)
+    return sun and {"turn": (sun["from"] - view["heading"] + 180) % 360 - 180, "up": sun["up"]}
+
+
+def disc(view, place):
+    """Where the sun itself stands in a camera's picture, (across, down), or outside it. None if the camera has its back to it."""
+    sun = light(place, view)
+    if not sun or abs(sun["turn"]) >= 90:
         return None
-    return {"turn": (place["sun"]["from"] - view["heading"] + 180) % 360 - 180, "up": place["sun"]["up"]}
+    turn, up = math.radians(sun["turn"]), math.radians(sun["up"])
+    return view["middle"] + view["lens"] * math.tan(turn) / ASPECT, view["horizon"] - view["lens"] * math.tan(up) / math.cos(turn)
 
 
-def lit(sun, ground=True):
-    """What the sun does to everyone in a picture, in words for whoever paints it. `ground` is whether anyone's feet are in it."""
+def lit(sun, ground=True, against=False):
+    """What the sun does to everyone in a picture, in words for whoever paints it. `ground` is whether anyone's feet are in it, and
+    `against` whether the camera looks straight into it."""
     if not sun:
         return ""
-    off, side, other = abs(sun["turn"]), *(("right", "left") if sun["turn"] > 0 else ("left", "right"))
+    if against:
+        return (f"The camera looks straight into the {'low ' if sun['up'] < LOW else ''}sun, which stands in the picture behind everyone. So the "
+                "whole picture is in shade: the ground, the houses, the trees and everyone in front of that bright sky are dark shapes, nearly "
+                "black, with a thin bright edge where the light comes round them. Nothing and nobody is lit from the front.")
+    off, side, other, wraps = abs(sun["turn"]), *(("right", "left") if sun["turn"] > 0 else ("left", "right")), ""
     low, long = ("low ", "long ") if sun["up"] < LOW else ("", "")
     if off < BEHIND:
         aside = "" if off < 8 else "a little to the {}" if off < 35 else "to the {}"
         stands, falls = f"{low}behind everyone" + (f", {aside.format(side)}" if aside else ""), "towards the camera" + (
             f" and {aside.format(other)}" if aside else "")
-        does = ["every front lies in soft shade", "a bright warm edge runs round every figure" + (f", brightest on its {side} side" if aside else "")]
+        does = ["every front lies in soft shade"]
+        wraps = (f" Its light falls on everyone from behind, {f'most of all on their {side} side, ' if aside else ''}and wraps softly round "
+                 "their hair, their shoulders and their clothes. Where it falls, their own colours turn warm and bright, and fade gently into the shade.")
     elif off <= ASIDE:
         stands, falls = f"{low}on the {side}", f"to the {other}"
         does = [f"the {side} side of everyone is bright and the other in soft shade"]
     else:
         stands, falls, does = f"{low}behind the camera", "away from the camera", ["every front is fully lit"]
     does += [f"{long}shadows fall over the ground {falls}"] if ground else []
-    return f"The sun stands {stands}: " + (", ".join(does[:-1]) + ", and " if does[1:] else "") + does[-1] + "."
+    return f"The sun stands {stands}: " + (", ".join(does[:-1]) + ", and " if does[1:] else "") + does[-1] + "." + wraps
 
 
 def spot(place, at):
@@ -131,20 +154,27 @@ def figure(show, lay, place, view, beat, who, poses={}):
     seen = seen_from(view, at)
     if seen[1] < NEAR:
         return None
-    x, y, per = in_picture(view, seen)
     man = lay["people"][who]
     pose = man["poses"][poses.get(who) or now.get("pose", "stand")]
+    (x, y, per), away, foot = in_picture(view, seen), seen[1], pose.get("foot", [0.5, 1])
+    if "held" in now:  # where the holder's own picture has that hand, whatever the map says: everyone is a flat board that faces the camera
+        holder, _, hand = now["held"].partition(".")
+        by = figure(show, lay, place, view, beat, holder, poses)
+        if not by or hand not in by["points"]:
+            return None
+        (x, y), per, away, foot = by["points"][hand], by["per"], by["away"] - 0.001, pose.get("held", [0.5, 0.5])
     wide, high = picture_size(Path(show) / pose["file"])
     tall = man["tall"] * pose.get("tall", 1) * now.get("grown", 1) * per
     broad = tall * wide / high / ASPECT
     turned = facing(place, beat, who, view) in ("left", "right") and pose.get("looks", "right") in ("left", "right") \
         and facing(place, beat, who, view) != pose.get("looks", "right")
     flip = (lambda at: [1 - at[0], at[1]]) if turned else (lambda at: at)
-    u, v = flip(pose.get("foot", [0.5, 1]))
-    left, top = x - u * broad, y - v * tall
-    return {"who": who, "box": (left, top, broad, tall), "away": seen[1], "per": per, "file": pose["file"], "turned": turned,
-            "stands": None if pose.get("flies") else (x, y, 0.45 * man["tall"] * per),
-            "ground": None if pose.get("flies") or at[2:] and at[2] else (at, (u, v), broad * ASPECT / per, tall / per),
+    u, v = flip(foot)
+    left, top, up = x - u * broad, y - v * tall, pose.get("flies") or "held" in now
+    return {"who": who, "box": (left, top, broad, tall), "away": away, "per": per, "turned": turned,
+            "file": pose["file"], "path": str(Path(show) / pose["file"]),
+            "stands": None if up else (x, y, 0.45 * man["tall"] * per, 0.45 * man["tall"] * per * min(1, view["at"][2] / away)),
+            "ground": None if up or at[2:] and at[2] else (at, (u, v), broad * ASPECT / per, tall / per),
             "front": [flip(p) for p in pose.get("front", [])], "glows": man.get("glows"), "back": pose.get("back", pose.get("looks") == "away"),
             "points": {k: (left + flip(p)[0] * broad, top + p[1] * tall) for k, p in pose.get("points", {}).items()}}
 
@@ -155,7 +185,7 @@ def figures(show, lay, plan, frame):
     place = lay["places"][beat["place"]]
     view = camera(place, frame["camera"])
     found = [figure(show, lay, place, view, beat, who, frame.get("poses") or {}) for who in beat["who"]]
-    return sorted([{**f, "dark": f["who"] in (frame.get("dark") or [])} for f in found if f], key=lambda f: -f["away"])
+    return sorted([{**f, "dark": bool(view.get("against") or f["who"] in (frame.get("dark") or []))} for f in found if f], key=lambda f: -f["away"])
 
 
 def inside(box):
@@ -171,10 +201,10 @@ def seen(show, f, most=1):
     smaller. Only where their cut-out is solid: the empty corner under a wing is nobody."""
     if not f["file"]:
         return inside(f["box"])
-    (left, top, broad, tall), path, here, whole = f["box"], Path(show) / f["file"], 0, 0
-    for row, runs in enumerate(outline(str(path), path.stat().st_mtime)):
+    (left, top, broad, tall), here, whole = f["box"], 0, 0
+    for row, runs in enumerate(outline(f["path"], f["turned"])):
         down = max(0, min(1, top + (row + 1) / ROWS * tall) - max(0, top + row / ROWS * tall))
-        for a, b in [(1 - b, 1 - a) if f["turned"] else (a, b) for a, b in runs]:
+        for a, b in runs:
             here += max(0, min(1, left + b * broad) - max(0, left + a * broad)) * down
             whole += (b - a) * broad * tall / ROWS
     return here / max(min(whole, most), 1e-9)
@@ -183,6 +213,12 @@ def seen(show, f, most=1):
 def present(show, people):
     """Who can be said to be in a picture: a fifth of them is, or they fill a good part of it."""
     return {f["who"] for f in people if seen(show, f, 1 / 3) >= 0.2}
+
+
+def face_shows(figure):
+    """Is their face in the picture? It is, unless the pose's point "face" (layout.json) lies outside it, or it shows their back."""
+    x, y, *_ = figure["points"].get("face", (0.5, 0.5))
+    return not figure["back"] and 0 < x < 1 and 0 < y < 1
 
 
 def glimpsed(show, people):
@@ -263,21 +299,18 @@ def faces(thing):
 
 def backdrop(view, place, size=SIZE):
     """The place in plain shapes, for a camera that has no picture of it."""
-    layer, line = Layer(size), view["horizon"]
+    layer, line, shaded = Layer(size), view["horizon"], DARK if view.get("against") else 1
     colours = {k: rgb(place.get("colours", {}).get(k, COLOURS[k])) for k in ("sky", "haze", "ground")}
     for row in range(size[1]):
         y = row / size[1]
         k = max(0, min(1, (line - y) / 0.6))
         paint = tuple(round(h + (s - h) * k) for h, s in zip(colours["haze"], colours["sky"])) if y < line else tuple(
-            round(c * (1.12 - 0.2 * min(1, (y - line) / 0.6))) for c in colours["ground"])
+            round(c * shaded * (1.12 - 0.2 * min(1, (y - line) / 0.6))) for c in colours["ground"])
         layer.data[row * size[0] * 4:(row + 1) * size[0] * 4] = bytes((*paint, 255)) * size[0]
-    if "sun" in place:
-        turn, up = math.radians(place["sun"]["from"]), math.radians(place["sun"]["up"])
-        seen = seen_from(view, [view["at"][0] + 900 * math.sin(turn), view["at"][1] + 900 * math.cos(turn),
-                                view["at"][2] + 900 * math.tan(up)])
-        if seen[1] > 0:
-            x, y, _ = in_picture(view, seen)
-            layer.oval(x, y, 0.05, 0.05 * ASPECT, "#fff6d8")
+    sun = disc(view, place)
+    if sun:
+        broad = sun_over(place, view).get("wide", 0.05)
+        layer.oval(*sun, broad, broad * ASPECT, "#fff6d8")
     drawn = []
     for thing in place.get("things", []):
         if thing["kind"] == "tree":
@@ -288,18 +321,32 @@ def backdrop(view, place, size=SIZE):
             tall, crown, trunk = (thing[k] * per for k in ("tall", "crown", "trunk"))
             drawn.append((seen[1], [("shape", [(x - trunk / 2 / ASPECT, y), (x + trunk / 2 / ASPECT, y),
                                                (x + trunk / 2 / ASPECT, y - tall * 0.6), (x - trunk / 2 / ASPECT, y - tall * 0.6)],
-                                     rgb(COLOURS["trunk"])),
-                                    ("oval", x, y - tall * 0.68, crown / ASPECT, tall * 0.64, rgb(thing.get("colour", COLOURS["tree"])))]))
+                                     shade(COLOURS["trunk"], shaded)),
+                                    ("oval", x, y - tall * 0.68, crown / ASPECT, tall * 0.64, shade(thing.get("colour", COLOURS["tree"]), shaded))]))
             continue
         for points, colour, light in faces(thing):
             flat = solid(view, points)
             if flat:
                 far = 1e6 if thing["kind"] == "flat" else sum(seen_from(view, p)[1] for p in points) / len(points)
-                drawn.append((far - (0.5 if thing["kind"] == "door" else 0), [("shape", flat, shade(colour, light))]))
+                drawn.append((far - (0.5 if thing["kind"] == "door" else 0), [("shape", flat, shade(colour, light * shaded))]))
     for _, parts in sorted(drawn, key=lambda d: -d[0]):
         for what, *args in parts:
             getattr(layer, what)(*args)
     return layer
+
+
+def inky(picture, part=(0, 0, 1)):
+    """How much of a picture (a file, or a part of one; or a Layer) is as dark as a shape against the sun, as a share of it."""
+    if isinstance(picture, Layer):
+        points = [(3 * r + 6 * g + b) / 10 for r, g, b in zip(*(picture.data[k::4] for k in range(3)))]
+    else:
+        left, top, share = part
+        run = subprocess.run(["ffmpeg", "-v", "error", "-i", str(picture), "-vf", f"crop=iw*{share:.5f}:ih*{share:.5f}:iw*{left:.5f}:ih*{top:.5f},"
+                              "scale=160:90:flags=area,format=gray", "-frames:v", "1", "-f", "rawvideo", "-"], capture_output=True)
+        if run.returncode:
+            raise Refused(f"can't read the picture {picture}")
+        points = run.stdout
+    return sum(p < INKY for p in points) / len(points)
 
 
 def where(at, place, view, people):
@@ -324,6 +371,29 @@ def touched(name, beat, place, view, people):
         return person["box"]
     x, y, per = where(name, place, view, people)
     return x - 0.2 * per / ASPECT, y - 0.2 * per, 0.4 * per / ASPECT, 0.4 * per
+
+
+def effects(show, lay, beat):
+    """A beat's effects; a shadow in the shape of one of somebody's poses ("as": "giant.wings") comes with the file it is taken from."""
+    def path(shape):
+        who, _, pose = shape.partition(".")
+        return str(Path(show) / lay["people"][who]["poses"][pose]["file"])
+    return [{**e, "path": path(e["as"])} if "as" in e else e for e in beat.get("effects", [])]
+
+
+def cast_on(layer, names, place, view, people):
+    """Leave of a layer only what falls on these things of the place, and on these people."""
+    on, white = Layer(layer.size), "#ffffff"
+    for thing in place.get("things", []):
+        for points, _, _ in faces(thing) if thing["kind"] != "tree" and thing.get("name") in names else []:
+            on.shape(solid(view, points) or [(0, 0)], white)
+    for f in people:
+        if f["who"] in names and f["file"]:
+            left, top, wide, tall = f["box"]
+            for row, runs in enumerate(outline(f["path"], f["turned"], FINE)):
+                for a, b in runs:
+                    on.shape([(left + p * wide, top + (row + q) / FINE * tall) for p, q in ((a, 0), (b, 0), (b, 1), (a, 1))], white)
+    layer.data[3::4] = bytes(map(min, layer.data[3::4], on.data[3::4]))
 
 
 def drawn_effect(effect, place, view, people, size=SIZE):
@@ -357,8 +427,19 @@ def drawn_effect(effect, place, view, people, size=SIZE):
                          (cx + dy * 0.3 / ASPECT, cy - dx * 0.3)], effect["colour"], 235)
         return layer, 1
     if effect["shape"] == "shade":
-        layer.oval(x, y, big / ASPECT, big * effect.get("flat", 0.35), "#000000", 120)
-        return layer, 14
+        if "path" in effect:
+            wide, high = picture_size(effect["path"])
+            tall, turn = big * high / wide * effect.get("flat", 1), math.radians(effect.get("turn", 0))
+            for row, runs in enumerate(outline(effect["path"], fine=FINE)):
+                for a, b in runs:
+                    square = [((p - 0.5) * big, ((row + q) / FINE - 0.5) * tall) for p, q in ((a, 0), (b, 0), (b, 1.1), (a, 1.1))]
+                    layer.shape([(x + (dx * math.cos(turn) - dy * math.sin(turn)) / ASPECT, y + dx * math.sin(turn) + dy * math.cos(turn))
+                                 for dx, dy in square], "#000000", 155)
+        else:
+            layer.oval(x, y, big / ASPECT, big * effect.get("flat", 0.35), "#000000", 120)
+        if "on" in effect:
+            cast_on(layer, effect["on"], place, view, people)
+        return layer, 3 if "path" in effect or "on" in effect else 14
     for k in range(8):
         layer.oval(x, y, big * (1 - k / 8) / ASPECT, big * (1 - k / 8), effect["colour"] if k < 5 else "#ffffff", 40 + 26 * k)
     return layer, 10
@@ -370,9 +451,9 @@ def shows(effect, place, view, people):
     return 1 - alpha.count(0) / len(alpha)
 
 
-def seen_effects(beat, place, view, people):
-    """What the effects of a beat are called, those that can be seen in the picture."""
-    return list(dict.fromkeys(e["what"] for e in beat.get("effects", []) if shows(e, place, view, people) > SPECK))
+def seen_effects(drawn, place, view, people):
+    """What some `effects` of a beat are called, those that can be seen in the picture."""
+    return list(dict.fromkeys(e["what"] for e in drawn if shows(e, place, view, people) > SPECK))
 
 
 def opened(view, place, beat, size=SIZE):
@@ -386,62 +467,72 @@ def opened(view, place, beat, size=SIZE):
 
 def shadows(show, place, view, people, size=SIZE):
     """The shadows on the ground of everyone who stands on it, and how soft their edges are. Everyone is a board that faces the camera."""
-    layer, head = Layer(size), math.radians(view["heading"])
-    turn, slope = math.radians(place["sun"]["from"]), math.tan(math.radians(max(1, place["sun"]["up"])))
+    layer, head, sun = Layer(size), math.radians(view["heading"]), sun_over(place, view)
+    turn, slope = math.radians(sun["from"]), math.tan(math.radians(max(1, sun["up"])))
     for f in people:
         if not f["file"] or not f["ground"]:
             continue
-        ((x, y, *_), (u, v), broad, tall), path = f["ground"], Path(show) / f["file"]
+        (x, y, *_), (u, v), broad, tall = f["ground"]
 
         def falls(across, down):
             side, far = (across - u) * broad, max(0, v - down) * tall / slope
             return [x + side * math.cos(head) - far * math.sin(turn), y - side * math.sin(head) - far * math.cos(turn)]
-        for row, runs in enumerate(outline(str(path), path.stat().st_mtime)):
-            for a, b in [(1 - b, 1 - a) if f["turned"] else (a, b) for a, b in runs]:
+        for row, runs in enumerate(outline(f["path"], f["turned"])):
+            for a, b in runs:
                 flat = solid(view, [falls(p, (row + q) / ROWS) for p, q in ((a, 0), (b, 0), (b, 1), (a, 1))])
                 if flat:
                     layer.shape(flat, "#000000", 95)
     return layer, 4
 
 
-@functools.lru_cache(maxsize=None)
-def outline(path, _changed):
+def outline(path, turned=False, fine=ROWS):
     """Where a cut-out is solid: for each of its rows, from the top, the stretches of it, [(from, to)] in shares of its width."""
-    run = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", f"scale={ROWS}:{ROWS}:flags=area,format=rgba,alphaextract",
+    rows = measured_outline(str(path), Path(path).stat().st_mtime, fine)
+    return [[(1 - b, 1 - a) for a, b in runs] for runs in rows] if turned else rows
+
+
+@functools.lru_cache(maxsize=None)
+def measured_outline(path, _changed, fine):
+    run = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", f"scale={fine}:{fine}:flags=area,format=rgba,alphaextract",
                           "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True)
     if run.returncode:
         raise Refused(f"can't read the picture {path}")
     rows = []
-    for row in range(ROWS):
-        solid_here = [k for k in range(ROWS) if run.stdout[row * ROWS + k] > 127]
-        first, last = ([k for k in solid_here if k + step not in solid_here] for step in (-1, 1))
-        rows.append([(a / ROWS, (b + 1) / ROWS) for a, b in zip(first, last)])
+    for row in range(fine):
+        solid_here = {k for k in range(fine) if run.stdout[row * fine + k] > 127}
+        first, last = (sorted(k for k in solid_here if k + step not in solid_here) for step in (-1, 1))
+        rows.append([(a / fine, (b + 1) / fine) for a, b in zip(first, last)])
     return rows
 
 
-def relit(n, path, tall, turn, keep=SHADED, glows=None):
+def relit(n, path, tall, turn, keep=SHADED, glows=None, dark=False):
     """What an ffmpeg chain needs to put a cut-out, lit from the front, between the camera and the sun: its front keeps so much of
-    its colour, and a bright edge runs round it, broadest on the sun's side, but thin where a leg or a beak is. What glows is as
-    bright as ever. It is lit at the size it has in its file, before it is made as tall as it will be: an edge of two points can't
-    be rounded. `n` keeps its labels its own."""
-    rim = min(5, max(2, 0.012 * tall), 0.05 * tall) * picture_size(path)[1] / tall
+    its colour, and the light falls on it from above and from the sun's side, on the colours that are there: strongest at the outline, gone
+    a little further in, and none where the sun can't reach, or it would be a line drawn round them. It is thin where a leg or a beak is.
+    A `dark` shape has the sun right behind it, and a thin bright edge all round. What glows is as bright as ever. All this is done at the size
+    it has in its file, before it is made as tall as it will be: an edge of two points can't be rounded. `n` keeps its labels its own."""
+    least, most, usual = (2, 5, 0.009) if dark else RIM
+    reach, sheen = min(most, max(least, usual * tall)) * picture_size(path)[1] / tall, 0.95 if dark else SHEEN
 
-    def within(share, outline, moved):  # what an edge of that share of its breadth leaves of the outline
-        aside, down = round(share * rim * min(1, abs(turn) / 20)), round(0.6 * share * rim)
+    def within(share, outline):  # what the light of that share of its reach leaves in the shade: the outline, moved away from the sun
+        if dark:
+            return f";[{outline}{n}]gblur=sigma={share * reach / 2:.2f},lut=c0='clip((val-155)*2.7,0,255)'"
+        aside, down = round(share * reach * min(1, abs(turn) / 20)), round(share * reach)
         here, there = (aside, 0) if turn > 0 else (0, aside)
-        return (f";[{moved}{n}]crop=iw-{aside}:ih-{down}:{here}:0,pad=iw+{aside}:ih+{down}:{there}:{down}[{moved}o{n}]"
-                f";[{outline}{n}][{moved}o{n}]blend=all_mode=darken,gblur=sigma={share * rim / 2:.2f},lut=c0='clip((val-140)*3.3,0,255)'")
+        return (f";[{outline}{n}]crop=iw-{aside}:ih-{down}:{here}:0,pad=iw+{aside}:ih+{down}:{there}:{down},gblur=sigma={share * reach:.2f},"
+                "lut=c0='clip((val-38)*1.25,0,255)'")
 
-    red, green, blue = rgb(GOLD)
+    shine = ":".join(f"{c}='clip(255-(255-min(255,val*{SHINE}))*{1 - sheen * own / 255:.3f},0,255)'" for c, own in zip("rgb", rgb(GOLD)))
     eyes = f";[d{n}]colorkey=0x{glows[1:]}:0.2:0.1,lutrgb=a=negval[e{n}];[h{n}][e{n}]overlay=format=auto" if glows else ""
+    thin, narrow = (1 / 3, 0.6) if dark else (1 / 4, 1.2)
+    # shrunk and grown again, whatever was thin is gone: only there does the thin light count
+    reached = (f"split=4[m{n}][s{n}][q{n}][r{n}]" + within(1, "s") + f"[t{n}]" + within(thin, "q") + f"[z{n}]"
+               f";[r{n}]gblur=sigma={narrow * reach:.2f},lut=c0='clip((val-205)*8,0,255)',gblur=sigma={narrow * reach:.2f},"
+               f"lut=c0='clip((110-val)*2.6,0,255)'[y{n}];[z{n}][y{n}]blend=all_mode=darken[k{n}];[t{n}][k{n}]blend=all_mode=lighten")
     return (f",split={4 if glows else 3}[a{n}][b{n}][c{n}]" + (f"[d{n}]" if glows else "")
-            + f";[a{n}]alphaextract,split=5[m{n}][s{n}][j{n}][q{n}][r{n}]" + within(1, "m", "s") + f"[t{n}]" + within(1 / 4, "j", "q") + f"[z{n}]"
-            # shrunk and grown again, whatever was thin is gone: only there does the thin edge count
-            f";[r{n}]gblur=sigma={1.2 * rim:.2f},lut=c0='clip((val-205)*8,0,255)',gblur=sigma={1.2 * rim:.2f},lut=c0='clip((40-val)*12,0,255)'[y{n}]"
-            f";[z{n}][y{n}]blend=all_mode=darken[k{n}]"
-            f";[t{n}][k{n}]blend=all_mode=lighten[i{n}]"
-            f";[b{n}]lutrgb=r=val*{keep}:g=val*{keep}:b=val*{keep}[f{n}];[f{n}][i{n}]alphamerge[g{n}]"
-            f";[c{n}]lutrgb=r={red}:g={green}:b={blue}[o{n}];[o{n}][g{n}]overlay=format=auto" + (f"[h{n}]" + eyes if glows else ""))
+            + f";[a{n}]alphaextract,format=gray,{reached},format=gray,format=gbrp[i{n}]"  # grey up to here, or `lut` would change one colour of three
+            f";[b{n}]lutrgb=r=val*{keep}:g=val*{keep}:b=val*{keep},format=gbrp[f{n}];[c{n}]lutrgb={shine},format=gbrp[o{n}]"
+            f";[o{n}][f{n}][i{n}]maskedmerge[g{n}];[g{n}][m{n}]alphamerge" + (f"[h{n}]" + eyes if glows else ""))
 
 
 def compose(show, back, people, effects, out, size=SIZE, under=(), sun=None):
@@ -465,8 +556,8 @@ def compose(show, back, people, effects, out, size=SIZE, under=(), sun=None):
             graph.append(f"[0:v]crop=iw*{share:.5f}:ih*{share:.5f}:iw*{left:.5f}:ih*{top:.5f},"
                          f"scale={wide}:{high}:flags=lanczos,setsar=1,format=rgb24[p0]")
         feet = Layer(size)
-        for x, y, broad in (f["stands"] for f in people if f["file"] and f["stands"]):
-            feet.oval(x, y, broad / ASPECT, broad * 0.22, "#000000", 90)
+        for x, y, broad, deep in (f["stands"] for f in people if f["file"] and f["stands"]):
+            feet.oval(x, y, broad / ASPECT, deep, "#000000", 90)
         layers = [(f"[{raw(layer)}:v]gblur=sigma={soft}", 0, 0) for layer, soft in (*under, (feet, 5))]
         everyone = [f for f in people if f["file"]]
         for f, front in [(f, None) for f in everyone] + [(f, f["front"]) for f in everyone if f.get("front")]:
@@ -478,8 +569,9 @@ def compose(show, back, people, effects, out, size=SIZE, under=(), sun=None):
             if f.get("grey"):
                 chain += ",lutrgb=r=128:g=128:b=128"
             elif f.get("dark") or sun and abs(sun["turn"]) < BEHIND:
-                chain += relit(n, Path(show) / f["file"], down, sun["turn"] if sun else 0, DARK if f.get("dark") else f.get("keeps", SHADED),
-                               f.get("glows"))
+                dark = bool(f.get("dark"))
+                chain += relit(n, Path(show) / f["file"], down, sun["turn"] if sun else 0, DARK if dark else f.get("keeps", SHADED),
+                               f.get("glows"), dark)
             chain += f",scale={across}:{down}"
             if front:  # a part of them drawn once more, in front of whoever they hold
                 part = Layer((across, down))
@@ -508,7 +600,7 @@ def rough(show, lay, plan, frame, out, size=SIZE):
     view, people = camera(place, frame["camera"]), figures(show, lay, plan, frame)
     back = (Path(show) / view["picture"], view["part"]) if view["picture"] else backdrop(view, place, size)
     sun, under = light(place, view), [opened(view, place, beat, size)]
-    compose(show, back, people, [drawn_effect(e, place, view, people, size) for e in beat.get("effects", [])], out, size,
+    compose(show, back, people, [drawn_effect(e, place, view, people, size) for e in effects(show, lay, beat)], out, size,
             under + ([shadows(show, place, view, people, size)] if sun else []), sun)
 
 

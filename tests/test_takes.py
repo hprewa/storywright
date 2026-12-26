@@ -14,15 +14,16 @@ import images  # noqa: E402
 import staged  # noqa: E402
 import takes  # noqa: E402
 
-PAINT = "drawbox=x=iw*0.3:y=ih*{}:w=iw*0.4:h=ih*{}:color=0x583b84:t=fill:enable='{}'"  # the giant's own colour in the shade, over a part of it
+# the giant's own colour in the shade, over a part of it: a part that melts loses the light on it too, so that box goes right across
+PAINT = "drawbox=x=iw*{}:y=ih*{}:w=iw*{}:h=ih*{}:color=0x583b84:t=fill:enable='{}'"
 PLANTED = {  # each with its one fault, in a take of the first shot, of which 1.0 to 2.5 s is used
     "right": {},
     "stops": {"stops": 2.1},
     "vanishes": {"people": {"hero": "fade=t=out:st=2:d=0.05:alpha=1"}},
     "turns": {"people": {"giant": "hue=h=20:enable='gt(t,1.9)'"}},
-    "blind": {"people": {"giant": PAINT.format(0.08, 0.08, "gt(t,1.9)")}},
-    "melts": {"people": {"giant": PAINT.format(0.28, 0.36, "between(t,1.8,2.1)")}},
-    "melts later": {"people": {"giant": PAINT.format(0.28, 0.36, "between(t,3,3.3)")}}}
+    "blind": {"people": {"giant": PAINT.format(0.3, 0.08, 0.4, 0.08, "gt(t,1.9)")}},
+    "melts": {"people": {"giant": PAINT.format(0, 0.28, 1, 0.36, "between(t,1.8,2.1)")}},
+    "melts later": {"people": {"giant": PAINT.format(0, 0.28, 1, 0.36, "between(t,3,3.3)")}}}
 
 
 def one(show, ep, name, how):

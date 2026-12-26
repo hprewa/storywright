@@ -36,7 +36,9 @@ in the show's repo under `episodes/NN-slug/`.
 6. If the episode goes out in more than one language, list them in `languages` (primary first)
    and write narration as a map of language to line. Write the primary language first;
    translate once the script is approved, so each line reads naturally and still fits its shot.
-7. Name the picture that will stand for the episode where viewers choose it (`thumbnail`), so that it is made for the job.
+7. Name the picture that will stand for the episode where viewers choose it (`thumbnail`), so that it is made for the job. It
+   needs the hero's face, big, and what the hero is up against. If no shot shows both, make it a still of its own, with a camera
+   and poses of its own (the header of `tools/beats.py`).
 8. Run the check and fix every line it prints. Begin the stages (`tools/stage.py start`), give Harsh the script, and record the
    answer with `tools/stage.py approve ... beats "Harsh's words"`.
 

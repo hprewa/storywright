@@ -103,6 +103,21 @@ class Requests(Case):
         self.assertEqual(pictures[1], "episodes/01/stills/s01_end_try1.jpg")
         self.assertIn("picture 2 is the same moment seen from another side", prompt)
 
+    def test_a_picture_in_another_light_does_not_lend_its_light(self):
+        """The shot before was lit by the sun, and this one looks into it. Told that both have "the same light", a painter lights the dark
+        shapes from the front again."""
+        plan, lay, _ = staged.fresh()
+        cameras = lay["places"]["yard"]["cameras"]
+        cameras["sunward"] = {**cameras["main"], "picture": None, "against": True}
+        plan["shots"][1]["camera"] = "sunward"
+        staged.write(self.ep, episode=plan, layout=lay)
+        self.pick("s01", "s01_end")
+        prompt, pictures = self.request("s02")
+        self.assertEqual(pictures[1], "episodes/01/stills/s01_end_try1.jpg")
+        self.assertIn("picture 2 is the same moment seen from another side and in another light: take from it only what they do and what "
+                      "they wear", prompt)
+        self.assertNotIn("the same light, clothes", prompt)
+
     def test_whoever_is_hidden_is_said_to_be_out_of_the_picture(self):
         self.pick("s02")
         prompt, pictures = self.request("s02_end")

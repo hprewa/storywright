@@ -20,18 +20,20 @@ shot. Here it is decided once, in metres. Every picture is then made from it, an
 1. **The place.** Take one picture of it, wide enough for the whole story: that is the main camera. Its horizon is where
    level lines meet. Something of a known height at a known distance gives the lens. Then put on the map whatever the story
    uses: buildings, doors, rooftops, where people hide, where the threat lands, water. And where the sun stands: the rough
-   pictures are lit from there, and so are the stills made from them.
+   pictures are lit from there, and so are the stills made from them. If a picture needs it behind somebody's head, give that camera
+   a sun of its own; films do.
 2. **The sizes.** Everyone's height in metres, beside a landmark such as a door. The lineup shows them side by side. Look at the
    widest shot first: a giant leaves so little of the picture for the hero that no model can keep his face. Bring the giant down
    until he is big enough there.
 3. **The poses.** One cut-out for every pose a beat needs, taken off a sheet (`layout.py cut`). A pose that is on no sheet
    gets a sheet first (skill `cast`). Say how tall it is against standing, where the points are that touch (a hand, a jaw),
    where the `face` is, or that we see their `back`: a face that the camera can't see isn't asked for. And say what they hold in
-   it (`props`), so that the check can hold it against the beats.
+   it (`props`), so that the check can hold it against the beats. Whoever is in another's hand or jaws is `held` there.
 4. **The faces.** Every expression the beats name is on its sheet, and listed under `expressions` in `cast.json`.
 5. **The cameras.** Begin a place with a view that holds all of it. Make closer views as crops of that one: then places and
    sizes hold by themselves. A view from somewhere else is drawn in plain shapes. To have it painted, make it a sheet with nobody
-   in it, from those shapes and the painted wide view (skill `cast`), and give the camera that `picture`.
+   in it, from those shapes and the painted wide view (skill `cast`), and give the camera that `picture`. Hold what comes back
+   against the map: a model likes to paint the best-known corner of a place wherever it can.
 6. **The check, then the pictures.** Fix every line `layout.py check` prints. Then `layout.py draw`, and look at every
    picture in order. `tools/animatic.py ... --rough` plays them at their true lengths, for nothing.
 7. **The requests.** `tools/keyframes.py SHOW_DIR EPISODE_DIR --rough` prints what will be asked for every still, for nothing. Read
@@ -46,6 +48,11 @@ shot. Here it is decided once, in metres. Every picture is then made from it, an
   it, such as a shadow that passes over both, and that shot says so in `link`.
 - **Contact is on a picture:** a grab, a bite or a blow is the start or the end of a shot, in the wide view or in a
   close-up, and the two who touch do touch there.
+- **A grip needs air.** Jaws or a hand round somebody are open as wide as what they hold, the body bends over them, and there is
+  clear air under the feet. Shut jaws in front of a boy who stands on the ground are a near miss.
+- **Against the light, all of it is dark:** the place, the ground and everyone, with the sun in the picture (`against`). One black
+  figure in a yard that is lit as usual is only painted black.
+- **To make somebody tower, put the camera near the ground,** below the hero's eyes. From above his head a giant steps back.
 - **Nobody vanishes.** Someone out of sight is `hidden`, and an earlier picture shows them going there.
 - **The two sides of a fight keep their sides,** and a prop stays where the last beat left it, in the cut-outs too.
 - **Nobody far off seems to touch someone near.** Leave room between the two, or show the far one's feet on the ground.

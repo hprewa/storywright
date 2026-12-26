@@ -155,7 +155,7 @@ def between(show, ep, plan, shot, takes):
     (first, last), middle = (by_id[e] for e in beats.ends(shot)), [by_id[b] for b in shot["beats"][1:-1]]
     start, end = (keyframes.in_sight(show, lay, plan, f) for f in (frames[0], frames[-1]))
     turns = [f"{keyframes.called(lay, who)} goes from {now['face']} to {last['who'][who]['face']}" for who, now in first["who"].items()
-             if who in start and who in end and keyframes.face_shows(start[who]) and keyframes.face_shows(end[who])
+             if who in start and who in end and view.face_shows(start[who]) and view.face_shows(end[who])
              and now["face"] != last["who"][who]["face"]]
     ways = {}
     for who in [w for w in first["who"] if w in {*start, *end}]:

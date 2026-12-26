@@ -112,7 +112,7 @@ def keyframe_cards(show, ep, plan):
     show, takes = Path(show), images.load_takes(ep)
     stage.need(show, ep, "keyframes")
     body, later = [], []
-    for frame in beats.frames(plan):
+    for frame in beats.stills(plan):
         name = keyframes.name_of(frame)
         if frame["same"] or images.keyframe(takes, frame):
             continue

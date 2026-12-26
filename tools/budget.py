@@ -84,7 +84,7 @@ def estimate(prod, plan, prices, launch=None):
     sheets = prod.get("new_sheets", 0) * prod.get("tries_per_sheet", 2)
     stills, per = len(shots) * prod.get("stills_per_shot", 2), f"{prod.get('stills_per_shot', 2)} per shot"
     if "beats" in plan:
-        frames, each = [f for f in beats.frames(plan) if not f["same"]], prod.get("tries_per_still", 1.5)
+        frames, each = [f for f in beats.stills(plan) if not f["same"]], prod.get("tries_per_still", 1.5)
         stills, per = math.ceil(len(frames) * each), f"{len(frames)} keyframes, {each:g} tries each"
     tries = takes * sum(gen)
     rows = [

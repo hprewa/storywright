@@ -61,8 +61,8 @@ From Harsh's review of a first layout (26 Dec), and from putting it right.
 - **What is far off can seem to touch what is near.** The monster stood out over the river, and in the picture its head lay right
   beside the hero on the roof. The check compares how far away they are now. Where it can't be helped, let only its shadow show.
 - **Light the cut-outs like the place.** Lit from the front, before a low sun, they looked pasted on. Now everyone's front lies in
-  shade, a bright edge runs round them, and long shadows fall towards the camera. Keep that edge thin on legs and beaks: one as
-  broad as elsewhere covered them.
+  shade, the light falls on them from the sun's side, and long shadows fall towards the camera. Keep that light thin on legs and
+  beaks: as broad as elsewhere, it covered them.
 - **A pose can contradict the plan.** The beats had the prop in the hero's hands, and his cut-out had it at his belt, in the very shot
   meant for the thumbnail, on a page that Harsh had already been sent. Every pose says what its picture holds now (`props`).
 - **Don't ask for the face of someone who is seen from behind.** The request for one shot sent the hero's face along, though the camera
@@ -73,6 +73,28 @@ From Harsh's review of a first layout (26 Dec), and from putting it right.
 - **Read every request before the first one is paid for.** They cost nothing to print, with the rough pictures in place of the
   stills to come (`tools/keyframes.py ... --rough`). That is how the last three were found. Looking at the pictures alone had
   missed them all.
+
+From Harsh's second review of that layout (26 Dec), and from putting it right. The order, the places and the sizes were right by then;
+what was left was whether a picture sells its moment.
+
+- **A grip needs air.** The jaws were shut and lay in front of the boy, and it read as a near miss. What makes it a grip: jaws open as
+  wide as his waist is thick, the boy folded over the lower one, and clear air under his feet.
+- **Against the light means the whole picture.** Only the monster had been painted black, in a yard that was lit as usual, and there was
+  no sun: it read as a black bird. Now a camera is against the light, not a person, and the check wants the dark and the sun in it.
+- **Put the sun where the picture needs it.** From near the ground a low sun stands behind a giant's ankles. Give that camera a sun of
+  its own. Or go far off with a long lens: then the giant's head reaches the sun, and the yard still looks the same size.
+- **From above the hero's head, a giant steps back.** The camera has to be near the ground for it to tower.
+- **The picture that sells the film needn't be in it.** The shot was right for the story, and showed the hero's back. The thumbnail is a
+  still of its own now, from the same moment and place, with his face to us.
+- **An even pale line round someone is not light.** It was meant as the sun's bright edge, and looked like scissors. Light comes from one
+  side, is strongest there, fades into the shade, and never reaches the far side or the underside. Ask a painter for light that falls on
+  everyone, not for a bright edge.
+- **A model paints the best-known corner of a place.** Asked for the small far hut, it painted the near one, with its garland and its
+  pots, since that one is large in the picture it was given. Hold every painted place against the map.
+- **It won't darken a place much.** Asked for the yard as one dark shape against the sun, it painted the sun and still showed every
+  colour of the hut. Darkening the finished picture by hand costs nothing.
+- **A rough collage is the best way to ask for a contact.** The figures pasted together at their true sizes, and one request: paint this
+  boy anew, as one whole boy, at the same place and just as small. The grip was right at the first try.
 
 ## Checking pictures by script
 

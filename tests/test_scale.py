@@ -105,6 +105,39 @@ class Stills(Case):
         self.expect(scale.stills(self.show, self.ep), "s01 start: no picked still yet")
 
 
+class Along(unittest.TestCase):
+    """One person through a take, by the sizes that were measured: 1 is as big as they should be, None is not there."""
+
+    def lines(self, sizes, start=1, end=1, hidden=False):
+        looks = [size and {"tall": size, "root": size, "met": False} for size in [*sizes, start, end]]
+        return scale.along(looks[:-2], *looks[-2:], hidden, "the child", "s01")
+
+    def test_whoever_goes_inside_is_half_covered_on_the_way(self):
+        """Behind the door frame they are smaller from look to look, and then they are gone. That is no jump in size."""
+        going = [1, 1, 1, 0.8, 0.7, 0.6, 0.5, 0.2, None, None, None]
+        self.assertEqual(self.lines(going, end=None, hidden=True), [])
+        self.assertEqual(self.lines(going[::-1], start=None, hidden=True), [])  # and the same on the way out
+
+    def test_a_speck_of_their_colour_is_not_them(self):
+        """Once they are gone, the sun on someone else's sleeve can have their colour."""
+        going = [1, 1, 1, 0.84, 0.25, 0.24, 0.25, 0.24, None, 0.2]
+        self.assertEqual(self.lines(going, end=None, hidden=True), [])
+        self.assertEqual(self.lines(going[::-1], start=None, hidden=True), [])
+
+    def test_whoever_turns_small_and_stays_so_before_they_go_is_found(self):
+        self.assertEqual(self.lines([1, 1, 1, 0.6, 0.6, 0.6, 0.6, None, None], end=None, hidden=True),
+                         ["s01: the child jumps in size at 0.2 s", "s01: the child is 40% smaller than they should be from 0.2 s"])
+
+    def test_a_jump_before_they_go_inside_is_still_found(self):
+        self.assertEqual(self.lines([1, 1, 1.4, 1.4, 1, 1, 0.5, None, None], end=None, hidden=True),
+                         ["s01: the child jumps in size at 0.2 s", "s01: the child jumps in size at 0.3 s"])
+
+    def test_whoever_shrinks_to_nothing_with_no_word_of_it_is_found(self):
+        found = self.lines([1, 1, 1, 0.8, 0.7, 0.6, 0.5, 0.2, None, None, None], end=None)
+        self.assertIn("s01: the child jumps in size at 0.2 s", found)
+        self.assertIn("s01: the child disappears at 0.7 s, and no keyframe says they are hidden", found)
+
+
 PLANTED = {  # takes, each with one fault or none, of which 1.0 to 2.5 s is used
     "past": ("s01", {}),
     "inside": ("s02", {"child": "fade=t=out:st=1.8:d=0.1:alpha=1"}),

@@ -319,6 +319,12 @@ def in_still(show, ep, frame, file):
     who_is = next(b for b in plan["beats"] if b["id"] == frame["beat"])["who"]
     people = scale.keys(cast, set(who_is))
     marks, doubt = marks_of(cast, people), scale.doubtful(show, lay, plan, frame)
+    place = lay["places"][next(b for b in plan["beats"] if b["id"] == frame["beat"])["place"]]
+    if view.camera(place, frame["camera"]).get("against"):
+        now, meant = view.inky(show / file), view.inky(layout.picture(ep, frame))
+        if now < view.ENOUGH * meant:
+            out.append(f"{frame['shot']} {frame['which']}: the place and everyone in it should be dark shapes against the sun, but {now:.0%} of it "
+                       f"is dark, and {meant:.0%} of the layout")
     here, looks = there(show, lay, plan, frame), colours(show / file, people, marks)
     for who, now in (looks[0] if looks else {}).items():
         if not now or who not in here or who in doubt:
@@ -341,7 +347,7 @@ def colours_of_stills(show, ep):
     show, ep = Path(show), Path(ep)
     _, plan, _ = layout.opened(show, ep)
     takes, lit = images.load_takes(ep), {s["id"] for s in plan["shots"] if s.get("lit")}
-    files = [(f, images.keyframe(takes, f)) for f in beats.frames(plan) if not f["same"] and f["shot"] not in lit]
+    files = [(f, images.keyframe(takes, f)) for f in beats.stills(plan) if not f["same"] and f["shot"] not in lit]
     jobs = [(show, ep, frame, file) for frame, file in files if file and (show / file).is_file()]
     with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
         return [line for lines in pool.map(in_still, *zip(*jobs)) for line in lines] if jobs else []

@@ -222,7 +222,8 @@ def film(folder, ep, sid, name="take1", seconds=4.0, stops=99, only=None, people
                   + f",scale={across}:{down}:flags=area" + (f",{more}" if more else "") + f"[f{n}]",
                   f"[p{n - 1}][f{n}]overlay=x='{x[0] * 640:.1f}+{(x[1] - x[0]) * 640:.1f}*{k}':"
                   f"y='{y[0] * 360:.1f}+{(y[1] + tall[1] - tall[0] - y[0]) * 360:.1f}*{k}':format=auto:eval=frame[p{n}]"]
-    shake = f"crop=620:348:x='10+9*sin(9*min(t,{stops}))':y='6+5*cos(11*min(t,{stops}))',scale=640:360"
+    # half a second on: so the shaking camera is on the move, and not nearly at rest, where a good take is cut
+    shake = f"crop=620:348:x='10+9*sin(9*(min(t,{stops})+0.5))':y='6+5*cos(11*(min(t,{stops})+0.5))',scale=640:360"
     graph.append(f"[p{len(graph) // 2}]{shake}{',' + clip if clip else ''},format=yuv420p[v]")
     out = Path(ep) / "takes" / f"{sid}_{name}.mp4"
     out.parent.mkdir(exist_ok=True)

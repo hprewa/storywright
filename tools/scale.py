@@ -26,8 +26,9 @@ someone who is wrong in both is flagged. A beat's effects are left out too: a bl
 are the feathers the giant left behind the giant. Whoever stands in a dome or a shadow takes on its colour, whoever is only a
 dark shape against the light ("dark" in the shot) has none, and what is left of someone who burst (an effect "of" them,
 layout.json) still has theirs: they are listed, to be judged by eye. In a take, someone who runs past in front of them may make
-them look smaller for a moment, so that isn't flagged either. Where a size is meant to change, the shot's "size" in the plan says
-why ("the light makes him grow"), and it isn't checked. Whoever shows too little of their colour is listed, to be judged by eye.
+them look smaller for a moment, and so may the door they go behind, if the beats say that they go: that isn't flagged either.
+Where a size is meant to change, the shot's "size" in the plan says why ("the light makes him grow"), and it isn't checked.
+Whoever shows too little of their colour is listed, to be judged by eye.
 """
 
 import colorsys
@@ -54,6 +55,7 @@ MOST = 0.15  # how far a size may be from what it should be
 ASIDE = 0.12  # how far the middle of someone may be from where they belong, in widths of the picture
 LEAST = 90  # points of the colour that make a person rather than a speck
 GONE = 3  # looks in a row without someone: more than a blink
+SPECK = 0.4  # of someone's size: once they are out of sight, as little of their colour is something else, or the last of them behind a door
 COVER = 0.1  # of someone's own colour: as much of someone else's right beside it may hide a part of them
 VEIL = 0.15  # of someone, under a dome or a shadow: from there on their colour proves nothing
 STEP, CODE = 12, 20  # looks at a take each second; how far apart the people's codes are
@@ -237,9 +239,10 @@ def magic(show, lay, plan, frame):
 def doubtful(show, lay, plan, frame, wide=320, high=180):
     """{who: why their colour proves nothing in one of the plan's pictures}. In a dome or a shadow everyone's colours change, a dark
     shape against the light has none, and what is left of someone who is gone, an effect "of" them, still has theirs."""
-    beat, out = next(b for b in plan["beats"] if b["id"] == frame["beat"]), dict.fromkeys(frame["dark"], "a dark shape has no colours")
+    beat = next(b for b in plan["beats"] if b["id"] == frame["beat"])
     place, figures = lay["places"][beat["place"]], view.figures(show, lay, plan, frame)
-    for e in beat.get("effects", []):
+    out = {f["who"]: "a dark shape has no colours" for f in figures if f["dark"]}
+    for e in view.effects(show, lay, beat):
         if "hidden" in beat["who"].get(e.get("of"), {}):
             out[e["of"]] = f"{e['what']} may have their colours"
         if e["shape"] not in ("dome", "shade"):
@@ -351,7 +354,7 @@ def seen(show, ep):
     unsure += blind(lay, cast, lay["people"])
     meant = {s["id"]: s["size"] for s in plan["shots"] if s.get("size")}
     unsure += [f"{sid}: the sizes aren't checked: {why}" for sid, why in meant.items()]
-    for frame in beats.frames(plan):
+    for frame in beats.stills(plan):
         file = images.keyframe(takes, frame)
         if frame["same"]:
             continue
@@ -372,8 +375,18 @@ def stills(show, ep):
     return seen(show, ep)[0]
 
 
+def whole(looks, size):
+    """The looks at someone who comes into sight, from the one at which they are all there: half behind a door they look small."""
+    first = next((n for n, look in enumerate(looks) if look and times(look, size) > SPECK), len(looks))
+    while first + 1 < len(looks) and looks[first + 1] and times(looks[first + 1], looks[first]) > 1:
+        first += 1
+    return [None] * first + looks[first:]
+
+
 def along(looks, start, end, hidden, called, sid, step=STEP):
     """What is wrong with one person in the looks at a take, given how they are at its start and its end."""
+    if hidden and bool(start) != bool(end):  # on the way out of sight it is the same, the other way round
+        looks = whole(looks, end) if end else whole(looks[::-1], start)[::-1]
     out, missing, wrong, last = [], 0, 0, None
     known = [m for m in (start, end) if m]
     for n, now in enumerate(looks):
@@ -422,8 +435,9 @@ def take(show, ep, sid, file=None, used=None):
     looks, out = measured(show / file, people, masks, step=STEP, start=(used or [None])[0], to=(used or [None, None])[1]), []
     doubt = {**doubtful(show, lay, plan, ends[0]), **doubtful(show, lay, plan, ends[-1])}
     for who in [w for w in people if w not in doubt]:
-        hidden = any("hidden" in b["who"].get(who, {}) for b in (first, last))
-        out += along([look[who] for look in looks], at[0][who], at[1][who], hidden, lay["people"][who]["name"], sid)
+        away = ["hidden" in b["who"].get(who, {}) for b in (first, last)]
+        sizes = [None if out_of_sight else still[who] for out_of_sight, still in zip(away, at)]
+        out += along([look[who] for look in looks], *sizes, any(away), lay["people"][who]["name"], sid)
     return out
 
 

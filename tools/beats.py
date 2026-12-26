@@ -26,7 +26,11 @@ is two of them, "camera": ["wide", "closer"]: where it starts and where it ends.
 someone: "poses": {"hero": "closer"}, or {"hero": ["closer", "closest"]} for its start and its end. Whoever is only a dark
 shape against the light in a shot is named in "dark": ["giant"]. A picture that has only a part of its beat in it says so in words of
 its own, or whatever the beat names is painted into it: "shows": {"start": "A shadow falls over the hero."}, or "end", or "middle"
-for a moment on the way (then "middle 2"). Checked:
+for a moment on the way (then "middle 2").
+
+The picture that people will choose the film by may be a still of its own, which is in no shot: "thumbnail": {"beat": "b3",
+"camera": "poster", "cast": ["hero", "giant"], "poses": {"hero": "turned"}, "shows": "The hero stands up to the giant."}. It is drawn,
+checked, asked for and approved like the stills of a shot. Checked:
 
 - every shot starts on the beat the one before ended on, unless something covers the change: a transition
   (a flash hides what no model can draw), or "gap", which says what happened in between;
@@ -45,6 +49,7 @@ import statistics
 COVERS = "transition", "gap"
 HEARD = 0.35  # seconds: how far from a contact its sound may be
 MANY, LONG = 8, 2  # from so many shots on, one of them lasts so many times as long as the middle one
+THUMBNAIL = "thumbnail"  # what its picture is called, among those of the shots
 HARD = re.compile(r"\b(somersault\w*|cartwheel\w*|back-?flip\w*|flips?|flipping|tumbl\w+|grappl\w+|wrestl\w+)\b", re.I)
 
 
@@ -116,6 +121,23 @@ def frames(plan, middle=False):
     return out
 
 
+def poster(plan):
+    """The thumbnail, if it is a still of its own, written like a shot that is one picture long; or None."""
+    own = plan.get("thumbnail")
+    return {**own, "id": THUMBNAIL, "beats": [own.get("beat")], "shows": {"start": own.get("shows")}} if isinstance(own, dict) else None
+
+
+def stills(plan, middle=False):
+    """Every picture that is made: those of the film, and the thumbnail, if it is a still of its own."""
+    own = poster(plan)
+    return frames(plan, middle) + ([picture(own, "start", own["beats"][0], 0)] if own else [])
+
+
+def shot_of(plan, sid):
+    """A shot by its id, or the thumbnail."""
+    return next(s for s in [*plan["shots"], poster(plan)] if s and s["id"] == sid)
+
+
 def changed(before, after):
     """What is different between two beats that ought to be the same moment: props and states, as text."""
     out = [f"{thing} goes from {before['state'][thing]} to {now}"
@@ -183,6 +205,11 @@ def problems(plan):
     out += [f"{b}: two beats have this id" for b in dict.fromkeys(order) if order.count(b) > 1]
     for beat in plan["beats"]:
         out += each(beat, order, by_id, cast)
+    own = poster(plan)
+    if own:
+        if own["beats"][0] not in by_id or not isinstance(own.get("camera"), str) or not own["camera"] or not own.get("cast"):
+            out.append("the thumbnail needs its 'beat', its 'camera' and its 'cast', the one whose face it shows first")
+        out += [f"the thumbnail: '{who}' is not in the cast" for who in own.get("cast") or [] if who not in cast]
     pictured, last = {f["beat"] for f in frames(plan)}, None
     for shot in plan["shots"]:
         sid, covered = shot.get("id"), any(shot.get(k) for k in COVERS)

@@ -17,8 +17,10 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
       tested
 - [ ] S.3 The layout: skill, `tools/layout.py`, the map, the lineup, the rough frames and the pack. Built and tested. Harsh
       reviewed the first pack (2026-12-26); what the review needed is in: light from the place's own sun, cameras that move, long
-      shots with moments on the way, and checks for what seems to touch, what a pose holds and who is named. The second pack
-      waits for Harsh
+      shots with moments on the way, and checks for what seems to touch, what a pose holds and who is named. Harsh found order,
+      places and sizes right in the second pack (2026-12-26), and two pictures of a grip and the thumbnail not yet. What that needed
+      is in too: a thumbnail that is a still of its own, a sun per camera, whole pictures against the light, people held by a point of
+      a pose, shadows with a shape, and light that falls instead of a line round everyone. The third pack waits for Harsh
 - [ ] S.4 The keyframes: skill, `tools/keyframes.py`, the board. Built and tested, and every request of a real episode read
       before any was paid for (`--rough`); no still made yet
 - [ ] S.5 The animatic: `tools/animatic.py`. Built and tested, and tried on a real episode's rough frames

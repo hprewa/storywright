@@ -43,7 +43,7 @@ longer holds. The tools that spend money refuse to run ahead of a gate.
 | --- | --- | --- | --- |
 | 1. beats | the script, and in the plan every moment a picture must show: who is where, facing what, in which pose, with which face, holding what; who is out of sight and where; the light; the state of things | `tools/episode.py check` (`tools/beats.py`) | the script |
 | 2. layout | the place in metres (a map from above, the cameras, everyone's height), a sheet for every face and pose, a rough frame for the start and end of every shot, to scale and lit from the place's own sun, the continuity sheet | `tools/layout.py check` | the layout pack (`tools/board.py layout`) |
-| 3. keyframes | a painted start still for every shot, and an end still wherever the ending matters, made from the rough frames and the sheets (`tools/keyframes.py`) | `tools/scale.py stills`, `tools/takes.py stills` | the board (`tools/board.py keyframes`) |
+| 3. keyframes | a painted start still for every shot, an end still wherever the ending matters, and the thumbnail if it is a still of its own, made from the rough frames and the sheets (`tools/keyframes.py`) | `tools/scale.py stills`, `tools/takes.py stills` | the board (`tools/board.py keyframes`) |
 | 4. animatic | the stills in time, with temporary voice, music and effects | `tools/animatic.py` | the film, watched at full speed |
 | 5. motion | two to four takes of every shot, from its start still to its end still | `tools/takes.py` | the picks |
 | 6. edit | the cut: on the move, without the settling frames, a flash over what no model can move | `tools/cuts.py` | the cut |
@@ -53,6 +53,7 @@ longer holds. The tools that spend money refuse to run ahead of a gate.
 - **What the checks see.** That the cuts don't come at an even beat; that everyone is placed, on their own side, in the
   picture and as big as the lineup says; that nobody vanishes, and every contact is on a picture; that nobody far off seems
   to touch someone near, that a pose holds what its beat says, and that the words of a picture name nobody who isn't in it;
+  that a picture against the light is dark all over, with the sun in it, and that the thumbnail shows the hero's face, big;
   that sizes, colours and marks hold in stills and takes; that a take still moves where it is cut, and nothing in it melts;
   that every cut can be seen, and the sound doesn't jump by 3 dB at any.
 - **What they don't see.** Whether the acting is right, a foot slides, a move looks real, or a stranger can follow the story.

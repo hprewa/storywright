@@ -200,3 +200,27 @@ Append-only, newest at the bottom.
   to them after the approval has to be approved too.
 - 2026-12-26: `tools/keyframes.py ... --rough` prints every request with the rough frames in place of the stills to come. Why: three
   faults of a layout could only be seen there, and the requests used to be printed one by one, when each was about to be paid for.
+- 2026-12-26: The thumbnail can be a still of its own: a beat, a camera, a cast, poses and words, in none of the shots. It is drawn,
+  checked, asked for, counted in the budget and approved like any other still, and the first in its cast must show their face, at
+  least half as tall as the picture. Why: Harsh found the hero's back on it. A shot is made for the story, and that picture for
+  whoever has to choose the film.
+- 2026-12-26: A camera can have a sun of its own (`sun`). Why: with the true one, the monster could not have it behind its head in the
+  one picture that was meant for it. Films cheat it the same way, and the map still says where it really stands.
+- 2026-12-26: Looking into the light belongs to a camera (`against`), and then the place and everyone in it are dark. The check refuses a
+  dark person before a place that is lit as usual, unless they are far off, and such a camera without the sun or the dark in its
+  picture; a finished still is measured too. Why: one black figure in a sunny yard looked painted black.
+- 2026-12-26: Someone can be held by a point of another's pose (`held`), and is drawn there from every camera. Why: figures are flat
+  boards that face the camera, so one spot on the map can't be in a monster's jaws for two of them.
+- 2026-12-26: A shadow can have the shape of whoever casts it (`as`), and fall on named things only (`on`). Why: a soft dark patch makes
+  a picture darker, and nobody sees whose shadow it is.
+- 2026-12-26: In the rough frames the sun's light falls on everyone from above and from its own side, on their own colours, and fades; only a
+  dark shape has a thin edge all round. The requests ask for light that falls on everyone and never say "edge" there. Why: the even
+  line looked cut out, and a model copies what it is shown. The shadow at the feet is as flat as the camera sees the ground.
+- 2026-12-26: The request for a picture against the light says that the picture before it is in another light. Why: it said "the same light"
+  of a sunny one, and that would have lit the dark shapes from the front again.
+- 2026-12-26: In a take, whoever goes out of sight or comes into it, as the beats say, may look smaller on the way, and a speck of their
+  colour somewhere isn't them once they are gone. Why: behind a door frame they are half covered, and the check called that a jump in
+  size. A jump before they go is still found, and so is someone who shrinks to nothing with no word of it in the beats.
+- 2026-12-26: The takes that the tests make up were brought in line with the new light, and no limit of a check was touched. The shaking
+  camera starts half a second on, and a part that melts goes right across the body. Why: the good take had been cut where its camera
+  was nearly at rest, and a melted part that kept the light on its side still had something to see.

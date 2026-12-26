@@ -96,6 +96,17 @@ def shot_cards(lay, plan, frames, file_of):
     return out
 
 
+def thumbnail(lay, plan, file_of):
+    """The thumbnail, if it is a still of its own: it belongs to no shot."""
+    own = beats.poster(plan)
+    if not own:
+        return []
+    what = beats.says(own, "start", next(b for b in plan["beats"] if b["id"] == own["beats"][0]))
+    return ["<h2>The thumbnail</h2>", '<p class="soft">The picture people will choose the film by. It is a still of its own, not in the film.</p>',
+            f'<section class="shot"><figure style="margin:0">{picture(file_of(beats.stills(plan)[-1]), alt=what)}<figcaption>{escape(what)}'
+            '</figcaption></figure></section>']
+
+
 def key(man):
     return f'<span class="key" style="background:{man["colour"]}"></span>'
 
@@ -195,7 +206,7 @@ def asked(lay):
 def layout_pack(show, ep):
     show, ep = Path(show), Path(ep)
     lay, plan, cast = layout.opened(show, ep)
-    frames = beats.frames(plan, middle=True)
+    frames = beats.stills(plan, middle=True)
     missing = [str(layout.picture(ep, f)) for f in frames if not layout.picture(ep, f).is_file()]
     if missing or not (ep / "layout" / "lineup.jpg").is_file():
         raise Refused(f"draw the pictures first (layout.py draw): {', '.join(missing[:3]) or 'no lineup'}")
@@ -217,6 +228,7 @@ def layout_pack(show, ep):
     body += ["<h2>The sizes</h2>", f'<p>{escape(first_up(tall))}, beside {escape(lay["landmark"]["name"])}, {lay["landmark"]["tall"]:g} m. '
              "Every picture is measured against this one.</p>", picture(ep / "layout" / "lineup.jpg", 1280, "everyone side by side"),
              "<h2>The shots, start and end</h2>", *shot_cards(lay, plan, frames, lambda f: layout.picture(ep, f)),
+             *thumbnail(lay, plan, lambda f: layout.picture(ep, f)),
              "<h2>The faces</h2>", '<p class="soft">Every expression the story needs, drawn before it is needed.</p>',
              '<div class="faces">' + "".join(faces(show, lay, plan, cast)) + "</div>",
              "<h2>The continuity sheet</h2>", '<p class="soft">What must stay the same from one shot to the next.</p>', *continuity(lay, plan)]
@@ -227,7 +239,7 @@ def keyframe_board(show, ep):
     show, ep = Path(show), Path(ep)
     lay, plan, _ = layout.opened(show, ep)
     picks = images.load_takes(ep)
-    files = {(f["shot"], f["which"]): images.keyframe(picks, f) for f in beats.frames(plan)}
+    files = {(f["shot"], f["which"]): images.keyframe(picks, f) for f in beats.stills(plan)}
     missing = [f"{shot} {which}" for (shot, which), file in files.items() if not file or not (show / file).is_file()]
     if missing:
         raise Refused(f"no picked still yet for: {', '.join(missing)}")
@@ -236,7 +248,8 @@ def keyframe_board(show, ep):
             "doesn't read here, video won't fix it.</p>", *asked(lay),
             verdict(found + takes.colours_of_stills(show, ep), "The automatic checks pass: everyone who should be there is, at the size "
                     "the lineup gives them, in the colours of their sheet."), by_eye(unsure),
-            *shot_cards(lay, plan, beats.frames(plan), lambda f: show / files[(f["shot"], f["which"])])]
+            *shot_cards(lay, plan, beats.frames(plan), lambda f: show / files[(f["shot"], f["which"])]),
+            *thumbnail(lay, plan, lambda f: show / files[(f["shot"], f["which"])])]
     return page(title, body)
 
 

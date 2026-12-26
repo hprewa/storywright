@@ -31,7 +31,7 @@ shot and what is wrong. Rules (SPEC.md, Part 1):
   says what of it we see (its shadow, its beam); in the first shot it is there itself, before anyone reacts.
   In a beat where it is there, nobody else has a smiling face, unless their "why" says that it is meant;
 - "thumbnail" names the picture that will stand for the episode where viewers choose: a shot's still ("s08"), or the
-  still of its end ("s08_end");
+  still of its end ("s08_end"). In an episode made in stages it can be a still of its own (tools/beats.py says how);
 - an episode made in stages has "beats", and they hold (tools/beats.py). Its shots need no prompts: stills and
   takes are made from the beats, and a "video_prompt" only adds what happens on the way from one to the next.
 """
@@ -251,7 +251,9 @@ def problems(plan):
                 tag = f" ({lang})" if len(langs) > 1 else ""
                 out.append(f"{sid}: {n} words of narration{tag} in {secs} s; at most {fits} fit")
     out += transition_problems(shots) + fight_problems(plan, cast) + beats.problems(plan)
-    if "thumbnail" in plan and str(plan["thumbnail"]).removesuffix("_end") not in seen:
+    if isinstance(plan.get("thumbnail"), dict) and "beats" not in plan:
+        out.append("a thumbnail of its own is made from a beat, and the plan has none: name one of the shots' stills")
+    elif not isinstance(plan.get("thumbnail", {}), dict) and str(plan["thumbnail"]).removesuffix("_end") not in seen:
         out.append(f"the thumbnail is '{plan['thumbnail']}', which is no picture of the plan")
     target = plan["target_seconds"]
     if isinstance(target, (int, float)) and target > 0 and shots:

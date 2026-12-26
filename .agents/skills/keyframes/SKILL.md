@@ -39,7 +39,8 @@ back in every take made from it.
   a change of face always has one.
 - An expression comes from its sheet, never from a word in the prompt.
 - **One light on everyone.** The request says where the sun stands for this camera. A figure lit from the front before a low sun
-  looks pasted on: send it back, however good the rest is.
+  looks pasted on: send it back, however good the rest is. So does one with an even pale line all round: light comes from one side,
+  is broad there, and fades into the shade.
 - One shot's end still and the next one's start still show the same moment, place and sizes: from another side, or straight on.
 - Put the end still well away from the start: between two poses close together, a big move comes back small.
 - **To name a thing is to ask for it.** The request leaves out whoever isn't there, a face that is out of the picture, and
