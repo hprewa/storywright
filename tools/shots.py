@@ -1,7 +1,7 @@
 """Make one video take of a shot by API, starting from its approved still.
 
     python3 tools/shots.py SHOW_DIR EPISODE_DIR SHOT_ID [--final] [--go]
-    python3 tools/shots.py fix SHOW_DIR EPISODE_DIR SHOT_ID "What to change." [--go]
+    python3 tools/shots.py fix SHOW_DIR EPISODE_DIR SHOT_ID "What to change." [--final] [--go]
 
 Without --go it only prints the prompt, the still and the cost. With --go it makes one take, at the
 "try" resolution in production.json, or at the "final" one with --final. The budget, the cost log
@@ -11,7 +11,7 @@ approved. An approved still is named in takes.json, under picks, stills:
     {"picks": {"stills": {"s01": "episodes/01-name/stills/s01_try1.jpg"}}, "calls": [...]}
 
 A shot may ask for more than its still. "video_refs" sends the sheets of the cast it names, so someone
-who turns round or starts far away keeps their look. "film_seconds" films longer than the shot needs.
+who turns round or starts far away keeps their look; with sheets along, a take may leave its first and last picture. "film_seconds" films longer than the shot needs.
 A picture under picks, ends in takes.json is the shot's exact last frame: with a clean picture at
 both ends, a costume has less room to drift. And once a person has filmed the shot's "move", and the
 file is under picks, moves in takes.json, the take copies that movement:
@@ -25,6 +25,8 @@ motion rules (skills/shots). What happens on the way goes between them: the beat
 "video_prompt". A camera that moves is told so from the shot's two cameras, or in the words of "camera_move". The clip runs
 a second longer than the shot at each end, because the last second, in which a take slows down, is never used. At a "continuous" join
 (tools/beats.py) there is no such second: one clip ends on the picture that the next one starts from.
+If the clip before it is better cut short, the picture it is cut at goes under picks, joins ({"s03": "episodes/01-name/joins/s03.png"}):
+the next clip then starts from that one instead of the still.
 
 Takes are saved as EPISODE_DIR/takes/s01_take1.mp4 and recorded with their resolution and length.
 
@@ -116,8 +118,8 @@ def ready(show, ep, sid, prices):
     return prod, plan, shot, images.load_takes(ep)
 
 
-def fix(show, ep, sid, change, go=False, prices=None, transport=send):
-    """Change one thing in a shot's take and keep the rest. Returns the lines to print."""
+def fix(show, ep, sid, change, go=False, prices=None, transport=send, final=False):
+    """Change one thing in a shot's take and keep the rest, at the take's resolution or at the final one. Returns the lines to print."""
     show, ep = Path(show), Path(ep)
     prices = prices or images.read(budget.PRICES)
     prod, plan, _, takes = ready(show, ep, sid, prices)
@@ -126,7 +128,7 @@ def fix(show, ep, sid, change, go=False, prices=None, transport=send):
     source = next((c for c in reversed(made) if c["file"] == (pick or c["file"])), None)
     if not source or not (show / source["file"]).is_file():
         raise Refused(f"there is no take of {sid} in the log to change" + (f" (its pick is {pick})" if pick else ""))
-    resolution, seconds = source["resolution"], source["seconds"]
+    resolution, seconds = prod["resolution"]["final"] if final else source["resolution"], source["seconds"]
     cost = round(seconds * prices["video"]["per_second"][resolution], 4)
     model, limit = prices["video"]["model"].split()[0], prod["budget_per_episode"]
     prompt = f"{change.strip()} Keep everything else the same."
@@ -147,11 +149,17 @@ def between(show, ep, plan, shot, takes):
     """(start still, end still, words) of a staged shot. Refused if one is missing: nothing is made from words alone."""
     import keyframes  # here, because only a staged episode has a layout
     lay, cast = layout.load(ep), images.cast_of(show)
+    # what a video model hears instead of a name that makes it draw somebody else ("called" in cast.json, or in the layout)
+    lay = {**lay, "people": {who: {**man, **({"called": cast[who]["called"]} if cast.get(who, {}).get("called") else {})}
+                             for who, man in lay["people"].items()}}
     frames = [f for f in beats.frames(plan, filmed=True) if f["shot"] == shot["id"]]
     stills = [images.keyframe(takes, f) for f in frames]
     missing = [keyframes.name_of(f) for f, still in zip(frames, stills) if not still]
     if missing:
         raise Refused(f"{shot['id']}: no approved still for {' and '.join(missing)}")
+    goes_on = takes.get("picks", {}).get("joins", {}).get(shot["id"])
+    if goes_on and shot.get("continuous"):
+        stills[0] = goes_on
     by_id = {b["id"]: b for b in plan["beats"]}
     (first, last), middle = (by_id[e] for e in beats.ends(shot)), [by_id[b] for b in shot["beats"][1:-1]]
     start, end = (keyframes.in_sight(show, lay, plan, f) for f in (frames[0], frames[-1]))
@@ -190,7 +198,7 @@ def between(show, ep, plan, shot, takes):
         "Fast movements have natural motion blur. Weight is real: feet step and grip the ground and never slide, and hands, claws "
         "and wings keep their shape. Everyone keeps their size.",
         f"By the end {', and '.join(moved)}. Nobody else appears or disappears." if moved else "Nobody appears or disappears.",
-        f"The camera {moves[:1].lower() + moves[1:]}." if moves else "The camera doesn't move.",
+        keyframes.renamed(f"The camera {moves[:1].lower() + moves[1:]}.", lay) if moves else "The camera doesn't move.",
         "Nothing passes in front of the camera."]))
     return stills[0], (stills[1] if len(stills) > 1 else None), words
 
@@ -248,13 +256,13 @@ def make(show, ep, sid, final=False, go=False, prices=None, transport=send):
 def main(argv):
     flags = {a for a in argv[1:] if a.startswith("--")}
     args = [a for a in argv[1:] if not a.startswith("--")]
-    change = args[:1] == ["fix"] and len(args) == 5 and not flags - {"--go"}
+    change = args[:1] == ["fix"] and len(args) == 5 and not flags - {"--go", "--final"}
     if not change and (len(args) != 3 or flags - {"--go", "--final"}):
         print("usage: shots.py SHOW_DIR EPISODE_DIR SHOT_ID [--final] [--go]\n"
-              "       shots.py fix SHOW_DIR EPISODE_DIR SHOT_ID \"What to change.\" [--go]")
+              "       shots.py fix SHOW_DIR EPISODE_DIR SHOT_ID \"What to change.\" [--final] [--go]")
         return 2
     try:
-        print("\n".join(fix(*args[1:], go="--go" in flags) if change else
+        print("\n".join(fix(*args[1:], final="--final" in flags, go="--go" in flags) if change else
                         make(*args, final="--final" in flags, go="--go" in flags)))
     except (Refused, OSError, json.JSONDecodeError) as e:
         print(f"refused: {e}")

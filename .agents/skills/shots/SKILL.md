@@ -44,6 +44,8 @@ description: "Turn the approved start and end stills into moving shots, by hand 
 ## Holding a character and a movement
 
 - **One thing is wrong in a good take or still:** `fix` in `tools/shots.py` and `tools/images.py`, one change at a time.
+- **Rehearse small, then make it sharp:** try a shot at the "try" resolution until a take is right, pick it, and have the same clip made again in high
+  definition with `fix ... --final`. Say what should be seen, never what shouldn't.
 - **The look drifts during a take** (jewellery, a painted mark, other clothes): clean the end still. Words alone don't hold it.
 - **A filmed move** must show an adult; only the movement is taken from it, and it is never committed.
 

@@ -366,3 +366,9 @@ From Harsh's fourth review of that layout (26 Dec), which approved all of it but
 - **What something hid in a drawing is missing from the cut-out.** A beak had lain over an upper arm; in the rough frame the
   arm floated beside the chin, and the picture had gone out for approval like that. Look at every cut-out alone and enlarged,
   and paint in what is missing before it is laid into a frame. (26 Dec)
+- **Tell a video model what to show, never what to leave out.** "No mark on his forehead" painted one there, and "the blue boy's skin is bare"
+  turned his friend blue. (26 Dec)
+- **Look at the sharp version as if it were a new take.** Smoke became a snake, and eyes that shut for a moment stayed shut. Say what doubtful
+  things are, and when. (26 Dec)
+- **A clip can jump to its last still in the final frames.** Lay the last 17 frames side by side: a hero shrank by half in three of them. (26 Dec)
+- **Count the day's requests, not only the money.** The video model takes 40 a day, and the sharp versions need one each. (26 Dec)

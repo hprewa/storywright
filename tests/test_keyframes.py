@@ -498,6 +498,21 @@ class OnTheApiRoute(Case):
         self.assertNotIn("in that last second", first)
         self.assertNotIn("For about the first second", second)
         self.assertIn("in that last second", second)
+        takes = images.load_takes(self.ep)  # the first take is cut short, so the next one goes on from where it was cut
+        takes["picks"]["joins"] = {"s01": "a.png", "s02": "b.png"}
+        starts = [shots.between(self.show, self.ep, plan, s, takes)[0] for s in plan["shots"][:2]]
+        self.assertEqual(starts, ["episodes/01/stills/s01_try1.jpg", "b.png"])
+
+    def test_a_clip_uses_the_name_that_the_cast_gives_for_it(self):
+        """A model that heard the hero's name dressed him in the jewellery of a thousand paintings."""
+        cast = staged.fresh()[2]
+        cast["giant"]["called"] = "the big hill man"
+        staged.write(self.show, cast={"cast": list(cast.values())})
+        staged.picked(self.show, self.ep)
+        plan = staged.fresh()[0]
+        words = shots.between(self.show, self.ep, plan, plan["shots"][0], images.load_takes(self.ep))[2]
+        self.assertIn("The big hill man comes through the gate", words)
+        self.assertNotIn("The giant", words)
 
     def test_a_clip_never_names_someone_in_disguise(self):
         """The hill that is a demon was "out of the picture" by the end, and so the video model heard of a python."""

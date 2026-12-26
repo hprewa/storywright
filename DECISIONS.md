@@ -288,3 +288,9 @@ Append-only, newest at the bottom.
 - 2026-12-26: At a `continuous` join no spare second is filmed, and both clips are used right up to the picture they share. Why: the second that
   is filmed at both ends and thrown away would have made the film skip two seconds at a join that nobody should see. A clip is also told
   nothing about someone in disguise: "by the end the python is out of the picture" was in the words for a shot of a hill.
+- 2026-12-26: `shots.py fix` takes `--final`: a rehearsal is made again at the final resolution. Why: a second take from the same words is another
+  take, with other mistakes. Asked to show the same video in high definition, the model kept its movement, and a rehearsal costs a third.
+- 2026-12-26: `called` in cast.json is what a video model hears instead of someone's name. Why: at the name of a god it put on the jewellery of a
+  thousand paintings, whatever the still showed. "The small blue boy" wears what the still shows.
+- 2026-12-26: A picture under picks, `joins` is where a clip starts when the one before it isn't used up to its still. Why: some takes were right until
+  the last few frames and then jumped to the still. Cut before the jump, the next clip has to go on from there.
