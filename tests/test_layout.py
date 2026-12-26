@@ -1067,6 +1067,30 @@ class Pages(Case):
         self.assertIn("The automatic checks pass", page)
         self.assertNotIn("Judge these by eye", page)
 
+    def test_a_picture_that_waits_for_its_approval_stands_there_in_rough(self):
+        """One picture of the layout isn't approved yet. The others can be painted without it, and looked at in order."""
+        for s in ("beats", "layout"):
+            stage.approve(self.show, self.ep, s, "Yes to all but the end of s02.", leave=["s02_end"])
+        staged.picked(self.show, self.ep)
+        with images.locked(self.ep) as takes:  # not to be made yet: that one, the next start, which is the same moment, and the end made from it
+            del takes["picks"]["ends"]["s02"], takes["picks"]["stills"]["s03"], takes["picks"]["ends"]["s03"]
+        page = board.keyframe_board(self.show, self.ep)
+        self.assertEqual(page.count("data:image/jpeg"), 6)
+        self.assertEqual(page.count("Not painted yet: this is its rough frame."), 3)
+        self.assertIn("<b>End</b> <b>Not painted yet: this is its rough frame.</b> The hero ducks under the hand.", page)
+        self.assertIn("3 pictures are not painted yet, so their rough frames stand in for them: s02 end, s03 start and s03 end. "
+                      "s02_end isn&#x27;t approved yet", page)
+        self.assertIn("The automatic checks pass", page)
+        self.assertNotIn("no picked still yet", page)
+        staged.write(self.ep, layout={**self.lay, "upright": 0.25})
+        self.assertIn("<figcaption>s03 end, rough</figcaption>", board.keyframe_board(self.show, self.ep))
+        with images.locked(self.ep) as takes:
+            del takes["picks"]["ends"]["s01"]  # this one was approved, so it is only missing
+        with self.assertRaises(images.Refused) as e:
+            board.keyframe_board(self.show, self.ep)
+        self.assertIn("no picked still yet for: s01 end", str(e.exception))
+        self.assertNotIn("s02", str(e.exception))
+
     def test_the_verdict_names_the_upright_cut_if_there_will_be_one(self):
         for upright, says in ((0.25, True), (None, False)):
             words = board.verdict([], "All is well.", {"upright": upright})
