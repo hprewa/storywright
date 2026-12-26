@@ -25,6 +25,8 @@ shot and what is wrong. Rules (SPEC.md, Part 1):
   action a person films for the shot to copy, says "who" makes it on screen and what to "do";
 - each of a shot's "sounds" (its effects) has a "file", when it starts ("at", in seconds from the cut;
   it may ring on past the shot's end) and, if not as recorded, a "volume";
+- a shot's "grade" turns its light in the edit (tools/grade.py): a "look", which is a .cube file, and the times it comes in
+  "from" and "to", in seconds from the cut, both within the shot. Only a take of its own can have one;
 - "music_mix" (how the music sits) sets any of "volume", "fade_in" and "fade_out", each 0 or more;
 - "fight", for a plan with a fight or a chase, names its "threat" (a cast member) and its first and last
   shot ("from", "to"). The threat is in the cast of every shot between them, or the shot's "threat_seen"
@@ -118,6 +120,27 @@ def sound_problems(shot, secs):
             out.append(f"{sid}: the sound '{name}' must start from 0 to {secs:g} s")
         elif s.get("volume", 1) < 0:
             out.append(f"{sid}: the sound '{name}' has a volume below 0")
+    return out
+
+
+def grade_problems(shot, after, secs):
+    """What is wrong with how the edit turns a shot's light, as lines of text. `after` is the next shot, or None."""
+    sid, grade = shot.get("id"), shot.get("grade")
+    if grade is None:
+        return []
+    if not isinstance(grade, dict):
+        return [f"{sid}: its grade must be a 'look' with 'from' and 'to'"]
+    out, (start, end) = [f"{sid}: its grade has '{key}'; it takes look, from and to" for key in grade if key not in ("look", "from", "to")], (
+        grade.get(key) for key in ("from", "to"))
+    if not str(grade.get("look") or "").endswith(".cube"):
+        out.append(f"{sid}: the look of its grade must be a .cube file")
+    if not all(isinstance(at, (int, float)) for at in (start, end)) or not 0 <= start < end <= secs:
+        out.append(f"{sid}: its grade must run 'from' one moment 'to' a later one, within its {secs:g} s")
+    if shot.get("made_in", "video") != "video":
+        out.append(f"{sid}: a grade turns the light of a take, and this shot is made in the edit")
+    if shot.get("continues") or (after or {}).get("continues"):
+        out.append(f"{sid}: a grade needs a take of its own, and " + (
+            "this shot goes straight on from the one before" if shot.get("continues") else f"{after.get('id')} goes straight on from this one"))
     return out
 
 
@@ -232,7 +255,7 @@ def problems(plan):
             out.append(f"{sid}: film_seconds must be from {secs:g} to {rules['max_shot_seconds']:g}")
         if "move" in shot and not all(str(shot["move"].get(k) or "").strip() for k in ("who", "do")):
             out.append(f"{sid}: a move needs 'who' and 'do'")
-        out += sound_problems(shot, secs)
+        out += sound_problems(shot, secs) + grade_problems(shot, shots[i + 1] if i + 1 < len(shots) else None, secs)
         speaker = shot.get("speaker", "narrator")
         if speaker != "narrator" and speaker not in cast:
             out.append(f"{sid}: speaker '{speaker}' must be 'narrator' or in the cast")

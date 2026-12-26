@@ -274,7 +274,7 @@ def checked(show, ep, sid, file):
     length = assemble.seconds_of(path)
     part = used(shot, takes, file, length)
     names = {who: lay["people"][who]["name"] for who in people}
-    frames = [f for f in beats.frames(plan) if f["shot"] == sid]
+    frames = [f for f in beats.frames(plan, filmed=True) if f["shot"] == sid]
     known = {who: name for who, name in names.items() if not any(who in scale.doubtful(show, lay, plan, f) for f in frames)}
     marks, stills = marks_of(cast, people), []
     for frame in frames:
@@ -347,7 +347,7 @@ def colours_of_stills(show, ep):
     show, ep = Path(show), Path(ep)
     _, plan, _ = layout.opened(show, ep)
     takes, lit = images.load_takes(ep), {s["id"] for s in plan["shots"] if s.get("lit")}
-    files = [(f, images.keyframe(takes, f)) for f in beats.stills(plan) if not f["same"] and f["shot"] not in lit]
+    files = [(f, images.keyframe(takes, f)) for f in beats.stills(plan, filmed=True) if not f["same"] and f["shot"] not in lit]
     jobs = [(show, ep, frame, file) for frame, file in files if file and (show / file).is_file()]
     with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
         return [line for lines in pool.map(in_still, *zip(*jobs)) for line in lines] if jobs else []

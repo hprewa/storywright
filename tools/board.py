@@ -6,8 +6,8 @@
 The layout pack holds the set map, the scale lineup, a rough picture of the start and end of every shot (and of the moments
 on the way through a long one), the continuity sheet (who is where in each beat, what they hold, their face, the light and
 the state of things) and every face the story needs. Draw its pictures first (tools/layout.py draw). The keyframe board shows
-the picked stills (takes.json, under picks, stills and ends) in the order the viewer sees them, and says how each shot joins
-the one before.
+the picked stills (takes.json, under picks, stills and ends) in the order the viewer sees them, in the light the film shows them
+in, and says how each shot joins the one before.
 
 What only the person can decide goes at the top: "ask" in layout.json, a list of questions. So does "answers": what
 they asked for, and which shot shows it ({"Same size": "shot 11, after he is thrown out"}). The page also says what the
@@ -23,6 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import beats  # noqa: E402
+import grade  # noqa: E402
 import images  # noqa: E402
 import keyframes  # noqa: E402
 import layout  # noqa: E402
@@ -242,7 +243,7 @@ def layout_pack(show, ep):
     show, ep = Path(show), Path(ep)
     lay, plan, cast = layout.opened(show, ep)
     frames = beats.stills(plan, middle=True)
-    missing = [str(layout.picture(ep, f)) for f in frames if not layout.picture(ep, f).is_file()]
+    missing = [str(layout.picture(ep, f)) for f in layout.drawn(plan) if not layout.picture(ep, f).is_file()]
     if missing or not (ep / "layout" / "lineup.jpg").is_file():
         raise Refused(f"draw the pictures first (layout.py draw): {', '.join(missing[:3]) or 'no lineup'}")
     title = f"{plan['title']}: the layout"
@@ -278,14 +279,15 @@ def keyframe_board(show, ep):
     missing = [f"{shot} {which}" for (shot, which), file in files.items() if not file or not (show / file).is_file()]
     if missing:
         raise Refused(f"no picked still yet for: {', '.join(missing)}")
+    files = {(f["shot"], f["which"]): grade.shown(show, f, files[(f["shot"], f["which"])]) for f in beats.stills(plan)}
     title, (found, unsure) = f"{plan['title']}: the keyframes", scale.seen(show, ep)
     body = [f"<h1>{escape(title)}</h1>", '<p class="soft">The start and end of every shot, in the order you will see them. If the story '
             "doesn't read here, video won't fix it.</p>", *asked(lay),
             verdict(found + takes.colours_of_stills(show, ep), "The automatic checks pass: everyone who should be there is, at the size "
                     "the lineup gives them, in the colours of their sheet.", lay), by_eye(unsure),
-            *shot_cards(lay, plan, beats.frames(plan), lambda f: show / files[(f["shot"], f["which"])]),
-            *thumbnail(lay, plan, lambda f: show / files[(f["shot"], f["which"])]),
-            *cuts(lay, plan, beats.stills(plan), lambda f: show / files[(f["shot"], f["which"])])]
+            *shot_cards(lay, plan, beats.frames(plan), lambda f: files[(f["shot"], f["which"])]),
+            *thumbnail(lay, plan, lambda f: files[(f["shot"], f["which"])]),
+            *cuts(lay, plan, beats.stills(plan), lambda f: files[(f["shot"], f["which"])])]
     return page(title, body)
 
 

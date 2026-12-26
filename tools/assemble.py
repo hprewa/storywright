@@ -15,6 +15,7 @@ turn, a dip through black, or a flash of white. Each is centred on the cut, so e
 dissolve or a page turn shows both shots at once, and a take is seldom longer than its shot, so a take is
 slowed a little to cover it, never below 80% of its speed. The scenes' own sounds overlap by a second at
 every cut, whatever the picture does; where a take has no more sound, its last moment plays back.
+A shot's "grade" turns its light with a look, from one moment of it to another (tools/grade.py).
 
 A shot may set "ambience" (the volume of the take's own sound: 1 is as filmed, 0 mutes it),
 "voice_volume" and "music_volume" (1 is the usual level for each), "voice_at" (when its line starts, in
@@ -50,6 +51,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import episode  # noqa: E402
+import grade  # noqa: E402
 import images  # noqa: E402
 import pageturn  # noqa: E402
 import voices  # noqa: E402
@@ -101,7 +103,7 @@ def cutting_list(show, plan, takes, cast, lang, review=False):
                 "head": 0, "tail": 0, "rise": 0, "sink": 0, "early": 0, "late": 0,
                 "sounds": shot.get("sounds", []), "mix": {**MUSIC, **plan.get("music_mix", {})},
                 "beds": plan.get("beds", []) if not out else [], "sinks_to": "black", "rises_from": "black",
-                "take": None, "voice": None, "effect": None,
+                "take": None, "voice": None, "effect": None, "grade": shot.get("grade"),
                 "trim": picks.get("trims", {}).get(sid)}
         t += secs
         if shot.get("made_in", "video") == "video":
@@ -117,6 +119,8 @@ def cutting_list(show, plan, takes, cast, lang, review=False):
             if not item["sound"] or not (show / item["sound"]).is_file():
                 missing.append(f"{sid}: no picked take for the sound of '{other}'")
         missing += [f"{sid}: no sound file '{s['file']}'" for s in item["sounds"] + item["beds"] if not (show / s["file"]).is_file()]
+        if item["grade"] and not (show / item["grade"]["look"]).is_file():
+            missing.append(f"{sid}: there is no look '{item['grade']['look']}'")
         words = episode.narration(shot, lang, primary).strip() or shot.get("wordless")
         if words:
             item["voice"] = picks.get("voices", {}).get(lang, {}).get(sid)
@@ -211,7 +215,11 @@ def scenes(cuts, show, music=None, length_of=seconds_of, marks=""):
         dips = "".join((faded("in", 0, round(c["rise"] * FPS), c["rises_from"]) if c["rise"] else "",
                         faded("out", frames - round(last["sink"] * FPS), round(last["sink"] * FPS), last["sinks_to"])
                         if last["sink"] else ""))
-        finish = f"trim=end_frame={frames},{dips}setpts=PTS-STARTPTS,settb=1/{FPS}[v{sid}]"
+        turned, g = "", c["grade"]
+        if g:
+            start, stop = (round((head + g[at]) * FPS) for at in ("from", "to"))
+            turned = grade.turned(show / g["look"], start, stop - start, marks_of(show / c["take"]) if c["take"] else marks, sid)
+        finish = f"trim=end_frame={frames},{turned}{dips}setpts=PTS-STARTPTS,settb=1/{FPS}[v{sid}]"
         early, late = 0 if c["sound"] else c["early"], last["late"]
         rise = (f"afade=t=in:d={c['card_at'] + 0.4:.2f}," if c["sound"]  # up slowly, full as the words appear
                 else f"afade=t=in:d={2 * early:.3f}:curve=qsin," if early

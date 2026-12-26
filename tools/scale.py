@@ -362,7 +362,7 @@ def unkeyed(lay, plan, cast):
 def by_eye(show, ep, sid):
     """Who can't be measured in a shot, and why, as lines of text: what a check of its takes says nothing about."""
     lay, plan, cast = layout.opened(show, ep)
-    takes, frames, out = images.load_takes(ep), [f for f in beats.frames(plan) if f["shot"] == sid], []
+    takes, frames, out = images.load_takes(ep), [f for f in beats.frames(plan, filmed=True) if f["shot"] == sid], []
     for frame in frames:
         still = images.keyframe(takes, frame) or layout.picture(ep, frame).resolve().relative_to(Path(show).resolve())
         out += in_one(show, lay, plan, cast, frame, still)[1]
@@ -377,7 +377,7 @@ def seen(show, ep):
     unsure += blind(lay, cast, lay["people"])
     meant = {s["id"]: s["size"] for s in plan["shots"] if s.get("size")}
     unsure += [f"{sid}: the sizes aren't checked: {why}" for sid, why in meant.items()]
-    for frame in beats.stills(plan):
+    for frame in beats.stills(plan, filmed=True):
         file = images.keyframe(takes, frame)
         if frame["same"]:
             continue
@@ -439,7 +439,7 @@ def take(show, ep, sid, file=None, used=None):
     lay, plan, cast = layout.opened(show, ep)
     takes, show = images.load_takes(ep), Path(show)
     file = file or takes.get("picks", {}).get("shots", {}).get(sid)
-    ends = [f for f in beats.frames(plan) if f["shot"] == sid]
+    ends = [f for f in beats.frames(plan, filmed=True) if f["shot"] == sid]
     if not ends or not file or not (show / file).is_file():
         raise Refused(f"{sid}: no such staged shot, or no take to measure")
     shot, by_id = next(s for s in plan["shots"] if s["id"] == sid), {b["id"]: b for b in plan["beats"]}

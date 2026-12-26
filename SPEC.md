@@ -47,18 +47,18 @@ picture: the stills of the others are made meanwhile, and that one, with whateve
 | 3. keyframes | a painted start still for every shot, an end still wherever the ending matters, and the thumbnail if it is a still of its own, made from the rough frames and the sheets (`tools/keyframes.py`) | `tools/scale.py stills`, `tools/takes.py stills` | the board (`tools/board.py keyframes`) |
 | 4. animatic | the stills in time, with temporary voice, music and effects | `tools/animatic.py` | the film, watched at full speed |
 | 5. motion | two to four takes of every shot, from its start still to its end still | `tools/takes.py` | the picks |
-| 6. edit | the cut: on the move, without the settling frames, a flash over what no model can move | `tools/cuts.py` | the cut |
+| 6. edit | the cut: on the move, without the settling frames, a flash over what no model can move, and a look on a shot whose light turns (`tools/grade.py`) | `tools/cuts.py` | the cut |
 | 7. sound | one continuous track: a bed, the music, an effect on every contact, the voices | `tools/cuts.py`, `tools/assemble.py` | the cut with its sound |
 | 8. final | the finished film, held against the pass bar of its brief | all of the above, on the finished file | the film |
 
-- **What the checks see.** That the cuts don't come at an even beat; that everyone is placed, on their own side, in the
-  picture and as big as the lineup says; that nobody vanishes, and every contact is on a picture; that nobody far off seems
-  to touch someone near, that a pose holds what its beat says, and that the words of a picture name nobody who isn't in it;
-  that a picture against the light is dark all over, with the sun in it, that the light doesn't jump at a cut inside one place, and
-  that the thumbnail shows the hero's face, big; that an upright cut from the middle of the film, if one will be made, keeps whoever
-  each picture is about, and in every shot of a fight both faces and the threat, in the layout, the stills and the takes;
-  that sizes, colours and marks hold in stills and takes; that a take still moves where it is cut, and nothing in it melts;
-  that every cut can be seen, and the sound doesn't jump by 3 dB at any.
+- **What the checks see.** That the cuts don't come at an even beat; that everyone is placed, on their own side, in the picture
+  and as big as the lineup says; that nobody vanishes, and every contact is on a picture; that nobody far off seems to touch
+  someone near, that a pose holds what its beat says, and that the words of a picture name nobody who isn't in it; that a
+  picture against the light is dark all over, with the sun in it, that the light doesn't jump at a cut inside one place, nor
+  turn in a take, which the edit does better, and that the thumbnail shows the hero's face, big; that an upright cut from the
+  middle of the film, if one will be made, keeps whoever each picture is about, and in every shot of a fight both faces and the
+  threat, in the layout, the stills and the takes; that sizes, colours and marks hold in stills and takes; that a take still
+  moves where it is cut, and nothing in it melts; that every cut can be seen, and the sound doesn't jump by 3 dB at any.
 - **What they don't see.** Whether the acting is right, a foot slides, a move looks real, or a stranger can follow the story.
   A check that can't measure something says so, and the page to approve lists it.
 - **Contact is always on a picture,** and nobody leaves without a picture that shows where they went.

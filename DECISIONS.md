@@ -253,3 +253,13 @@ Append-only, newest at the bottom.
   itself later. Until then neither it nor any other picture of its moment can be made, and only what no other picture uses may change.
   The gate after the keyframes stays shut meanwhile. Why: Harsh said yes to 34 pictures of 35. Taking that for a no costs a whole new
   pack, and taking it for a yes would have painted the wrong grip. The same moment waits too, since its picture is made from this one.
+- 2026-12-26: The light of a shot is turned in the edit (`grade`: a look, and from when to when), and the layout check refuses a shot that
+  has a take do it. This takes back "it needs nothing new" of the same day. Why: Harsh called it a risk to have a video model change the
+  light partway through a clip, and a look is the same in every take, starts on the frame it should, and can be changed afterwards for nothing.
+- 2026-12-26: Such a shot keeps its two cameras, one view in two lights. The layout and the board show its end as the film will; it is
+  painted, checked and filmed in the light of the first; and the next start still is made from that end with the look on it. Why: what is
+  approved is what will be seen, and what is measured is what was made.
+- 2026-12-26: A look is a `.cube` file. Why: every grading program writes and reads it, ffmpeg needs nothing new for it, and one table does
+  for the stills, the animatic and the film.
+- 2026-12-26: Approvals from before a look existed keep their seals: a look is part of a seal only where a shot has one. Why: a new feature
+  must not take back what was approved.

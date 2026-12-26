@@ -146,7 +146,7 @@ def between(show, ep, plan, shot, takes):
     """(start still, end still, words) of a staged shot. Refused if one is missing: nothing is made from words alone."""
     import keyframes  # here, because only a staged episode has a layout
     lay = layout.load(ep)
-    frames = [f for f in beats.frames(plan) if f["shot"] == shot["id"]]
+    frames = [f for f in beats.frames(plan, filmed=True) if f["shot"] == shot["id"]]
     stills = [images.keyframe(takes, f) for f in frames]
     missing = [keyframes.name_of(f) for f, still in zip(frames, stills) if not still]
     if missing:
@@ -166,7 +166,8 @@ def between(show, ep, plan, shot, takes):
             ways.setdefault("in the picture too", []).append(who)
     moved = [f"{keyframes.listed(keyframes.called(lay, w) for w in them)} {'is' if len(them) == 1 else 'are'} {way}" for way, them in ways.items()]
     way = " ".join(filter(None, [beats.says(shot, beats.on_the_way(n), b) for n, b in enumerate(middle, 1)] + [shot.get("video_prompt", "").strip()]))
-    moves = shot.get("camera_move", "").strip() or view.travel(lay["places"][first["place"]], *(beats.camera(shot, end) for end in (0, -1)))
+    moves = shot.get("camera_move", "").strip() or view.travel(lay["places"][first["place"]], frames[0]["camera"],
+                                                                         frames[-1]["camera"] if len(frames) > 1 else beats.camera(shot, -1))
     if moves.startswith("moves slowly") and not shot.get("camera_move"):
         moves += " all the way through, from what the first picture shows to what the last one shows"
     words = " ".join(filter(None, [

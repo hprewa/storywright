@@ -15,7 +15,7 @@ With --from it starts from another picture in SHOW_DIR instead, such as a frame 
 Without --go it only prints the prompt, the attachments and the cost. With --go it makes one
 image, and never retries by itself. It refuses to start when:
 - the step's route in production.json is not "api";
-- it is a still of an episode made in stages, and the stage before isn't approved (tools/stage.py);
+- it is a still of an episode made in stages, and the stage before, or this one picture, isn't approved (tools/stage.py);
 - this call would take the episode's recorded spend over budget_per_episode;
 - an attachment is missing.
 

@@ -323,6 +323,49 @@ class Requests(Case):
         self.refuses("s01: its rough frame isn't drawn yet", self.request, "s01")
 
 
+class Grades(Case):
+    """The light turns in the edit, so neither the painter nor the video model is asked for it."""
+
+    def setUp(self):
+        super().setUp()
+        self.plan, self.lay = staged.dusk(self.show, self.ep)
+        staged.picked(self.show, self.ep, plan=self.plan)
+
+    def test_the_end_is_painted_in_the_light_that_the_shot_starts_in(self):
+        for own in (True, False):
+            prompt, pictures = self.request("s01_end")
+            self.assertEqual(pictures[:2], ["episodes/01/layout/s01_end_filmed.jpg", "episodes/01/stills/s01_try1.jpg"])
+            self.assertIn("The light: morning sun, low, from the right.", prompt)
+            self.assertIn("picture 2 is how this shot starts, a moment earlier: the same place, light, clothes and colours", prompt)
+            self.assertNotIn("orange", prompt)
+            if own:  # and now the light isn't the camera's, but that of the beats
+                light = self.lay["places"]["yard"]["cameras"]["dusk"].pop("light")
+                for beat in self.plan["beats"][1:]:
+                    beat["light"] = light
+                staged.write(self.ep, episode=self.plan, layout=self.lay)
+                self.assertIn(f"The light: {light}.", self.request("s02")[0])
+
+    def test_the_next_shot_takes_after_the_end_with_the_look_on_it(self):
+        prompt, pictures = self.request("s02")
+        self.assertEqual(pictures[1], "episodes/01/stills/s01_end_try1_graded.jpg")
+        self.assertIn("picture 2 is the same moment seen from another side: the same light, clothes, dust and damage", prompt)
+        self.assertIn("The light: deep orange light, from a low sun.", prompt)
+        was, now = (staged.colour_at(self.ep / "stills" / f"s01_end_try1{name}.jpg", (0.9, 0.1)) for name in ("", "_graded"))
+        for a, b, keep in zip(now, was, (1, 0.8, 0.5)):
+            self.assertAlmostEqual(a, keep * b, delta=4)
+
+    def test_it_can_be_read_before_anything_is_painted(self):
+        self.pick()
+        rough = {name: [p.name for p in keyframes.request(self.show, self.ep, name, rough=True)[1]][:2] for name in ("s01_end", "s02")}
+        self.assertEqual(rough, {"s01_end": ["s01_end_filmed.jpg", "s01_start.jpg"], "s02": ["s02_start.jpg", "s01_end.jpg"]})
+
+    def test_the_take_runs_between_two_pictures_in_one_light(self):
+        start, end, words = shots.between(self.show, self.ep, self.plan, self.plan["shots"][0], images.load_takes(self.ep))
+        self.assertEqual((start, end), ("episodes/01/stills/s01_try1.jpg", "episodes/01/stills/s01_end_try1.jpg"))
+        self.assertIn("The camera doesn't move.", words)
+        self.assertNotIn("the light", words)
+
+
 class OnTheApiRoute(Case):
     def test_a_keyframe_is_made_and_logged_under_its_own_name(self):
         self.pick("s01")

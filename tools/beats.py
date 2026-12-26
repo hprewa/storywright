@@ -27,7 +27,8 @@ someone: "poses": {"hero": "closer"}, or {"hero": ["closer", "closest"]} for its
 shape against the light in a shot is named in "dark": ["giant"]. A picture that has only a part of its beat in it says so in words of
 its own, or whatever the beat names is painted into it: "shows": {"start": "A shadow falls over the hero."}, or "end", or "middle"
 for a moment on the way (then "middle 2"). A picture is about the first in the shot's "cast". A camera that goes from one person to
-another says so: "about": {"end": "hero"}.
+another says so: "about": {"end": "hero"}. If the light turns while it stands still, two cameras with one view say from what to what, and
+the edit turns it, with a "grade" (tools/grade.py): the shot is painted and filmed in the light of the first.
 
 The picture that people will choose the film by may be a still of its own, which is in no shot: "thumbnail": {"beat": "b3",
 "camera": "poster", "cast": ["hero", "giant"], "poses": {"hero": "turned"}, "shows": "The hero stands up to the giant."}. It is drawn,
@@ -98,16 +99,29 @@ def says(shot, which, beat):
     return (shot.get("shows", {}).get(which) or beat["what"]).strip()
 
 
+def look(shot):
+    """The look that the edit puts on a shot, so that its light turns ("grade"), or None."""
+    grade = shot.get("grade")
+    return grade.get("look") if isinstance(grade, dict) else None
+
+
 def picture(shot, which, beat, end):
     """One picture of a shot, at its start (0) or its end (-1)."""
+    put_on = look(shot) if end else None
     return {"shot": shot["id"], "which": which, "beat": beat, "camera": camera(shot, end), "same": None,
-            "poses": poses(shot, end), "dark": list(shot.get("dark", []))}
+            "poses": poses(shot, end), "dark": list(shot.get("dark", [])), "look": put_on, "filmed": camera(shot, 0) if put_on else None}
 
 
-def frames(plan, middle=False):
+def as_filmed(frame):
+    """A picture as it is painted and filmed: in the light that its shot starts in, if the edit turns that light."""
+    return {**frame, "camera": frame["filmed"], "look": None} if frame["look"] else frame
+
+
+def frames(plan, middle=False, filmed=False):
     """Every picture the plan needs, in order: its shot, which end of it, its beat and camera, and the picture
     it repeats, if the shot goes straight on from the last one through the same camera. With `middle`, the moments on the
-    way too, seen as at the nearer end: a layout draws them for nothing, and nobody pays for a still of them."""
+    way too, seen as at the nearer end: a layout draws them for nothing, and nobody pays for a still of them. They are as the
+    film shows them, or as they are `filmed`."""
     out, last = [], None
     for shot in plan["shots"]:
         named = shot.get("beats")
@@ -115,7 +129,7 @@ def frames(plan, middle=False):
             last = None
             continue
         start = picture(shot, "start", named[0], 0)
-        if last and not any(shot.get(k) for k in COVERS) and all(last[k] == start[k] for k in ("beat", "camera", "poses", "dark")):
+        if last and not any(shot.get(k) for k in COVERS) and all(last[k] == start[k] for k in ("beat", "camera", "poses", "dark", "look")):
             start["same"] = last["same"] or (last["shot"], last["which"])
         out.append(start)
         last = None
@@ -124,7 +138,7 @@ def frames(plan, middle=False):
                 out.append(picture(shot, on_the_way(n), beat, 0 if 2 * n < len(named) - 1 else -1))
             last = picture(shot, "end", named[-1], -1)
             out.append(last)
-    return out
+    return [as_filmed(f) for f in out] if filmed else out
 
 
 def poster(plan):
@@ -133,10 +147,10 @@ def poster(plan):
     return {**own, "id": THUMBNAIL, "beats": [own.get("beat")], "shows": {"start": own.get("shows")}} if isinstance(own, dict) else None
 
 
-def stills(plan, middle=False):
+def stills(plan, middle=False, filmed=False):
     """Every picture that is made: those of the film, and the thumbnail, if it is a still of its own."""
     own = poster(plan)
-    return frames(plan, middle) + ([picture(own, "start", own["beats"][0], 0)] if own else [])
+    return frames(plan, middle, filmed) + ([picture(own, "start", own["beats"][0], 0)] if own else [])
 
 
 def shot_of(plan, sid):

@@ -20,8 +20,9 @@ With --rough, the rough frame of a picture stands in for its still until that is
 The words come from the beat: what happens (or what the shot "shows" of it, if that is less), the light, the state of things,
 what each one holds, the face they make if it is in the picture, and who has just gone out of sight; and from the map: where the
 sun stands for this camera, and what it does to everyone. If the picture before is in another light, the words say so, or the painter
-would take its light from there. What isn't there isn't named, since a model draws whatever is named: a door counts as there when
-this camera sees it on the map.
+would take its light from there. If the edit turns the light of a shot (tools/grade.py), its end is asked for in the light it starts in,
+and the shot after it takes after that end with the look on it. What isn't there isn't named, since a model draws whatever is named: a
+door counts as there when this camera sees it on the map.
 Write a beat's "what" so that it stands on its own, with names: a model doesn't know who "he" is.
 A shot adds to them with "still_prompt" for its start and "end_prompt" for its end. In layout.json a person's "called"
 is what prompts call them ("the small blue boy"), when their name makes a model draw somebody else.
@@ -33,6 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import beats  # noqa: E402
+import grade  # noqa: E402
 import images  # noqa: E402
 import layout  # noqa: E402
 import view  # noqa: E402
@@ -82,22 +84,25 @@ def request(show, ep, name, rough=False):
     show, ep = Path(show), Path(ep)
     lay, plan, cast = layout.opened(show, ep)
     frames = beats.stills(plan)
-    frame = next((f for f in frames if name_of(f) == name), None)
-    if not frame:
+    at = next((n for n, f in enumerate(frames) if name_of(f) == name), None)
+    if at is None:
         raise Refused(f"the plan has no keyframe '{name}'")
+    frame = beats.as_filmed(frames[at])
     if frame["same"]:
         raise Refused(f"{name} is the picture {name_of({'shot': frame['same'][0], 'which': frame['same'][1]})}: the shot goes on from it")
     drawn = layout.picture(ep, frame)
     if not drawn.is_file():
         raise Refused(f"{name}: its rough frame isn't drawn yet (layout.py draw)")
     shot, takes, film = beats.shot_of(plan, frame["shot"]), images.load_takes(ep), frame["shot"] != beats.THUMBNAIL
-    beat = next(b for b in plan["beats"] if b["id"] == frame["beat"])
+    by_id = {b["id"]: b for b in plan["beats"]}
+    beat = by_id[frame["beat"]]
+    lit = by_id[frames[at - 1]["beat"]] if frame["filmed"] else beat  # the light of its start, if the edit is to turn it
     place = lay["places"][beat["place"]]
     pictures, notes = [drawn], []
 
     def still(f):
         picked = images.keyframe(takes, f)
-        return show / picked if picked else layout.picture(ep, f) if rough else None
+        return grade.shown(show, f, picked) if picked else layout.picture(ep, f) if rough else None
 
     def attach(path, note):
         if path not in pictures:
@@ -105,7 +110,7 @@ def request(show, ep, name, rough=False):
             notes.append(f"picture {len(pictures)} is {note}")
         return pictures.index(path) + 1
 
-    shown, before, earlier = in_sight(show, lay, plan, frame), frames[frames.index(frame) - 1] if frames.index(frame) else None, {}
+    shown, before, earlier = in_sight(show, lay, plan, frame), frames[at - 1] if at else None, {}
     if not film:
         before = next((f for f in frames[:-1] if f["beat"] == frame["beat"]), None)
 
@@ -169,7 +174,7 @@ def request(show, ep, name, rough=False):
         f"everyone stands in the same air and the same light as the place around them{'' if sun else ', with soft shadows where they stand'}."
         + (f" The coloured shapes in it stand for {listed(shapes)}: paint the real thing." if shapes else ""),
         renamed(f"The moment: {beats.says(shot, frame['which'], beat)} {extra.strip()}".strip(), lay),
-        f"The light: {view.lit_by(place, beat, frame['camera'])}.", view.lit(sun, bool(feet), camera.get("against")),
+        f"The light: {view.lit_by(place, lit, frame['camera'])}.", view.lit(sun, bool(feet), camera.get("against")),
         WEIGHT if any(feet.values()) else "",
         f"The state of things: {state}." if state else "",
         *said,

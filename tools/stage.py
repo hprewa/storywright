@@ -69,6 +69,12 @@ def sum_of(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12] if Path(path).is_file() else None
 
 
+def timing(show, shot):
+    """When a shot comes and goes, and how its light turns in the edit, if it does."""
+    look = beats.look(shot)
+    return [*(shot.get(k) for k in TIMING), *([shot["grade"], sum_of(Path(show) / look)] if look else [])]
+
+
 def name_in(frame):
     import keyframes  # here, because it needs more than this file does
     return keyframes.name_of(frame)
@@ -115,14 +121,14 @@ def content(show, ep, stage, left=()):
             return [kept(plan, lay, rest), faces, [[name_in(f), f["camera"], f["poses"], f["dark"]] for f in rest]]
         return [lay, faces, [[s["id"], s.get("camera"), s.get("poses"), *([s["dark"]] if s.get("dark") else [])] for s in shots + own]]
     if stage == "keyframes":
-        files = {f"{f['shot']} {f['which']}": images.keyframe({"picks": picks}, f) for f in beats.stills(plan)}
-        return {name: [file, sum_of(show / file) if file else None] for name, file in files.items()}
+        files = {f"{f['shot']} {f['which']}": (images.keyframe({"picks": picks}, f), f["look"]) for f in beats.stills(plan)}
+        return {name: [file, sum_of(show / file) if file else None, *([sum_of(show / look)] if look else [])] for name, (file, look) in files.items()}
     if stage == "animatic":
-        return [[s.get(k) for k in TIMING] for s in shots]
+        return [timing(show, s) for s in shots]
     if stage == "motion":
         return {sid: [file, sum_of(show / file)] for sid, file in picks.get("shots", {}).items()}
     if stage == "edit":
-        return [[[s.get(k) for k in TIMING] for s in shots], picks.get("trims", {})]
+        return [[timing(show, s) for s in shots], picks.get("trims", {})]
     heard = [[[s.get(k) for k in HEARD] for s in shots], plan.get("music_mix"), plan.get("beds"), picks.get("music"), picks.get("voices")]
     return heard if stage == "sound" else [content(show, ep, "edit"), heard]
 
@@ -182,9 +188,9 @@ def checks(show, ep, stage, file=None):
         return {"plan": episode.problems(plan) + ([] if "beats" in plan else ["the plan has no beats yet"])}
     if stage == "layout":
         lay, plan, cast = layout.opened(show, ep)
-        gone = [f"{f['shot']} {f['which']}: its rough frame isn't drawn yet (layout.py draw)" for f in beats.stills(plan, middle=True)
+        gone = [f"{f['shot']} {f['which']}: its rough frame isn't drawn yet (layout.py draw)" for f in layout.drawn(plan)
                 if not layout.picture(ep, f).is_file()]
-        return {"layout": layout.problems(show, lay, plan, cast) + gone}
+        return {"layout": layout.problems(show, lay, plan, cast) + list(dict.fromkeys(gone))}
     if stage == "keyframes":
         return {"scale": scale.stills(show, ep), "colour": takes.colours_of_stills(show, ep)}
     if stage == "animatic":

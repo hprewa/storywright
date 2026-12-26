@@ -123,6 +123,22 @@ class Stages(unittest.TestCase):
         self.assertEqual(self.entry(), {"at": "beats", "approved": {}})
         self.refuses("already has its stages", stage.begin, self.show, self.ep)
 
+    def test_a_look_is_part_of_what_is_approved_from_the_stills_on(self):
+        """The board shows the stills with the look on them, and the film when it comes in."""
+        def seals():
+            return {s: stage.seal(self.show, self.ep, s) for s in stage.STAGES}
+        self.assertEqual(stage.content(self.show, self.ep, "animatic")[0], ["s01", 1.5, None, None])  # without one nothing is new
+        plan = staged.dusk(self.show, self.ep)[0]
+        staged.picked(self.show, self.ep, plan=plan)
+        before = seals()
+        staged.look(self.show / staged.LOOK, 1, 0.9, 0.7)
+        self.assertEqual({s for s, seal in seals().items() if seal != before[s]}, {"keyframes", "animatic", "edit", "final"})
+        staged.look(self.show / staged.LOOK, 1, 0.8, 0.5)
+        self.assertEqual(seals(), before)
+        plan["shots"][0]["grade"]["to"] = 1.2
+        staged.write(self.ep, episode=plan)
+        self.assertEqual({s for s, seal in seals().items() if seal != before[s]}, {"animatic", "edit", "final"})
+
     def leave_open(self, *names):
         for s in ("beats", "layout"):
             stage.approve(self.show, self.ep, s, "Yes to all but the end of s02.", leave=names, today=DAY)

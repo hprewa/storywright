@@ -50,7 +50,8 @@ The plan's beats (tools/beats.py) say who is where; EPISODE_DIR/layout.json says
 - a camera's own "sun": {"up": 20} moves it for that camera alone, as films do, to have it behind a head; "wide" is how much of the
   picture's width its disc takes. "against": true is a camera that looks straight into it: the place and everyone in it are dark shapes.
 - a camera's own "light", in words, is for a "picture" that was painted in another light than the beats': the same view at sunset. A shot
-  that goes from a camera to one with the same framing and another light has the light turn on screen.
+  that goes from a camera to one with the same framing and another light has the light turn on screen. The edit turns it, with the shot's
+  "grade" (tools/grade.py), so the end of that shot is drawn twice: as the film shows it, and as it is painted and filmed.
 - a door with an "id" is drawn open when a beat's "state" says so: {"door": "open"}.
 - a "flat" thing whose points have a height, [x, y, z], hangs in the air. It isn't on the map. Trace the edge of a painted roof with
   it where the plain one here ends too soon, so that a shadow can fall on it.
@@ -318,6 +319,20 @@ def cut_upright(show, lay, plan, pictures):
     return out
 
 
+def turning(show, lay, shot, by_id):
+    """What is wrong with how the light of a shot turns, as lines of text: the edit does that, and no video model."""
+    (first, last), (start, end) = (by_id[b] for b in beats.ends(shot)), (beats.camera(shot, n) for n in (0, -1))
+    place, sid = lay["places"][first["place"]], shot["id"]
+    was, now = view.lit_by(place, first, start), view.lit_by(place, last, end)
+    turns = was != now and not view.travel(place, start, end).startswith("moves")
+    look = beats.look(shot)
+    if not look:
+        return [f"{sid}: its light turns, from '{was}' to '{now}', and a video model changes the place along with it: let the edit turn it, "
+                "with a 'grade' (tools/grade.py)"] if turns else []
+    return ([] if turns else [f"{sid}: its grade needs two cameras with the same view, the second one in the light that the look gives it"]) + (
+        [] if (Path(show) / look).is_file() else [f"{sid}: there is no look {look}"])
+
+
 def problems(show, lay, plan, cast):
     """Every reason the layout is not ready, as lines of text."""
     out = misplaced(show, lay, plan, cast)
@@ -376,8 +391,9 @@ def problems(show, lay, plan, cast):
         if film and before and before[0]["shot"] != frame["shot"] and before[0]["beat"] == frame["beat"] and not frame["same"]:
             old, new = (view.camera(place, f["camera"]) for f in (before[0], frame))
             if old["from"] == new["from"] and 1 / JUMP < new["lens"] / old["lens"] < JUMP:
+                keep = "" if before[0]["look"] else "keep the same camera, or "  # a shot can't go straight on from a look
                 out.append(f"{name}: nearly the same view of the same moment as the shot before, so the cut will look like a "
-                           "jump: keep the same camera, or go closer, wider or round")
+                           f"jump: {keep}go closer, wider or round")
         if film and before and before[0]["shot"] != frame["shot"] and not shot.get("transition") and before[1] is place and before[2] != lit:
             out.append(f"{name}: the light jumps at the cut, from '{before[2]}' to '{lit}': let it turn within a shot (its second camera has "
                        "the same framing and the other light), or behind a transition")
@@ -388,6 +404,7 @@ def problems(show, lay, plan, cast):
     for sid, shot in shots.items():
         if not shot.get("beats"):
             continue
+        out += turning(show, lay, shot, by_id)
         seen = {w for f, people in pictures if f["shot"] == sid for w in view.present(show, people.values())}
         place = by_id[shot["beats"][0]]["place"]
         out += [f"{sid}: {who} is in its cast, but in neither of its pictures" for who in shot.get("cast", [])
@@ -415,9 +432,15 @@ def opened(show, ep):
 
 
 def picture(ep, frame):
-    """The file of a rough frame; one that repeats the picture before it has the same file."""
+    """The file of a rough frame; one that repeats the picture before it has the same file, and one in the light it is filmed in,
+    before the edit turns that, has its own."""
     shot, which = frame["same"] or (frame["shot"], frame["which"])
-    return Path(ep) / "layout" / f"{shot}_{which.replace(' ', '')}.jpg"
+    return Path(ep) / "layout" / f"{shot}_{which.replace(' ', '')}{'_filmed' if frame['filmed'] and not frame['look'] else ''}.jpg"
+
+
+def drawn(plan):
+    """Every rough frame that is needed: the film's, and the end of a shot whose light the edit turns as it is filmed too."""
+    return beats.stills(plan, middle=True) + [beats.as_filmed(f) for f in beats.stills(plan) if f["look"]]
 
 
 def draw(show, ep):
@@ -427,7 +450,7 @@ def draw(show, ep):
     if found:
         raise Refused("; ".join(found))
     view.lineup(show, lay, Path(ep) / "layout" / "lineup.jpg")
-    wanted = [f for f in beats.stills(plan, middle=True) if not f["same"]]
+    wanted = [f for f in drawn(plan) if not f["same"]]
     with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
         list(pool.map(view.rough, *zip(*((show, lay, plan, f, picture(ep, f)) for f in wanted))))
     return [f"wrote {Path(ep) / 'layout'}: the lineup and {len(wanted)} rough frames"]

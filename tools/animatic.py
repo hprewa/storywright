@@ -32,7 +32,7 @@ from images import Refused  # noqa: E402
 def slides(show, ep, plan, takes, rough=False):
     """({shot: [its start still, its end still]}, the pictures that are missing)."""
     out, missing = {}, []
-    for frame in beats.frames(plan):
+    for frame in beats.frames(plan, filmed=True):  # the edit puts the look on them
         file = images.keyframe(takes, frame)
         path = Path(show) / file if file else None
         if not (path and path.is_file()):
@@ -44,9 +44,9 @@ def slides(show, ep, plan, takes, rough=False):
 
 
 def made_of(show, ep, plan, takes, rough=False):
-    """What an animatic is made of: each shot's id, length and transition, and the sums of its stills."""
+    """What an animatic is made of: each shot's id, length, transition and look, and the sums of its stills."""
     found, _ = slides(show, ep, plan, takes, rough)
-    return [[*(s.get(k) for k in stage.TIMING), [stage.sum_of(p) if p else None for p in found.get(s["id"], [])]] for s in plan["shots"]]
+    return [[*stage.timing(show, s), [stage.sum_of(p) if p else None for p in found.get(s["id"], [])]] for s in plan["shots"]]
 
 
 def clip(pictures, seconds, label, words, out):

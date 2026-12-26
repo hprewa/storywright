@@ -482,6 +482,12 @@ class Drawing(Case):
         self.plan["shots"][0]["camera"] = ["main", "dusk"]  # it turns in the picture
         self.assertEqual(jumps(), [])
 
+    def test_a_shot_in_the_light_after_a_grade_starts_through_another_camera(self):
+        """It can't go on from the picture before, which has another light until the look is on it."""
+        self.plan, self.lay = staged.dusk(self.show, self.ep)
+        self.plan["shots"][1]["camera"] = "dusk"
+        self.expect("s02 start: nearly the same view of the same moment as the shot before, so the cut will look like a jump: go closer")
+
     def test_a_moment_on_the_way_is_drawn_and_checked_too(self):
         self.plan["shots"][1]["beats"], self.plan["shots"][2]["beats"] = ["b2", "b3", "b4"], ["b4", "b4"]
         staged.write(self.ep, episode=self.plan)
@@ -805,6 +811,65 @@ class Light(Case):
             at = (round(down * back.size[1]) * back.size[0] + round(across * back.size[0])) * 4
             found.append("#{:02x}{:02x}{:02x}".format(*back.data[at:at + 3]))
         self.assertEqual(found, ["#fff6d8"] * 2)
+
+
+class Grades(Case):
+    """The light turns in the middle of a shot. Asked of a video model that is a risk, so the edit does it, with a look."""
+
+    def setUp(self):
+        super().setUp()
+        self.plan, self.lay = staged.dusk(self.show, self.ep)
+        self.yard, self.shot = self.lay["places"]["yard"], self.plan["shots"][0]
+
+    def test_a_light_that_turns_in_a_take_is_found(self):
+        self.assertEqual(layout.problems(self.show, self.lay, self.plan, self.cast), [])
+        del self.shot["grade"]
+        self.expect("s01: its light turns, from 'morning sun, low, from the right' to 'deep orange light, from a low sun', and a video model "
+                    "changes the place along with it: let the edit turn it, with a 'grade'")
+        self.shot["camera"] = ["main", "close"]  # the camera goes to where the light is another: that is no turning light
+        self.assertFalse([line for line in layout.problems(self.show, self.lay, self.plan, self.cast) if "its light turns" in line])
+
+    def test_a_grade_is_from_one_light_to_another_in_one_view(self):
+        for camera in ("main", ["main", "main"], ["main", "close"]):
+            self.shot["camera"] = camera
+            self.expect("s01: its grade needs two cameras with the same view, the second one in the light that the look gives it")
+        self.shot["camera"] = ["main", "dusk"]
+        (self.show / staged.LOOK).unlink()
+        self.expect(f"s01: there is no look {staged.LOOK}")
+
+    def test_its_end_is_drawn_as_it_is_seen_and_as_it_is_filmed(self):
+        sky = {name: pixels(self.ep / "layout" / f"s01_{name}.jpg")(0.9, 0.1) for name in ("start", "end", "end_filmed")}
+        for a, b in zip(sky["end_filmed"], sky["start"]):
+            self.assertAlmostEqual(a, b, delta=3)
+        self.assertLess(sky["end"][2], 0.6 * sky["start"][2])  # half of the blue is gone
+        (self.ep / "layout" / "s01_end_filmed.jpg").unlink()
+        self.assertEqual(stage.checks(self.show, self.ep, "layout")["layout"], ["s01 end: its rough frame isn't drawn yet (layout.py draw)"])
+
+    def test_the_boards_show_it_in_the_light_of_the_film(self):
+        page = board.layout_pack(self.show, self.ep)
+        self.assertEqual(page.count("data:image/jpeg"), 6 + 1 + 5)
+        self.assertIn("the camera stays where it is, and the light turns", page)
+        staged.picked(self.show, self.ep, plan=self.plan)
+        for upright in (None, 0.25):
+            self.lay["upright"] = upright
+            staged.write(self.ep, layout=self.lay)
+            page, part = board.keyframe_board(self.show, self.ep), self.ep / "part.jpg"
+            shown = re.findall(r'data:image/jpeg;base64,([^"]+)', page)
+            for end in (shown[1], shown[7] if upright else shown[1]):
+                part.write_bytes(base64.b64decode(end))
+                self.assertLess(pixels(part)(0.9, 0.1)[2], 150)
+            part.write_bytes(base64.b64decode(shown[0]))
+            self.assertGreater(pixels(part)(0.9, 0.1)[2], 180)
+
+    def test_stills_and_takes_are_checked_in_the_light_they_are_made_in(self):
+        """The last camera looks into the sun, where all is dark: the take doesn't yet."""
+        self.plan, self.lay = staged.dusk(self.show, self.ep, against=True)
+        staged.picked(self.show, self.ep, plan=self.plan)
+        self.assertEqual([line for line in sum(scale.seen(self.show, self.ep), []) if line.startswith("s01")], [])
+        self.assertEqual(scale.by_eye(self.show, self.ep, "s01"), [])
+        self.assertEqual([line for line in takes_.colours_of_stills(self.show, self.ep) if line.startswith("s01")], [])
+        take = staged.film(self.show, self.ep, "s01")
+        self.assertEqual(takes_.checked(self.show, self.ep, "s01", take), {"settle": [], "scale": [], "colour": [], "smear": []})
 
 
 class Thumbnail(Case):

@@ -29,7 +29,8 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
 - [ ] S.5 The animatic: `tools/animatic.py`. Built and tested, and tried on a real episode's rough frames
 - [ ] S.6 Motion: the shots skill rewritten, takes filmed between two stills, `tools/scale.py` and `tools/takes.py`. Built and
       tested, and tried on the takes of the test that Harsh turned down; no staged take filmed yet
-- [ ] S.7 Edit and sound: `tools/cuts.py`, the flash, one bed under every cut. Built and tested, and tried on three real films
+- [ ] S.7 Edit and sound: `tools/cuts.py`, the flash, one bed under every cut. Built and tested, and tried on three real films. New: a
+      look that turns the light of a shot (`tools/grade.py`, 2026-12-26), asked for in the review of the fourth layout pack
 - [ ] S.8 Failed checks are logged, and what keeps coming back is named: `tools/fingerprints.py`. Built and tested
 - [ ] S.9 The craft checks (rule 12), the retell test and the reference profile: waiting for the file from Harsh
 - [ ] S.10 A first film made through all eight stages, approved by Harsh

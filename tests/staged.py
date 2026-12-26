@@ -185,11 +185,43 @@ def frame_of(plan, name):
     return next(f for f in beats.frames(plan) if (f["shot"], f["which"]) == (sid, end or "start"))
 
 
-def picked(folder, ep, change=None):
+def colour_at(path, at, seconds=0):
+    """The colour of a picture, or of a film at a moment, round a point that is given in shares of its size."""
+    return tuple(subprocess.run(["ffmpeg", "-v", "error", "-ss", str(seconds), "-i", str(path), "-frames:v", "1", "-vf",
+                                 f"crop=iw/20:ih/20:iw*{at[0]}-iw/40:ih*{at[1]}-ih/40,scale=1:1:flags=area,format=rgb24", "-f", "rawvideo", "-"],
+                                capture_output=True, check=True).stdout[:3])
+
+
+LOOK = "cast/dusk.cube"
+
+
+def look(path, *keeps):
+    """A look that keeps so much of the red, the green and the blue."""
+    rows = [" ".join(f"{on * keep:g}" for on, keep in zip((r, g, b), keeps)) for b in (0, 1) for g in (0, 1) for r in (0, 1)]
+    Path(path).write_text("LUT_3D_SIZE 2\n" + "\n".join(rows) + "\n")
+
+
+def dusk(folder, ep, **camera):
+    """The light turns to dusk in the first shot, and the others go on in it. Returns the plan and the layout. The edit turns it, with a look."""
+    plan, lay, _ = fresh()
+    cameras = lay["places"]["yard"]["cameras"]
+    cameras["dusk"] = {**cameras["main"], "picture": "cast/yard_dusk.jpg", "light": "deep orange light, from a low sun", **camera}
+    cameras["close"]["crop"] = "dusk"
+    plan["shots"][0].update(camera=["main", "dusk"], grade={"look": LOOK, "from": 0.5, "to": 1})
+    plan["shots"][2]["camera"] = "dusk"
+    look(Path(folder) / LOOK, 1, 0.8, 0.5)
+    run("-i", Path(folder) / "cast" / "yard.jpg", "-vf", f"format=gbrp,lut3d=file={Path(folder) / LOOK}", "-q:v", "2",
+        Path(folder) / "cast" / "yard_dusk.jpg")
+    write(ep, episode=plan, layout=lay)
+    layout.draw(folder, ep)
+    return plan, lay
+
+
+def picked(folder, ep, change=None, plan=PLAN):
     """Pick a still for every keyframe: its rough frame. change(name, plan, layout) may spoil the ones it returns True for."""
     with images.locked(ep) as takes:
         picks = takes.setdefault("picks", {"stills": {}, "ends": {}})
-        for frame in beats.frames(PLAN):
+        for frame in beats.frames(plan, filmed=True):
             name = frame["shot"] + ("_end" if frame["which"] == "end" else "")
             out, (plan, lay, _) = Path(ep) / "stills" / f"{name}_try1.jpg", fresh()
             if change and change(name, plan, lay):

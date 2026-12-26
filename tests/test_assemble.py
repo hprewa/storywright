@@ -11,9 +11,10 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 import assemble  # noqa: E402
 import images  # noqa: E402
+import staged  # noqa: E402
 
 STYLE = "cartoon, no text, no dialogue"
 MARKED = ",setparams=range=tv:color_primaries=bt709:color_trc=iec61966-2-1:colorspace=smpte170m"
@@ -292,6 +293,30 @@ class Assemble(unittest.TestCase):
         self.assertGreater(light(48), 240)  # all white where the one shot becomes the other
         self.assertLess(light(43), 120)  # and gone an eighth of a second either way
         self.assertLess(light(53), 120)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_a_grade_turns_the_light_from_one_moment_to_another(self):
+        """The film is as it was filmed before, has the whole look afterwards, and its colours stay marked as they were."""
+        look = self.show / "it's: a, [dusk]; look.cube"  # whatever a folder may be called
+        staged.look(look, 1, 0.5, 0)
+        self.plan["shots"][1].update(transition="dissolve", grade={"look": look.name, "from": 0.5, "to": 1})
+        self.plan["shots"][2]["sound_from"] = "s01"
+        for space in ("smpte170m", "bt709", "unknown"):
+            marks = MARKED.replace("smpte170m", space)
+            shutil.rmtree(self.show / "ep", ignore_errors=True)
+            out, wrong = self.film({f"{n}.mp4": f"color=0x9080a0:s=320x180:r=24:d=2.5,format=yuv420p{marks},noise=alls=9:allf=t" for n in "ab"})
+            self.assertEqual(wrong, [], space)
+
+            def colour(path, frame):
+                return staged.colour_at(path, (0.5, 0.5), frame / 24 - 0.01)  # ffmpeg gives the first frame that isn't earlier
+            filmed, half = colour(self.show / "b.mp4", 30), [1, 0.75, 0.5]
+            for frame, keeps in ((20, [1, 1, 1]), (45, [1, 1, 1]), (60, [1, 1, 1]), (66, half), (72, [1, 0.5, 0]), (94, [1, 0.5, 0])):
+                for now, was, keep in zip(colour(out, frame), filmed, keeps):
+                    self.assertAlmostEqual(now, was * keep, delta=6, msg=f"{space}, frame {frame}")
+
+    def test_a_look_that_is_missing_stops_the_cut(self):
+        self.plan["shots"][1]["grade"] = {"look": "dusk.cube", "from": 0.5, "to": 1}
+        self.refuses("s02: there is no look 'dusk.cube'")
 
     def test_an_episode_made_in_stages_is_heard_through_its_beds(self):
         self.plan["beds"] = [{"file": "yard.wav", "volume": 0.3}, {"file": "wind.wav", "from": 1, "to": 3}]

@@ -42,7 +42,8 @@ and a file that phones play.
    day). Turn a `page` between pages of a book, or where the same person is in both pictures: a dissolve
    shows two of them. Use a `dip` to black where someone changes place, and before a title. Use a `flash` of white for
    a move no model can do: a burst of light, and in it the cut to the landing. The scenes'
-   sounds overlap at every cut without asking.
+   sounds overlap at every cut without asking. Where the light turns in a shot, a `grade` does it: a look that comes in while its
+   cause is on screen, such as a shadow that falls over somebody. Look at the cut to the next shot: both sides in one light.
 3. Lay the narration, then the music under it, lowered while the voice speaks.
 4. Add the title and any cards (the shots marked `"made_in": "edit"`).
 5. Make the Shorts: the strongest 30 to 60 seconds, cropped to 9:16 around the action, with

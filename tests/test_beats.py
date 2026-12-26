@@ -159,6 +159,17 @@ class Pictures(unittest.TestCase):
         self.assertEqual([f["camera"] for f in frames], ["main", "close", "close", "close", "main", "main"])
         self.assertEqual(frames[2]["same"], ("s01", "end"))  # the next shot goes on from where the camera came to rest
 
+    def test_a_shot_whose_light_the_edit_turns_is_filmed_in_the_light_it_starts_in(self):
+        plan = staged.fresh()[0]
+        self.assertEqual(beats.stills(plan, filmed=True), beats.stills(plan))  # without a grade it is one and the same
+        plan["shots"][0].update(camera=["main", "dusk"], grade={"look": "dusk.cube", "from": 0.5, "to": 1})
+        plan["shots"][1]["camera"] = "dusk"
+        seen, made = beats.frames(plan), beats.frames(plan, filmed=True)
+        self.assertEqual([f["camera"] for f in seen], ["main", "dusk", "dusk", "dusk", "main", "main"])
+        self.assertEqual([f["camera"] for f in made], ["main", "main", "dusk", "dusk", "main", "main"])
+        self.assertEqual([(f["shot"], f["which"]) for f in made], [(f["shot"], f["which"]) for f in seen])
+        self.assertIsNone(seen[2]["same"])  # its still is the end of the shot before with the look on it, not that still itself
+
     def test_the_moments_on_the_way_can_be_drawn_too(self):
         """A long shot has more moments than its two ends, and a layout can show them for nothing."""
         plan, _, _ = staged.fresh()

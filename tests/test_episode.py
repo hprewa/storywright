@@ -159,6 +159,29 @@ class PlantedFaults(unittest.TestCase):
         self.expect(sounds({"file": "a.wav", "at": 1, "volume": -1}), "s01: the sound 'a.wav' has a volume below 0")
         self.assertEqual(planted(sounds({"file": "a.wav", "at": 0}, {"file": "a.wav", "at": 5.9, "volume": 2})), [])
 
+    def test_a_grade_is_a_look_and_the_time_it_takes(self):
+        """The light of a shot was to turn while it was filmed. A video model changes the place along with it."""
+        def graded(**more):
+            return lambda p: p["shots"][1].update(grade={"look": "looks/dusk.cube", "from": 1, "to": 2.5, **more})
+        self.assertEqual(planted(graded()), [])
+        self.assertEqual(planted(graded(**{"from": 0, "to": 7})), [])
+        self.expect(lambda p: p["shots"][1].update(grade="dusk"), "s02: its grade must be a 'look' with 'from' and 'to'")
+        for look in ("looks/dusk.jpg", "", None):
+            self.expect(graded(look=look), "s02: the look of its grade must be a .cube file")
+        for times in ({"from": 2.5}, {"from": -1}, {"to": 7.1}, {"to": "soon"}, {"from": None}):
+            self.expect(graded(**times), "s02: its grade must run 'from' one moment 'to' a later one, within its 7 s")
+        self.expect(graded(strength=0.5), "s02: its grade has 'strength'; it takes look, from and to")
+
+    def test_a_grade_needs_a_take_of_its_own(self):
+        def then(n, **more):
+            def change(p):
+                p["shots"][1].update(grade={"look": "dusk.cube", "from": 1, "to": 2})
+                p["shots"][n].update(more)
+            return change
+        self.expect(then(1, continues=True), "s02: a grade needs a take of its own")
+        self.expect(then(2, continues=True), "s02: a grade needs a take of its own, and s03 goes straight on from this one")
+        self.expect(then(1, made_in="edit"), "s02: a grade turns the light of a take, and this shot is made in the edit")
+
     def test_cast_member_can_speak_off_screen(self):
         def change(p):
             p["shots"][1]["speaker"] = "crow"

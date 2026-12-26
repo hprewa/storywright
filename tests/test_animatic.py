@@ -56,6 +56,20 @@ class Animatic(unittest.TestCase):
             shots.make(self.show, self.ep, "s01")
         self.assertIn("the animatic changed after it was approved", str(e.exception))
 
+    def test_the_light_turns_in_it_as_in_the_film(self):
+        plan, _ = staged.dusk(self.show, self.ep)
+        staged.picked(self.show, self.ep, plan=plan)
+        for rough in (False, True):
+            self.assertEqual(animatic.make(self.show, self.ep, "en", self.out, rough=rough)[0], [])
+            blue = [staged.colour_at(self.out, (0.9, 0.1), at)[2] for at in (0.1, 0.45, 1.2, 1.45)]
+            self.assertAlmostEqual(blue[0], blue[1], delta=4)  # as it is painted, and then half of the blue goes
+            for now in blue[2:]:
+                self.assertAlmostEqual(now, blue[0] / 2, delta=6)
+        animatic.make(self.show, self.ep, "en", self.out)
+        self.assertFalse([line for line in animatic.problems(self.show, self.ep, self.out) if "changed" in line])
+        staged.look(self.show / staged.LOOK, 1, 0.9, 0.7)
+        self.assertIn("it was made before s01 changed: make it again", animatic.problems(self.show, self.ep, self.out))
+
     def test_a_rough_one_is_only_a_preview(self):
         wrong, later = animatic.make(self.show, self.ep, "en", self.out, rough=True)
         self.assertEqual(wrong, [])

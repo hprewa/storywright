@@ -45,6 +45,8 @@ back in every take made from it.
   looks pasted on: send it back, however good the rest is. So does one with an even pale line all round: light comes from one side,
   is broad there, and fades into the shade.
 - One shot's end still and the next one's start still show the same moment, place, light and sizes: from another side, or straight on.
+- **A light that the edit turns isn't painted** (`grade`). The end of such a shot is made in the light it starts in, and the next start
+  still from that end with the look on it. The board shows both as the film will: where their light differs, change the look.
 - Put the end still well away from the start: between two poses close together, a big move comes back small.
 - **To name a thing is to ask for it.** The request leaves out whoever isn't there, a face that is out of the picture, and
   whatever is "none". Don't put them back in with a `still_prompt`.

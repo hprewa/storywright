@@ -119,6 +119,18 @@ From Harsh's third review of that layout (26 Dec), and from putting it right. Bo
 - **After every change to a layout, read the requests again.** The picture before was said to have "the same light", though it had turned.
   The black sheet still went along with the monster that had become light. And close views without a hut in them said "door shut".
 
+From Harsh's fourth review of that layout (26 Dec), which approved all of it but one picture.
+
+- **Look at a rough figure as one body.** To get the grip right, the boy was put together from parts: his body hung upside down, and his
+  head sat on it the right way up. Each part was right, and nobody can bend like that. A painter copies it, or makes up a cure of its own.
+  Before a guide goes out, ask whether a person could hang like that, and follow the line from the head to the feet.
+- **Change only what was wrong.** The hang in the pack before had been fine, and only the upper jaw was too high. Redrawing the whole
+  grip put right one thing and broke another.
+- **Don't ask a video model to turn the light.** It has to repaint the place while it moves the people. Film the shot in one light, and
+  put the other one on in the edit, with a look that comes in on the shadow that causes it.
+- **Try a look on faces and skin, not only on the sky.** A look that makes a pale sky amber did the same to pale blue skin. Leave out what
+  is clearly blue, and hold the graded picture beside the first one of the next shot.
+
 ## Checking pictures by script
 
 - **Compare shapes, not colours, to find a cut.** Two shots of one place share their colours, and a white flash changes every

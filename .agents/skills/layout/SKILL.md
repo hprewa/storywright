@@ -56,7 +56,8 @@ shot. Here it is decided once, in metres. Every picture is then made from it, an
 - **Against the light, all of it is dark:** the place, the ground and everyone, with the sun in the picture (`against`). One black
   figure in a yard that is lit as usual is only painted black, unless the sun stands right behind it (`dark`).
 - **One light through a moment.** A place painted in another light says so (its camera's `light`), and every shot of that moment looks
-  through such a camera. Let the light turn inside a shot, never at a cut.
+  through such a camera. Let the light turn inside a shot, never at a cut, and let the edit turn it: the shot has two cameras with one
+  view, and a `grade` that puts a look on it (`tools/grade.py`). Make the look first. The amber wide view is the usual one with it on.
 - **To make somebody tower, put the camera near the ground,** below the hero's eyes. From above his head a giant steps back.
 - **Nobody vanishes.** Someone out of sight is `hidden`, and an earlier picture shows them going there.
 - **The two sides of a fight keep their sides,** and a prop stays where the last beat left it, in the cut-outs too.

@@ -34,6 +34,7 @@ python3 tools/board.py layout SHOW_DIR EPISODE_DIR OUT.html         # the layout
 python3 tools/keyframes.py SHOW_DIR EPISODE_DIR                     # the stills it needs, and what to send for each
 python3 tools/animatic.py SHOW_DIR EPISODE_DIR en OUT.mp4           # the stills, timed, with temporary sound
 python3 tools/takes.py check SHOW_DIR EPISODE_DIR s01               # a shot's takes, the one with the fewest faults first
+python3 tools/grade.py PICTURE LOOK.cube OUT.jpg                    # try a look: another light, put on in the edit
 python3 tools/cuts.py FILM.mp4 EPISODE_DIR                          # every cut: seen, on the move, and no jump in the sound
 python3 tools/launch.py check examples/thirsty-crow/launch.json examples/thirsty-crow/episode.json
 python3 tools/launch.py uploads examples/thirsty-crow/launch.json examples/thirsty-crow/episode.json
