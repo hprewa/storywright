@@ -14,6 +14,8 @@ SHOW_DIR EPISODE_DIR s08`, and `s08_end` for its end. By hand: `tools/cards.py -
 marks of their sheets), then by eye.
 **Approved by:** Harsh, on the board.
 
+A picture that was left open when the layout was approved, and any other of the same moment, is refused until it is approved itself.
+
 Whatever can go wrong should go wrong here: a flaw in a still is seen at a glance and costs one still, and left in, it comes
 back in every take made from it.
 

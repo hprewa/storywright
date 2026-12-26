@@ -207,7 +207,7 @@ def make(kind, show, ep, who, go=False, prices=None, transport=send, change=None
         raise Refused(f"the route for '{step}' is '{prod['routes'][step]}', not 'api'")
     if step == "stills":
         import stage  # here, because it needs this file first
-        stage.need(show, ep, "keyframes")
+        stage.need(show, ep, "keyframes", who)
     if change:
         start = start or newest_still(load_takes(ep), who, show)
         if not start:

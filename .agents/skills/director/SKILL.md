@@ -57,7 +57,8 @@ At every stage:
 3. `tools/stage.py check SHOW_DIR EPISODE_DIR [FILE]` runs the stage's checks and logs what fails. Fix the cause, not the line.
 4. Send the person what the stage made, on one page or as one film, with what the checks couldn't judge, and wait.
 5. `tools/stage.py approve SHOW_DIR EPISODE_DIR STAGE "their words" [FILE]` records the approval. Only ever their own words. If
-   they want changes, make them and send it again.
+   they want changes, make them and send it again. "Yes to all but one picture" goes in with `--open=PICTURE`: go on with the
+   others, and send that one again by itself.
 6. Something approved has to change after all: `tools/stage.py back`, with the reason. The later approvals go with it.
 7. `tools/fingerprints.py SHOW_DIR` lists the checks that keep failing. Three times is a lesson, and a check a stage earlier.
 

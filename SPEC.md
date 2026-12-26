@@ -37,7 +37,8 @@ shot is. So an episode is settled in stills first, and moved afterwards.
 
 Every stage ends at a gate: its automatic checks pass, then Harsh approves. `tools/stage.py` keeps the order, runs the checks,
 and records each approval with its date, Harsh's own words, and a seal of what was approved. If that changes later, the approval no
-longer holds. The tools that spend money refuse to run ahead of a gate.
+longer holds. The tools that spend money refuse to run ahead of a gate. The beats and the layout can also be approved but for one
+picture: the stills of the others are made meanwhile, and that one, with whatever shows the same moment, waits for its own approval.
 
 | Stage | What is made | Checked by | Approved on |
 | --- | --- | --- | --- |

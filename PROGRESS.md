@@ -22,8 +22,8 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
       is in too: a thumbnail that is a still of its own, a sun per camera, whole pictures against the light, people held by a point of
       a pose, shadows with a shape, and light that falls instead of a line round everyone. The third pack came back for the upright cut
       and the ending (2026-12-26). In now: a check of the upright cut on the layout, the stills and the takes, every picture shown cut
-      that way, a light of its own for a camera, no jump of light at a cut, and poses with a sheet of their own. The fourth pack waits for
-      Harsh
+      that way, a light of its own for a camera, no jump of light at a cut, and poses with a sheet of their own. The fourth pack is
+      approved but for one picture (2026-12-26), and an approval can now say so (`--open`)
 - [ ] S.4 The keyframes: skill, `tools/keyframes.py`, the board. Built and tested, and every request of a real episode read
       before any was paid for (`--rough`); no still made yet
 - [ ] S.5 The animatic: `tools/animatic.py`. Built and tested, and tried on a real episode's rough frames

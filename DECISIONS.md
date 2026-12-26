@@ -249,3 +249,7 @@ Append-only, newest at the bottom.
   jaws are still open.
 - 2026-12-26: A request tells the state of a thing that has a place on the map, such as a door, only when the camera sees it there. Why:
   "door shut", said of a close view with no house in it, asks for a door.
+- 2026-12-26: The beats and the layout can be approved with a picture left open (`stage.py approve ... --open=`), which is approved by
+  itself later. Until then neither it nor any other picture of its moment can be made, and only what no other picture uses may change.
+  The gate after the keyframes stays shut meanwhile. Why: Harsh said yes to 34 pictures of 35. Taking that for a no costs a whole new
+  pack, and taking it for a yes would have painted the wrong grip. The same moment waits too, since its picture is made from this one.

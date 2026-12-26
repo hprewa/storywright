@@ -108,13 +108,17 @@ def saved(show, paths):
 
 
 def keyframe_cards(show, ep, plan):
-    """One card per start or end still that isn't picked yet. A card that needs a still from another waits for it."""
+    """One card per start or end still that isn't picked yet. A card that needs a still from another waits for it, and so does a
+    picture that was left open when the rest was approved."""
     show, takes = Path(show), images.load_takes(ep)
     stage.need(show, ep, "keyframes")
-    body, later = [], []
+    body, later, still_open = [], [], stage.still_open(show, ep)
     for frame in beats.stills(plan):
         name = keyframes.name_of(frame)
         if frame["same"] or images.keyframe(takes, frame):
+            continue
+        if name in still_open:
+            later.append(still_open[name])
             continue
         try:
             prompt, pictures = keyframes.request(show, ep, name)

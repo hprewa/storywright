@@ -41,7 +41,9 @@ shot. Here it is decided once, in metres. Every picture is then made from it, an
    them all beside the pictures: a prop in the wrong place, a face nobody can see, or someone named who isn't there.
 8. **The pack.** `python3 tools/board.py layout SHOW_DIR EPISODE_DIR OUT.html`. Put what only Harsh can decide in `ask`, and
    what Harsh asked for, with the shot that shows it, in `answers`: both stand at the top of the page. Send it, and wait.
-9. The answer goes in with `tools/stage.py approve ... layout "Harsh's words"`. Nothing is painted before that.
+9. The answer goes in with `tools/stage.py approve ... layout "Harsh's words"`. Nothing is painted before that. If one picture isn't
+   right yet, say so for the beats and for the layout (`--open=s08_end`), redo that one, and send it by itself, with its upright cut
+   and a close-up of what was wrong. Once it is right: `tools/stage.py approve ... s08_end "Harsh's words"`.
 
 ## Rules
 

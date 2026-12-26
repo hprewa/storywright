@@ -123,6 +123,72 @@ class Stages(unittest.TestCase):
         self.assertEqual(self.entry(), {"at": "beats", "approved": {}})
         self.refuses("already has its stages", stage.begin, self.show, self.ep)
 
+    def leave_open(self, *names):
+        for s in ("beats", "layout"):
+            stage.approve(self.show, self.ep, s, "Yes to all but the end of s02.", leave=names, today=DAY)
+
+    def test_an_approval_may_leave_a_picture_open(self):
+        """"Yes to everything but this one" lets the others be made, and nothing that shows the same moment."""
+        self.leave_open("s02_end")
+        self.assertEqual(self.entry()["approved"]["layout"]["open"], ["s02_end"])
+        self.assertIn('approved 2026-01-05: "Yes to all but the end of s02.", but for s02_end', "\n".join(stage.told(self.show, self.ep)))
+        send = mock.Mock(side_effect=images.Refused("sent"))
+        self.refuses("sent", images.make, "still", self.show, self.ep, "s01", go=True, transport=send)
+        for name, words in (("s02_end", "s02_end isn't approved yet"), ("s03", "s03 shows the same moment as s02_end, which isn't approved yet")):
+            with mock.patch.object(images, "job", return_value=("stills", "words", [], self.ep / "stills" / name)):
+                self.refuses(words, images.make, "still", self.show, self.ep, name, go=True, transport=send)
+        self.assertEqual(send.call_count, 1)
+
+    def test_only_what_the_open_picture_alone_uses_may_still_change(self):
+        self.leave_open("s02_end")
+        self.change("episode", lambda plan: plan["beats"][2].update(what="The hero crouches under the hand."))
+        self.change("layout", lambda lay: lay["people"]["hero"]["poses"]["crouch"].update(tall=0.7))
+        self.change("episode", lambda plan: plan["shots"][1].update(shows={"end": "The hero crouches."}))
+        stage.need(self.show, self.ep, "keyframes", "s01")
+        for change, words in ((lambda lay: lay["people"]["hero"]["poses"]["stand"].update(tall=0.7), "the layout changed"),
+                              (lambda lay: lay["places"]["yard"]["spots"].update({"by the door": [-2, 10]}), "the layout changed"),
+                              (lambda lay: lay["places"]["yard"]["cameras"]["main"].update(lens=1.2), "the layout changed")):
+            before = (self.ep / "layout.json").read_text()
+            self.change("layout", change)
+            self.refuses(words, stage.need, self.show, self.ep, "keyframes", "s01")
+            (self.ep / "layout.json").write_text(before)
+        self.change("episode", lambda plan: plan["beats"][1].update(what="The giant's hand is on the hero."))
+        self.refuses("the beats changed", stage.need, self.show, self.ep, "keyframes", "s01")
+
+    def test_the_gate_stays_shut_until_the_open_picture_is_approved_by_itself(self):
+        self.leave_open("s02_end")
+        staged.picked(self.show, self.ep)
+        self.refuses("s02_end isn't approved yet", self.approve, "keyframes")
+        self.refuses("needs the person's own words", stage.approve, self.show, self.ep, "s02_end", " ")
+        self.change("layout", lambda lay: lay["people"]["hero"]["poses"]["crouch"].update(tall=0.03))
+        self.refuses("the automatic checks come first: s02 end: hero is only 1%", stage.approve, self.show, self.ep, "s02_end", "Now it's right.")
+        self.change("layout", lambda lay: lay["people"]["hero"]["poses"]["crouch"].update(tall=0.6))
+        stage.approve(self.show, self.ep, "s02_end", "Now it's right.", today="2026-01-06")
+        done = self.entry()["approved"]["layout"]
+        self.assertNotIn("open", done)
+        self.assertEqual(done["said"], "Yes to all but the end of s02.")
+        self.assertEqual(done["then"], [{"on": "2026-01-06", "of": "s02_end", "said": "Now it's right."}])
+        self.assertIn('s02_end on 2026-01-06: "Now it\'s right."', "\n".join(stage.told(self.show, self.ep)))
+        self.approve("keyframes")
+        self.change("layout", lambda lay: lay["people"]["hero"]["poses"]["crouch"].update(tall=0.7))  # it is approved now as well
+        self.refuses("the layout changed", stage.need, self.show, self.ep, "animatic")
+
+    def test_a_picture_is_only_left_open_by_name_and_before_it_is_made(self):
+        self.refuses("the plan has no picture 's09'", stage.approve, self.show, self.ep, "beats", "All but one.", leave=["s09"])
+        self.refuses("there is no open picture 's02_end'", stage.approve, self.show, self.ep, "s02_end", "Fine.")
+        self.approve("beats", "layout")
+        staged.picked(self.show, self.ep)
+        self.refuses("only the beats and the layout", stage.approve, self.show, self.ep, "keyframes", "All but one.", leave=["s02_end"])
+
+    def test_the_command_leaves_a_picture_open_and_approves_it_later(self):
+        def run(*args):
+            return stage.main(["stage.py", "approve", str(self.show), str(self.ep), *args])
+        self.assertEqual([run("beats", "All but one.", "--open=s02_end"), run("layout", "All but one.", "--open=s02_end")], [0, 0])
+        self.assertEqual(run("s02_end", "Now it's right."), 0)
+        self.assertEqual(self.entry()["at"], "keyframes")
+        self.assertEqual([d.get("open") for d in self.entry()["approved"].values()], [None, None])
+        self.assertEqual(run("s02_end", "Again."), 2)
+
     def test_an_episode_made_before_there_were_stages_works_as_it_did(self):
         prod = json.loads((self.show / "production.json").read_text())
         del prod["stage"]

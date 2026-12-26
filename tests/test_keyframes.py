@@ -16,6 +16,7 @@ import cards  # noqa: E402
 import images  # noqa: E402
 import keyframes  # noqa: E402
 import shots  # noqa: E402
+import stage  # noqa: E402
 import staged  # noqa: E402
 import view  # noqa: E402
 
@@ -449,6 +450,16 @@ class OnTheHandRoute(Case):
         self.assertIn("Save as `s01_end_try1.png`.", text)
         self.assertNotIn("Save as `s01_try1.png`.", text)  # that one is picked
         self.assertIn("Not yet:\n\n- s02_end: pick the shot's start still first", text)
+
+    def test_a_picture_left_open_gets_no_card(self):
+        self.pick("s02")
+        for s in ("beats", "layout"):
+            stage.approve(self.show, self.ep, s, "Yes to all but the end of s02.", leave=["s02_end"])
+        text = self.cards("keyframes")
+        self.assertIn("Save as `s01_try1.png`.", text)
+        self.assertNotIn("Save as `s02_end_try1.png`.", text)
+        self.assertIn("- s02_end isn't approved yet: the rest was approved without it\n"
+                      "- s03 shows the same moment as s02_end, which isn't approved yet", text)
 
     def test_cards_wait_for_their_gate_too(self):
         self.refuses("the keyframes stage comes after beats", self.cards, "keyframes")
