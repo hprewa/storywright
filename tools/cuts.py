@@ -9,6 +9,7 @@ shape. A flash or a dip counts as a cut only when the outlines after it are othe
 
 - cuts: every cut the plan has is seen, and there are no others. A cut nobody can see looks like a stutter, and one the
   plan doesn't have was made by the video model, inside its take.
+  A join the plan marks as "continuous" (tools/beats.py) is the other way round: there a cut that shows is the fault.
 - settle: just before a cut the picture still moves. A generated take slows down at its end; a cut there makes the film
   stop and start. Movement is measured where the picture moves most, against the shot's own.
 - jump: the half second after a cut is within 3 dB of the half second before it. Where someone speaks, only what is
@@ -162,7 +163,7 @@ def planned(plan):
     cut is seen), or the name of its transition."""
     out, at, on = [], 0.0, {f["shot"] for f in beats.frames(plan) if f["same"] and f["which"] == "start"}
     for n, shot in enumerate(plan["shots"]):
-        how = episode.transition(shot)[0] or ("on" if shot.get("continues") or shot["id"] in on or not n else "cut")
+        how = episode.transition(shot)[0] or ("on" if shot.get("continues") or shot.get("continuous") or shot["id"] in on or not n else "cut")
         out.append((shot, round(at * FPS), round((at + shot["seconds"]) * FPS), how))
         at += shot["seconds"]
     return out
@@ -175,6 +176,8 @@ def misplaced(seen, shots, pale=()):
         half = round(episode.transition(shot)[1] / 2 * FPS)
         near = [c for c in seen if c[0] - NEAR - half <= first <= c[1] + NEAR + half]
         known.update(near)
+        if shot.get("continuous") and near:
+            out.append(f"{shot['id']}: the join to it is meant to be continuous, but a cut shows at {near[0][0] / FPS:.2f} s")
         if how == "flash" and not near and not any(a - NEAR - half <= first <= b + NEAR + half for a, b in pale):
             out.append(f"{shot['id']}: the flash that brings it in, at {first / FPS:.2f} s, isn't there")
         if how == "cut" and not near:

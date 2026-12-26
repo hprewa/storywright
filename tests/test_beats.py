@@ -119,6 +119,33 @@ class PlantedFaults(unittest.TestCase):
         self.assertEqual(self.found(cards(2, 1.5, 4, 1, 2, 1.5)), [])
         self.assertEqual(self.found(cards(2, 1.5)), [])  # five shots have no beat to speak of
 
+    def test_joined_shots_count_as_one_long_take(self):
+        """Eleven shots joined into three takes: nobody sees an even beat, though the shots are of much the same length."""
+        def joined(*lengths, mark):
+            def change(plan):
+                plan["shots"] = [{**plan["shots"][0], "id": f"s{n}", "seconds": s, **({"continuous": "smoke fills the picture"} if n % 4 else {})}
+                                 if mark else {**plan["shots"][0], "id": f"s{n}", "seconds": s} for n, s in enumerate(lengths, 12)]
+            return change
+        lengths = 6, 6, 5, 4, 4, 6, 7, 5, 8, 5, 6
+        for mark, faults in ((True, 0), (False, 1)):
+            plan = staged.fresh()[0]
+            joined(*lengths, mark=mark)(plan)
+            self.assertEqual(len(beats.even(plan)), faults)
+
+    def test_a_continuous_join_goes_on_from_the_same_picture(self):
+        mark = "smoke fills the picture"
+        self.assertEqual(self.found(lambda plan: plan["shots"][1].update(continuous=mark, camera=["main", "close"])), [])
+        self.shot(1, "s02: is continuous, but its camera starts at 'close' and the shot before ends at 'main'", continuous=mark)
+        self.shot(1, "s02: 'continuous' must say what hides the join", continuous=True, camera=["main", "close"])
+        self.shot(0, "s01: is continuous, but no shot before it has an end still to go on from", continuous=mark)
+        self.shot(1, "s02: is continuous, so it can't have a transition", continuous=mark, camera=["main", "close"], transition="flash")
+        self.shot(1, "s02: is continuous, so it can't have a gap", continuous=mark, camera=["main", "close"], gap="a minute later")
+
+    def test_a_continuous_join_needs_one_still_not_two(self):
+        plan = staged.fresh()[0]
+        plan["shots"][1].update(camera=["main", "close"], poses={"hero": "another"}, continuous="smoke fills the picture")
+        self.assertEqual([f["same"] for f in beats.frames(plan) if f["shot"] == "s02" and f["which"] == "start"], [("s01", "end")])
+
     def test_a_dark_shape_is_somebody_in_the_shot(self):
         self.shot(2, "s03: 'dark' names child, who is not in the shot", dark=["child"])
         self.assertEqual(self.found(lambda plan: plan["shots"][2].update(dark=["giant"])), [])
