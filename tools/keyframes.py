@@ -11,7 +11,8 @@ Nobody writes it by hand, so that no picture is ever made from words alone. It h
 1. the rough frame (tools/layout.py): the framing, and everyone's place, size and pose;
 2. what must look the same: for an end still, the shot's own start still; for a start still, the end still of the shot
    before, when it shows the same moment from another side; for the thumbnail, the film's own still of that moment;
-3. the sheet of everyone in the picture, and the face they make, from their expression sheet, if it is big enough to see;
+3. the sheet of everyone in the picture, and the face they make, from their expression sheet, if it is big enough to see; but not of
+   whoever stands dark before the sun, since a painter takes the light of a sheet along with its colours;
 4. the shot's "still_refs", or those of this end of it ({"end": ["cast/grip.jpg"]}), and the place's "pictures" (layout.json) when its
    camera has no picture of it.
 
@@ -44,6 +45,11 @@ from images import Refused  # noqa: E402
 
 FACE = 0.18  # of the picture's height: anyone smaller has no face to see
 WEIGHT = "Whoever stands on the ground stands firmly on it: the earth, the grass or the water closes round their feet."
+KEEP = ("Keep this frame exactly as it is: the same camera and the same framing, with nothing closer and nothing further away, and everything in "
+        "the place at the same spot and just as big. Everyone stays at exactly the same place and exactly as big or as small as they are there, in "
+        "the same pose, and faces the same way.")  # asked to paint a layout "as one finished picture", it moved the camera in
+CHANGE = ("What has to change is how they are painted: the cut-outs are rough, lit flat and evenly, and look pasted on. Paint everyone anew, sharp "
+          "and whole, as a part of this place, in its air and in its light")
 DARK = ", and feet as dark as the ground they stand on"  # with a line of light under them they float
 
 
@@ -139,7 +145,8 @@ def request(show, ep, name, rough=False):
     said = []
     for who in order:
         now, face = beat["who"][who], cast[who].get("expressions", {}).get(beat["who"][who].get("face"))
-        attach(show / (shown[who]["sheet"] or cast[who]["sheet"]), f"the sheet of {called(lay, who)}")
+        if not shown[who]["dark"]:
+            attach(show / (shown[who]["sheet"] or cast[who]["sheet"]), f"the sheet of {called(lay, who)}")
         words, dark = [f"the {prop} {where}" for prop, where in now.get("props", {}).items()], DARK if feet.get(who) else ""
         words += [worn for part, worn in cast[who].get("wears", {}).items() if part != "feet" or who in feet]
         if shown[who]["dark"] and not shown[who]["dim"]:
@@ -149,12 +156,12 @@ def request(show, ep, name, rough=False):
         elif not view.face_shows(shown[who]):
             words.insert(0, "only the part of them that the first picture shows")
         elif now.get("faces") != "away":
-            big = face and shown[who]["box"][3] >= FACE
+            big = face and shown[who]["box"][3] >= FACE and not shown[who]["dark"]
             words.insert(0, now["face"] + (
                 f", with exactly the face of picture {attach(show / face, f'the face {called(lay, who)} makes')}" if big else ""))
         if shown[who]["dim"]:
-            words.insert(0, "dark against the bright sky, because the sun stands right behind: the colours can only just be made out, with a "
-                            "thin bright edge along the head and the back" + dark)
+            words.insert(0, "as dark as in the first picture, nearly black against the bright sky, because the sun stands right behind: the colours "
+                            "can only just be made out, with a thin bright edge along the head and the back" + dark)
         if words:
             said.append(f"{first_up(called(lay, who))}: {'; '.join(words)}.")
     refs = shot.get("still_refs", [])
@@ -172,12 +179,12 @@ def request(show, ep, name, rough=False):
                       if how != "none" and view.shows_thing(camera, place, thing))
     extra = shot.get("end_prompt" if frame["which"] == "end" else "still_prompt", "")
     prompt = " ".join(filter(None, [
-        "One single full-frame picture, not a reference sheet. The first attached picture is a rough layout made of cut-outs: keep "
-        "its framing, and everyone's exact place, size, pose and the way they face. Paint it as one finished picture, in which "
-        f"everyone stands in the same air and the same light as the place around them{'' if sun else ', with soft shadows where they stand'}."
-        + (f" The coloured shapes in it stand for {listed(shapes)}: paint the real thing." if shapes else ""),
-        renamed(f"The moment: {beats.says(shot, frame['which'], beat)} {extra.strip()}".strip(), lay),
+        "Finish the first attached picture. It is one frame of a film, put together roughly: "
+        f"{'the place in it is painted already' if camera['picture'] else 'the place in it is drawn in plain shapes'}, and everyone in it is a "
+        "cut-out, pasted on top. " + KEEP, CHANGE + ("." if sun else ", with soft shadows where they stand."),
         f"The light: {view.lit_by(place, lit, frame['camera'])}.", view.lit(sun, bool(feet), camera.get("against")),
+        f"The coloured shapes in the picture stand for {listed(shapes)}: paint the real thing." if shapes else "",
+        renamed(f"The moment: {beats.says(shot, frame['which'], beat)} {extra.strip()}".strip(), lay),
         WEIGHT if any(feet.values()) else "",
         f"The state of things: {state}." if state else "",
         *said,

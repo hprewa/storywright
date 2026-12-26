@@ -659,10 +659,14 @@ class Light(Case):
         self.assertTrue(0.25 < sum(lit(*front)[:3]) / sum(flat(*front)[:3]) < 0.5, "its colours can just be made out")
         staged.write(self.ep, episode=self.plan, layout=self.lay)
         layout.draw(self.show, self.ep)
-        prompt = keyframes.request(self.show, self.ep, "s01")[0]
-        self.assertIn("The giant: dark against the bright sky, because the sun stands right behind: the colours can only just be made out, with a "
-                      "thin bright edge along the head and the back, and feet as dark as the ground they stand on; angry", prompt)
+        prompt, pictures = keyframes.request(self.show, self.ep, "s01")
+        self.assertIn("The giant: as dark as in the first picture, nearly black against the bright sky, because the sun stands right behind: the "
+                      "colours can only just be made out, with a thin bright edge along the head and the back, and feet as dark as the ground they "
+                      "stand on; angry.", prompt)
         self.assertNotIn("only a dark shape against the light", prompt)
+        for lit_from_the_front in ("giant.png", "giant_angry.png"):  # a painter takes the light of a sheet along with its colours
+            self.assertNotIn(lit_from_the_front, [p.name for p in pictures])
+        self.assertIn("hero.png", [p.name for p in pictures])
         self.sun_behind(2.5, 0.29)
         self.expect("s01 start: giant is a dark shape, but the place around it is lit as usual, so it looks painted black")
 
@@ -926,9 +930,9 @@ class Thumbnail(Case):
         layout.draw(self.show, self.ep)
         prompt, pictures = self.request()
         self.assertEqual(pictures[0], "episodes/01/layout/thumbnail_start.jpg")
-        self.assertIn("Paint it as one finished picture, in which everyone stands in the same air and the same light as the place around them.", prompt)
+        self.assertIn("Paint everyone anew, sharp and whole, as a part of this place, in its air and in its light. The light:", prompt)
         self.assertNotIn("edges", prompt)  # to name a thing is to ask for it
-        self.assertIn("The moment: The small blue boy stands up to the giant. The light:", prompt)
+        self.assertIn("The moment: The small blue boy stands up to the giant. Whoever stands on the ground", prompt)
         self.assertNotIn("the same moment", prompt)
         staged.picked(self.show, self.ep)
         prompt, pictures = self.request()  # the film's own picture of that moment goes with it, now that there is one

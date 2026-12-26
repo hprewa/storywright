@@ -68,7 +68,8 @@ class Requests(Case):
         prompt, pictures = self.request("s01")
         self.assertEqual(pictures, ["episodes/01/layout/s01_start.jpg", "cast/hero.png", "cast/giant.png", "cast/faces/giant_angry.png",
                                     "cast/child.png"])  # the hero's face is too small to see, the giant's isn't
-        for words in ("The first attached picture is a rough layout", "The giant comes through the gate, and the small blue boy sees it.",
+        for words in ("Finish the first attached picture.", "Keep this frame exactly as it is: the same camera and the same framing",
+                      "What has to change is how they are painted", "The giant comes through the gate, and the small blue boy sees it.",
                       "morning sun, low, from the right", "The state of things: door open.", "the stick in his belt",
                       "The giant: angry, with exactly the face of picture 4.", "picture 3 is the sheet of the giant",
                       "In the picture: the small blue boy, the giant and the child, and nobody else.", staged.STYLE):
@@ -224,14 +225,14 @@ class Requests(Case):
     def test_the_rough_shapes_are_explained(self):
         """A white ball beside a beak is anybody's guess."""
         self.pick("s03")
-        self.assertIn("The coloured shapes in it stand for the light: paint the real thing.", self.request("s03_end")[0])
+        self.assertIn("The coloured shapes in the picture stand for the light: paint the real thing.", self.request("s03_end")[0])
         self.assertNotIn("coloured shapes", self.request("s01")[0])
         plan = staged.fresh()[0]
         plan["beats"][3]["effects"] += [{"what": "dust", "shape": "puff", "at": [1.5, 9], "size": 1, "colour": "#c9b28f"},
                                         {"what": "a far fire", "shape": "glow", "at": [90, 9], "size": 1, "colour": "#ff8800"}]
         staged.write(self.ep, episode=plan)
         prompt = self.request("s03_end")[0]
-        self.assertIn("The coloured shapes in it stand for the light and dust: paint the real thing.", prompt)
+        self.assertIn("The coloured shapes in the picture stand for the light and dust: paint the real thing.", prompt)
         self.assertNotIn("a far fire", prompt)  # it is out of the picture
 
     def test_the_painter_is_told_where_the_sun_stands(self):
@@ -261,7 +262,8 @@ class Requests(Case):
         self.assertIn("The giant: only a dark shape against the light, with a bright edge, and feet as dark as the ground they stand on.", prompt)
         self.assertNotIn("angry", prompt)
         self.assertNotIn("cast/faces/giant_angry.png", pictures)
-        self.assertIn("cast/giant.png", pictures)  # its outline still has to be right
+        self.assertNotIn("cast/giant.png", pictures)  # painted in daylight, a sheet makes them light again
+        self.assertEqual(pictures[0], "episodes/01/layout/s01_start.jpg")  # and their outline is in the rough frame
 
     def test_whoever_left_before_is_not_named(self):
         """Three children had gone inside, and ten requests in a row still spoke of them."""
@@ -296,7 +298,7 @@ class Requests(Case):
         staged.write(self.ep, episode=plan)
         staged.picked(self.show, self.ep)
         prompt = self.request("s01")[0]
-        self.assertIn("The moment: The small blue boy hears the gate. The light:", prompt)
+        self.assertIn("The moment: The small blue boy hears the gate. Whoever stands on the ground", prompt)
         self.assertNotIn("The giant comes through the gate", prompt)
         self.assertIn("The moment: The small blue boy feels a hand.", self.request("s01_end")[0])
         self.assertIn("The moment: The child is in the doorway. The giant's hand is on", self.request("s02")[0])  # the beat's own again
@@ -330,7 +332,7 @@ class Requests(Case):
             self.assertEqual(keyframes.main(["keyframes.py", str(self.show), str(self.ep), "--rough"]), 0)
         self.assertEqual([line[3:] for line in said.getvalue().splitlines() if line.startswith("== ")],
                          [keyframes.name_of(f) for f in beats.frames(plan) if not f["same"]])
-        self.assertEqual(said.getvalue().count("prompt: One single full-frame picture"), said.getvalue().count("== "))
+        self.assertEqual(said.getvalue().count("prompt: Finish the first attached picture."), said.getvalue().count("== "))
         self.pick("s01")
         kept = [p.name for p in keyframes.request(self.show, self.ep, "s01_end", rough=True)[1]]
         self.assertNotIn("s01_start.jpg", kept)  # a still that is picked goes before a rough frame

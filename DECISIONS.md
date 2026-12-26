@@ -266,3 +266,8 @@ Append-only, newest at the bottom.
 - 2026-12-26: What a painter gets wrong about someone's clothes is kept with them in cast.json (`wears`), and every still request says it, the
   feet only where they show. Why: the sheets that came back without jewellery all said "bare arms, bare wrists", and nobody should have to
   remember that for thirty pictures.
+- 2026-12-26: A still request asks the painter to finish the rough frame, and says first what stays (the camera, the place, everyone's spot
+  and size) and then what changes (how they are painted). Why: asked to "paint it as one finished picture", the model moved the camera in
+  half as far again. Asked this way, it has kept every frame since.
+- 2026-12-26: Whoever stands dark before the sun goes into a request without their sheet and without their face. Why: a sheet is painted in
+  daylight, and the painter took the light along with the colours, twice. Their outline is in the rough frame, and dark it stays.
