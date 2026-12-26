@@ -356,3 +356,6 @@ From Harsh's fourth review of that layout (26 Dec), which approved all of it but
   single picture did: a flute that was there, then a stub, then red, a mark on a forehead, gold in his hair. (26 Dec)
 - **Light changes everyone's colours, and never their outline.** A check that measures by colour cries wolf in amber light, a
   blue glow or a gold dome. In a still that kept its rough frame, look at whether the outlines run where the layout has them. (26 Dec)
+- **Look at everyone enlarged again after the last mend.** A mend can leave what a take would copy: a spark laid over an arm
+  read as a thread tied round it, and a patch that was too wide broke the edge of a hand. Cover what is wrong and no more,
+  with what lies right beside it. (26 Dec)
