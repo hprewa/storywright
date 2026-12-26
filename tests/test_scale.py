@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 import images  # noqa: E402
+import layout  # noqa: E402
 import scale  # noqa: E402
 import staged  # noqa: E402
 import view  # noqa: E402
@@ -103,6 +104,66 @@ class Stills(Case):
 
     def test_a_picture_nobody_picked_yet_is_missing(self):
         self.expect(scale.stills(self.show, self.ep), "s01 start: no picked still yet")
+
+
+class Outlines(Case):
+    """Light may change everyone's colours, but never where their outline runs in a still that keeps to its rough frame."""
+
+    def painted(self, change, spoil=None):
+        """The picked stills, with that of s02 changed by a filter. Returns what its colours say, and what the check says in the end."""
+        staged.picked(self.show, self.ep, spoil)
+        file, (plan, lay, cast) = self.ep / "stills" / "s02_try1.jpg", staged.fresh()
+        staged.run("-i", file, "-vf", change, "-q:v", "2", self.ep / "lit.jpg")
+        shutil.move(self.ep / "lit.jpg", file)
+        by_colour = scale.in_one(self.show, lay, plan, cast, staged.frame_of(plan, "s02"), file.relative_to(self.show))
+        return by_colour[0], [line for line in scale.stills(self.show, self.ep) if line.startswith("s02 start")]
+
+    def test_light_that_changes_their_colours_is_no_fault(self):
+        by_colour, found = self.painted("hue=h=70:s=0.8")
+        self.expect(by_colour, "s02 start: the hero is not in the picture")
+        self.assertEqual(found, [])
+
+    def test_a_wrong_size_or_place_or_nobody_at_all_is_still_found_in_that_light(self):
+        def moved(name, _, lay):
+            lay["places"]["yard"]["spots"]["by the door"] = [-1.9, 10]
+            return name == "s02"
+
+        def bigger(name, _, lay):
+            lay["people"]["hero"]["tall"] *= 1.2
+            return name == "s02"
+
+        def gone(name, plan, _):
+            plan["beats"][1]["who"].pop("hero")
+            return name == "s02"
+        for spoil in (moved, bigger, gone):
+            by_colour, found = self.painted("hue=h=70:s=0.8", spoil)
+            self.assertEqual([line for line in found if "hero" in line], [line for line in by_colour if "hero" in line], spoil.__name__)
+            self.expect(found, "the hero")
+
+    def test_an_outline_fits_in_its_own_picture_only(self):
+        plan, lay, _ = staged.fresh()
+        frame, alone = staged.frame_of(plan, "s02"), self.ep / "alone.png"
+        view.alone(self.show, lay, plan, frame, "hero", alone)
+        points = scale.outline(alone)
+        self.assertTrue(scale.fits(scale.drawn_lines(layout.picture(self.ep, frame)), points))
+        self.assertFalse(scale.fits(scale.drawn_lines(layout.picture(self.ep, staged.frame_of(plan, "s01"))), points))
+        self.assertFalse(scale.fits(scale.drawn_lines(self.show / "cast" / "yard.jpg"), points))
+        staged.run("-f", "lavfi", "-i", "color=gray:s=1280x720,noise=alls=90:all_seed=7", "-frames:v", "1", self.ep / "noise.png")
+        self.assertFalse(scale.fits(scale.drawn_lines(self.ep / "noise.png"), points))
+        self.assertFalse(scale.fits(scale.drawn_lines(layout.picture(self.ep, frame)), points[:20]))
+
+    def test_leaves_in_the_colour_of_someone_hidden_are_not_them(self):
+        """A tree in the colour of the child's coat is made of specks, and a coat isn't."""
+        staged.picked(self.show, self.ep)
+        file, dots = self.ep / "stills" / "s02_end_try1.jpg", "lt(mod(X,W/160),W/320)*lt(mod(Y,W/160),W/320)*lt(X,W/4)*lt(Y,H/3)"
+        staged.run("-i", file, "-vf", "format=gbrp,geq=" + ":".join(f"{c}='if({dots},{v},{c}(X,Y))'" for c, v in zip("rgb", (208, 79, 154))),
+                   "-pix_fmt", "yuvj444p", "-q:v", "2", self.ep / "leaves.jpg")
+        shutil.move(self.ep / "leaves.jpg", file)
+        self.assertEqual([line for line in scale.stills(self.show, self.ep) if "s02 end" in line], [])
+        coat = "drawbox=x=iw/5:y=ih/4:w=iw/24:h=ih/7:color=0xd04f9a:t=fill"
+        staged.run("-i", file, "-vf", coat, "-q:v", "2", self.ep / "coat.jpg")
+        shutil.move(self.ep / "coat.jpg", file)
+        self.expect(scale.stills(self.show, self.ep), "s02 end: the child shows, but b3 says they are hidden: inside the house")
 
 
 class Along(unittest.TestCase):
