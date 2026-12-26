@@ -147,6 +147,15 @@ def frames(plan, middle=False, filmed=False):
     return [as_filmed(f) for f in out] if filmed else out
 
 
+def spare(plan, sid):
+    """Seconds filmed before a shot and after it, which the film doesn't use. None at a continuous join: there the one clip has to
+    run on to the picture that the next one starts from, or the film would skip what lies between."""
+    ids = [s["id"] for s in plan["shots"]]
+    at = ids.index(sid)
+    return (0 if plan["shots"][at].get("continuous") else 1,
+            0 if at + 1 < len(ids) and plan["shots"][at + 1].get("continuous") else 1)
+
+
 def poster(plan):
     """The thumbnail, if it is a still of its own, written like a shot that is one picture long; or None."""
     own = plan.get("thumbnail")

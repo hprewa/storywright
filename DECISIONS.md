@@ -285,3 +285,6 @@ Append-only, newest at the bottom.
 - 2026-12-26: The keyframe board can be made while a picture still waits for its approval: its rough frame stands there, and says so. Why: the
   finished ones can be looked at in the order of the film right away. The gate stays shut until every still is there; a still that is only
   missing still stops the board.
+- 2026-12-26: At a `continuous` join no spare second is filmed, and both clips are used right up to the picture they share. Why: the second that
+  is filmed at both ends and thrown away would have made the film skip two seconds at a join that nobody should see. A clip is also told
+  nothing about someone in disguise: "by the end the python is out of the picture" was in the words for a shot of a hill.

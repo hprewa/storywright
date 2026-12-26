@@ -37,6 +37,7 @@ description: "Turn the approved start and end stills into moving shots, by hand 
   nothing of it in `video_prompt`.
 - **Faces come from the expression sheets.** A face changes only from the one in the start still to the one in the end still.
 - **Film a second more at both ends, and never use the last one:** there a take slows down. The tools add the two seconds.
+  Not at a `continuous` join: there one clip ends on the picture that the next one starts from, and both are used up to it.
 - **The sound that comes with a take isn't used.** The whole sound is built in the sound stage.
 - **Fast moves are blurred,** as a camera would see them. The request asks for it; if a take comes back sharp, add it in the edit.
 

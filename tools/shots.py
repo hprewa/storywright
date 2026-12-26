@@ -23,7 +23,8 @@ In an episode made in stages (tools/stage.py) a clip is only ever made between i
 approved end still; a shot whose ending doesn't matter says why in "no_end". The words come from the two beats and the
 motion rules (skills/shots). What happens on the way goes between them: the beats in the middle of a long shot, then its own
 "video_prompt". A camera that moves is told so from the shot's two cameras, or in the words of "camera_move". The clip runs
-a second longer than the shot at each end, because the last second, in which a take slows down, is never used.
+a second longer than the shot at each end, because the last second, in which a take slows down, is never used. At a "continuous" join
+(tools/beats.py) there is no such second: one clip ends on the picture that the next one starts from.
 
 Takes are saved as EPISODE_DIR/takes/s01_take1.mp4 and recorded with their resolution and length.
 
@@ -145,7 +146,7 @@ def fix(show, ep, sid, change, go=False, prices=None, transport=send):
 def between(show, ep, plan, shot, takes):
     """(start still, end still, words) of a staged shot. Refused if one is missing: nothing is made from words alone."""
     import keyframes  # here, because only a staged episode has a layout
-    lay = layout.load(ep)
+    lay, cast = layout.load(ep), images.cast_of(show)
     frames = [f for f in beats.frames(plan, filmed=True) if f["shot"] == shot["id"]]
     stills = [images.keyframe(takes, f) for f in frames]
     missing = [keyframes.name_of(f) for f, still in zip(frames, stills) if not still]
@@ -157,8 +158,11 @@ def between(show, ep, plan, shot, takes):
     turns = [f"{keyframes.called(lay, who)} goes from {now['face']} to {last['who'][who]['face']}" for who, now in first["who"].items()
              if who in start and who in end and view.face_shows(start[who]) and view.face_shows(end[who])
              and now["face"] != last["who"][who]["face"]]
+    # someone nobody may recognise yet, such as a demon that looks like a hill, is never named
+    veiled = {w for f, beat in ((frames[0], first), (frames[-1], last)) for w, now in beat["who"].items()
+              if (f["poses"].get(w) or now.get("pose")) in cast.get(w, {}).get("disguise", {})}
     ways = {}
-    for who in [w for w in first["who"] if w in {*start, *end}]:
+    for who in [w for w in {**first["who"], **last["who"]} if w in {*start, *end} and w not in veiled]:
         if who not in end:
             gone = last["who"].get(who, {}).get("hidden")
             ways.setdefault(f"out of sight: {gone}" if gone else "out of the picture", []).append(who)
@@ -171,18 +175,22 @@ def between(show, ep, plan, shot, takes):
                                                                          into=lay["places"][last["place"]])
     if moves.startswith("moves slowly") and not shot.get("camera_move"):
         moves += " all the way through, from what the first picture shows to what the last one shows"
+    before, after = beats.spare(plan, shot["id"])
     words = " ".join(filter(None, [
-        "For about the first second they only go on with what they are doing in the first picture.",
+        "For about the first second they only go on with what they are doing in the first picture." if before else "",
         keyframes.renamed(f"It starts: {beats.says(shot, 'start', first)} " + (f"Then: {way} " if way else "")
                           + f"It ends: {beats.says(shot, 'end', last)}", lay),
         f"The faces change only as in the two pictures: {'; '.join(turns)}." if turns else "Every face keeps the expression it has.",
-        "They are already moving in the first moment. " + ("The action is over about a second before the end, and in that last second "
-                                                           "everything goes on moving, as in the last picture: nobody stops, poses or waits."
-                                                           if len(stills) > 1 else "Nobody stops, poses or waits before the end."),
+        "They are already moving in the first moment. " + (
+            "Nobody stops, poses or waits before the end." if len(stills) == 1 else
+            "The action is over about a second before the end, and in that last second everything goes on moving, as in the last picture: "
+            "nobody stops, poses or waits." if after else
+            "It moves on at the same speed right up to the last picture, and is still moving there: nobody stops, poses or waits, and the "
+            "camera doesn't slow down."),
         "Fast movements have natural motion blur. Weight is real: feet step and grip the ground and never slide, and hands, claws "
         "and wings keep their shape. Everyone keeps their size.",
         f"By the end {', and '.join(moved)}. Nobody else appears or disappears." if moved else "Nobody appears or disappears.",
-        f"The camera {moves}." if moves else "The camera doesn't move.",
+        f"The camera {moves[:1].lower() + moves[1:]}." if moves else "The camera doesn't move.",
         "Nothing passes in front of the camera."]))
     return stills[0], (stills[1] if len(stills) > 1 else None), words
 
@@ -208,7 +216,7 @@ def make(show, ep, sid, final=False, go=False, prices=None, transport=send):
     if gone:
         raise Refused(f"{sid}: {'; '.join(gone)}")
     resolution = prod["resolution"]["final" if final else "try"]
-    seconds = budget.filmed(shot, prices)
+    seconds = budget.filmed(shot, prices, beats.spare(plan, sid))
     cost = round(seconds * prices["video"]["per_second"][resolution], 4)
     model, limit = prices["video"]["model"].split()[0], prod["budget_per_episode"]
     prompt = (f"Use the {'first ' if sheets or move or end else ''}attached picture as the exact first frame"
