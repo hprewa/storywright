@@ -223,7 +223,7 @@ class Assemble(unittest.TestCase):
             "-map", "1:a", "-pix_fmt", "yuv420p", str(black))
         self.assertIn("the picture is black at 0.0 s", assemble.faults(black, cuts))
 
-    def film(self, sources):
+    def film(self, sources, **more):
         """Make the plan's film, small, from one lavfi picture per take."""
         for name, picture in sources.items():
             run("-f", "lavfi", "-i", picture, "-f", "lavfi", "-i", "sine=f=300:d=3", "-shortest",
@@ -234,7 +234,7 @@ class Assemble(unittest.TestCase):
         (ep / "episode.json").write_text(json.dumps(self.plan))
         (ep / "takes.json").write_text(json.dumps(self.takes))
         with mock.patch.multiple(assemble, WIDTH=320, HEIGHT=180):
-            return ep / "out.mp4", assemble.make(self.show, ep, "en", ep / "out.mp4")[1]
+            return ep / "out.mp4", assemble.make(self.show, ep, "en", ep / "out.mp4", **more)[1]
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
     def test_a_dissolve_a_page_turn_and_a_dip_show_what_they_should(self):
@@ -260,6 +260,22 @@ class Assemble(unittest.TestCase):
         self.assertEqual([colour(96, x) for x in (4, 110, 316)], ["001", "111", "010"])  # old, paper, new
         self.assertEqual([colour(106, x) for x in (4, 160, 316)], ["010"] * 3)  # and after it
         self.assertEqual([colour(f, 160) for f in (136, 144, 152)], ["010", "000", "111"])  # down and up again
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_a_draft_shows_a_still_as_it_is(self):
+        """A still keeps its light in another range than a film does. Newer ffmpegs only turn it over when they are asked, and
+        then what is nearly black or nearly white is lost."""
+        run("-f", "lavfi", "-i", "color=0x0c0c0c:s=320x180,format=rgb24,drawbox=x=107:w=106:h=180:color=0x787878:t=fill,"
+            "drawbox=x=213:w=107:h=180:color=0xf0f0f0:t=fill", "-frames:v", "1", "-update", "1", str(self.show / "still.jpg"))
+        del self.takes["picks"]["shots"]["s02"]
+        self.takes["calls"] = [{"step": "stills", "id": "s02", "status": "ok", "file": "still.jpg"}]
+        out, _ = self.film({"a.mp4": "testsrc=s=320x180:r=24:d=2,format=yuv420p" + MARKED}, review=True)
+
+        def light(source, x, *seek):
+            return subprocess.run(["ffmpeg", "-v", "error", *seek, "-i", str(source), "-vf", f"crop=20:20:{x}:60,scale=1:1:flags=area",
+                                   "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout[0]
+        for x, was in ((40, 12), (140, 120), (260, 240)):
+            self.assertAlmostEqual(light(out, x, "-ss", "3"), was, delta=4)
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
     def test_a_flash_is_white_at_the_cut_and_no_fault(self):

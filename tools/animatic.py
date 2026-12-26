@@ -53,8 +53,8 @@ def clip(pictures, seconds, label, words, out):
     """A silent clip of a shot's stills, one after the other, with its id, and its line if nobody has said it yet."""
     frames = round(seconds * assemble.FPS)
     parts = [frames - frames // 2, frames // 2] if len(pictures) > 1 else [frames]
-    graph = [f"[{k}:v]scale={assemble.WIDTH}:{assemble.HEIGHT}:force_original_aspect_ratio=increase,crop={assemble.WIDTH}:{assemble.HEIGHT},"
-             f"setsar=1,fps={assemble.FPS},trim=end_frame={n},setpts=PTS-STARTPTS,format=yuv420p[p{k}]" for k, n in enumerate(parts)]
+    graph = [f"[{k}:v]{assemble.filled()}setsar=1,fps={assemble.FPS},trim=end_frame={n},setpts=PTS-STARTPTS,format=yuv420p[p{k}]"
+             for k, n in enumerate(parts)]
     text = [(label, 22, "x=16:y=h-th-14")] + ([(line, 34, f"x=(w-tw)/2:y=h-{44 * (len(words) - k) + 20}") for k, line in enumerate(words)])
     with tempfile.TemporaryDirectory() as tmp:
         draw = []

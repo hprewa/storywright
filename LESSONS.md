@@ -189,6 +189,8 @@ how one shot ended and the next began. SPEC.md ("Stages") is the cure, and these
 - **Check the file as well as the film.** The first film with dissolves was saved in a colour format (4:4:4)
   that Harsh's device refused, while every tool here, and even a desktop browser, played it. The edit now
   checks the format; after any change to how films are made, compare the file with one known to play. (25 Dec)
+- **Look at the test run on GitHub after every push.** Its machine moved to a newer ffmpeg by itself. There a still kept its
+  own range of light in the film, which phones may not play, and near-black turned black. Here every test passed. (26 Dec)
 - **Play a game's files in the engine itself.** Godot runs without a screen (`xvfb-run`, with
   `--audio-driver Dummy`) and can record each sound bus. Compare the recordings, not the clocks: that sound
   driver runs slow, a virtual sound card adds a delay of its own, and saving a screenshot stalls the

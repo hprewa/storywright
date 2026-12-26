@@ -180,6 +180,12 @@ def own_sound(source, sid, a, b, speed, at, seconds):
         f"atrim=start_sample={first}:end_sample={first + round(seconds * RATE)},asetpts=PTS-STARTPTS,")
 
 
+def filled():
+    """The filter that fills the picture with a still, its light in a film's range: a still has another one, and newer ffmpegs
+    leave it at that unless they are asked."""
+    return f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase:out_range=tv,crop={WIDTH}:{HEIGHT},"
+
+
 def faded(way, start, frames, colour):
     """A fade in from black or white, or out to it. ffmpeg only fades to white in RGB, and on the way there and back the
     takes' colours lose their marks, so a flash is made as a dip of the picture with its light and dark changed over."""
@@ -241,8 +247,7 @@ def scenes(cuts, show, music=None, length_of=seconds_of, marks=""):
                      + (f"fade=t=in:st={c['card_at'] + head}:d=0.3," if c["card_at"]
                         else f"fade=t=in:d=0.4,fade=t=out:st={head + secs - 0.7:.2f}:d=0.6,") if text else "")
             if c["pending"]:  # a label for the draft, not a title
-                words = (f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},"
-                         f"drawtext=text='{text}':fontsize=34:fontcolor=white:box=1:boxcolor=black@0.6:"
+                words = (f"{filled()}drawtext=text='{text}':fontsize=34:fontcolor=white:box=1:boxcolor=black@0.6:"
                          "boxborderw=12:x=30:y=h-th-30,")
             f.append(f"[{i}:v:0]{words}setsar=1,format=yuv420p,{marks}{finish}")
             if c["sound"]:
