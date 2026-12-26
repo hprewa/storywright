@@ -19,7 +19,9 @@ those who should be in the picture are looked for. Flagged:
 
 - someone more than 15% bigger or smaller than they should be, or than a moment before;
 - someone gone who should be there, or there while the beats say they are hidden;
-- someone in another part of the picture than the layout puts them.
+- someone in another part of the picture than the layout puts them;
+- whoever a picture is about, outside the upright cut from its middle, or on the way out of it for more than a blink of a take, if the
+  layout says that such a cut will be made ("upright").
 
 A size is a height, and the square root of an area: a crouch changes the one and a turn the other, so only
 someone who is wrong in both is flagged. A beat's effects are left out too: a blue beam isn't a part of the blue boy, nor
@@ -55,6 +57,7 @@ MOST = 0.15  # how far a size may be from what it should be
 ASIDE = 0.12  # how far the middle of someone may be from where they belong, in widths of the picture
 LEAST = 90  # points of the colour that make a person rather than a speck
 GONE = 3  # looks in a row without someone: more than a blink
+STAYS = 0.7  # of the width of whoever a picture is about: as much has to stay in an upright cut from its middle
 SPECK = 0.4  # of someone's size: once they are out of sight, as little of their colour is something else, or the last of them behind a door
 COVER = 0.1  # of someone's own colour: as much of someone else's right beside it may hide a part of them
 VEIL = 0.15  # of someone, under a dome or a shadow: from there on their colour proves nothing
@@ -296,6 +299,24 @@ def expected(show, lay, plan, frame, people, masks, **cut):
     return out
 
 
+def stays(box):
+    """How much of someone who was measured is in an upright cut from the middle of the picture. Of someone broader than it, all or nothing."""
+    (first, last), left = view.MIDDLE, box["x"] - box["wide"] / 2
+    if box["wide"] > view.UPRIGHT:
+        return float(first < box["x"] < last)
+    return max(0, min(last, left + box["wide"]) - max(first, left)) / box["wide"]
+
+
+def leaves(looks, called, sid, step=STEP):
+    """Does whoever a take is about go out of the upright cut, for longer than a blink? One line of text, or none."""
+    away = 0
+    for n, now in enumerate(looks):
+        away = away + 1 if now and stays(now) < STAYS else 0
+        if away == GONE:
+            return [f"{sid}: {called} leaves the upright cut at {(n - GONE + 1) / step:.1f} s"]
+    return []
+
+
 def in_one(show, lay, plan, cast, frame, file):
     """(what is wrong with one still against the layout it was made from, who can't be measured in it), as lines of text."""
     out, unsure, name, doubt, judge = [], [], f"{frame['shot']} {frame['which']}", doubtful(show, lay, plan, frame), {}
@@ -303,7 +324,7 @@ def in_one(show, lay, plan, cast, frame, file):
     people, plate = keys(cast, set(beat["who"])), bool(view.camera(lay["places"][beat["place"]], frame["camera"])["picture"])
     masks = left_out(show, lay, plan, frame, people)
     meant, found = expected(show, lay, plan, frame, people, masks), measured(Path(show) / file, people, masks)[0]
-    shown = view.present(show, view.figures(show, lay, plan, frame))
+    shown, lead = view.present(show, view.figures(show, lay, plan, frame)), beats.about(beats.shot_of(plan, frame["shot"]), frame["which"])
     for who in people:
         called, now, then = lay["people"][who]["name"], found[who], meant[who]
         if who in doubt:
@@ -320,6 +341,8 @@ def in_one(show, lay, plan, cast, frame, file):
                 out.append(f"{name}: {called} is {says(times(now, then))} the size the lineup gives them there")
             if abs(now["x"] - then["x"]) > ASIDE + then["wide"] / 4:
                 out.append(f"{name}: {called} stands {'right' if now['x'] > then['x'] else 'left'} of where the layout puts them")
+            if who == lead and lay.get("upright") and stays(now) < STAYS:
+                out.append(f"{name}: {layout.cut_off(stays(now), called)}: they belong nearer the middle of the picture")
     return out, unsure + [f"{name}: {', '.join(them)}: {why}, so judge them by eye" for why, them in judge.items()]
 
 
@@ -438,6 +461,10 @@ def take(show, ep, sid, file=None, used=None):
         away = ["hidden" in b["who"].get(who, {}) for b in (first, last)]
         sizes = [None if out_of_sight else still[who] for out_of_sight, still in zip(away, at)]
         out += along([look[who] for look in looks], *sizes, any(away), lay["people"][who]["name"], sid)
+    lead, final = (beats.about(shot, which) for which in ("start", "end"))
+    for who, begins, ends_ in ((lead, 0, len(looks)),) if lead == final else ((lead, 0, GONE), (final, len(looks) - GONE, len(looks))):
+        if lay.get("upright") and who in people and who not in doubt:
+            out += leaves([look[who] if begins <= n < ends_ else None for n, look in enumerate(looks)], lay["people"][who]["name"], sid)
     return out
 
 

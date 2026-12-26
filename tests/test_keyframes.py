@@ -4,6 +4,7 @@ import base64
 import contextlib
 import io
 import json
+import math
 import sys
 import unittest
 from pathlib import Path
@@ -16,6 +17,7 @@ import images  # noqa: E402
 import keyframes  # noqa: E402
 import shots  # noqa: E402
 import staged  # noqa: E402
+import view  # noqa: E402
 
 PICTURE = {"modelVersion": "test-1", "candidates": [{"content": {"parts": [
     {"inlineData": {"mimeType": "image/png", "data": base64.b64encode(b"a picture").decode()}}]}}]}
@@ -82,6 +84,16 @@ class Requests(Case):
         self.assertIn("The state of things: door open, smoke thick.", prompt)
         self.assertNotIn("dust", prompt)
 
+    def test_a_door_out_of_the_picture_is_not_mentioned(self):
+        """"Door shut", said of a close view with no hut in it, is how a model comes to paint one."""
+        plan, lay, _ = staged.fresh()
+        plan["beats"][1]["state"]["smoke"] = "thick"
+        plan["shots"][1]["camera"], lay["places"]["yard"]["cameras"]["tight"] = "tight", {"crop": "main", "zoom": 3, "centre": [0.6, 0.6]}
+        staged.write(self.ep, episode=plan, layout=lay)
+        self.pick("s01", "s01_end")
+        self.assertIn("The state of things: smoke thick.", self.request("s02")[0])
+        self.assertIn("The state of things: door open, smoke thick.", self.request("s01_end")[0])
+
     def test_an_end_still_starts_from_the_shots_own_start(self):
         self.refuses("s01_end: pick the shot's start still first", self.request, "s01_end")
         self.pick("s01")
@@ -114,9 +126,76 @@ class Requests(Case):
         self.pick("s01", "s01_end")
         prompt, pictures = self.request("s02")
         self.assertEqual(pictures[1], "episodes/01/stills/s01_end_try1.jpg")
-        self.assertIn("picture 2 is the same moment seen from another side and in another light: take from it only what they do and what "
+        self.assertIn("picture 2 is the same moment seen from another side, in another light: take from it only what they do and what "
                       "they wear", prompt)
         self.assertNotIn("the same light, clothes", prompt)
+
+    def test_someone_dark_before_the_sun_is_not_lit_as_in_the_shot_before(self):
+        """The giant was lit from the front in the shot before, and this one wants it dark. Told that both have "the same light", a painter
+        has two orders to choose from."""
+        plan, lay, _ = staged.fresh()
+        yard = lay["places"]["yard"]
+        eye = view.camera(yard, "close")
+        frame = next(f for f in beats.stills(plan) if (f["shot"], f["which"]) == ("s02", "start"))
+        left, top, wide, tall = next(f["box"] for f in view.figures(self.show, lay, plan, frame) if f["who"] == "giant")
+        turn = math.atan((left + 0.4 * wide - eye["middle"]) * view.ASPECT / eye["lens"])
+        up = math.atan((eye["horizon"] - top - 0.3 * tall) * math.cos(turn) / eye["lens"])
+        yard["cameras"]["close"]["sun"] = {"from": eye["heading"] + math.degrees(turn), "up": math.degrees(up), "wide": 0.06}
+        for dark, words in (([], "seen from another side: the same light"), (["giant"], "seen from another side, in another light: take from it")):
+            plan["shots"][1]["dark"] = dark
+            staged.write(self.ep, episode=plan, layout=lay)
+            self.pick("s01", "s01_end")
+            self.assertIn(words, self.request("s02")[0])
+
+    def test_the_light_can_turn_in_a_shot(self):
+        """From one shot to the next the sky was orange. It turns orange in the picture, while the camera stands still."""
+        plan, lay, _ = staged.fresh()
+        cameras = lay["places"]["yard"]["cameras"]
+        cameras["dusk"] = {"crop": "main", "zoom": 1, "centre": [0.5, 0.5], "light": "deep orange light, from a low sun"}
+        plan["shots"][0]["camera"] = ["main", "dusk"]
+        staged.write(self.ep, episode=plan, layout=lay)
+        self.pick("s01")
+        prompt = self.request("s01_end")[0]
+        self.assertIn("The light: deep orange light, from a low sun.", prompt)
+        self.assertIn("picture 2 is how this shot starts, a moment earlier, before the light turned: the same place, clothes and dust", prompt)
+        self.assertNotIn("before the camera moved", prompt)
+        self.assertNotIn("the same place, light", prompt)
+        self.assertEqual(view.travel(lay["places"]["yard"], "main", "dusk"), "stays where it is, and the light turns")
+
+    def test_a_pose_can_have_a_sheet_of_its_own(self):
+        """The monster is set free and turns into light, and its sheet still showed a black monster."""
+        plan, lay, _ = staged.fresh()
+        lay["people"]["giant"]["poses"]["bend"]["sheet"] = "cast/door.png"
+        staged.write(self.ep, episode=plan, layout=lay)
+        self.pick("s01")
+        prompt, pictures = self.request("s01_end")
+        self.assertIn("cast/door.png", pictures)
+        self.assertNotIn("cast/giant.png", pictures)
+        self.assertIn(f"picture {pictures.index('cast/door.png') + 1} is the sheet of the giant", prompt)
+        self.assertIn("cast/giant.png", self.request("s01")[1])
+
+    def test_a_picture_can_go_with_one_end_of_a_shot_only(self):
+        """The picture of the grip went with the start still too, where the hand is still open."""
+        plan = staged.fresh()[0]
+        plan["shots"][0]["still_refs"] = {"end": ["cast/door.png"]}
+        staged.write(self.ep, episode=plan)
+        self.pick("s01")
+        self.assertNotIn("cast/door.png", self.request("s01")[1])
+        self.assertEqual(self.request("s01_end")[1][-1], "cast/door.png")
+
+    def test_whoever_stands_stands_firmly(self):
+        """A giant's feet hung over the ground it was meant to stand on."""
+        words = "Whoever stands on the ground stands firmly on it: the earth, the grass or the water closes round their feet."
+        self.assertIn(words, self.request("s01")[0])
+        plan, lay, _ = staged.fresh()
+        plan["shots"][1]["camera"], lay["places"]["yard"]["cameras"]["tight"] = "tight", {"crop": "main", "zoom": 4, "centre": [0.32, 0.6]}
+        staged.write(self.ep, episode=plan, layout=lay)  # nobody's feet are in this one
+        self.pick("s01", "s01_end")
+        self.assertNotIn(words, self.request("s02")[0])
+        spots = lay["places"]["yard"]["spots"]
+        spots.update({name: [*spots[name][:2], 2.4] for name in ("by the door", "on the path", "by the gate")})  # all of them on a roof
+        staged.write(self.ep, episode=staged.fresh()[0], layout=lay)
+        self.assertNotIn(words, self.request("s01")[0])
 
     def test_whoever_is_hidden_is_said_to_be_out_of_the_picture(self):
         self.pick("s02")
@@ -161,7 +240,7 @@ class Requests(Case):
         plan["shots"][0]["dark"] = ["giant"]
         staged.write(self.ep, episode=plan)
         prompt, pictures = self.request("s01")
-        self.assertIn("The giant: only a dark shape against the light, with a bright edge.", prompt)
+        self.assertIn("The giant: only a dark shape against the light, with a bright edge, and feet as dark as the ground they stand on.", prompt)
         self.assertNotIn("angry", prompt)
         self.assertNotIn("cast/faces/giant_angry.png", pictures)
         self.assertIn("cast/giant.png", pictures)  # its outline still has to be right

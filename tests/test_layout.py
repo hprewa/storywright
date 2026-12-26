@@ -1,5 +1,6 @@
 """The layout is what every picture is made from and measured against, so its faults are planted here and must be found."""
 
+import base64
 import json
 import math
 import re
@@ -213,6 +214,94 @@ class PlantedFaults(Case):
             layout.opened(self.show, self.ep)
 
 
+class Upright(Case):
+    """A Short is cut from the middle of the pictures, 9:16. In four pictures of a fight the boy stood outside it, and only an old rule, that he
+    stay a quarter of the width from the edges, had looked: a vertical crop lost him."""
+
+    def setUp(self):
+        super().setUp()
+        self.lay["upright"] = 0.25
+        self.yard["cameras"]["wide"] = {"at": [0, 0, 1.4], "heading": 0, "lens": 0.9, "horizon": 0.6}
+
+    def found(self):
+        return [line for line in layout.problems(self.show, self.lay, self.plan, self.cast) if "upright" in line]
+
+    def wider(self):
+        self.yard["cameras"]["close"]["centre"] = [0.4, 0.62]
+        for shot in self.plan["shots"]:
+            shot["camera"] = "wide" if shot["camera"] == "main" else shot["camera"]
+
+    def test_whoever_a_picture_is_about_is_in_it(self):
+        words = "an upright cut would lose the hero: keep them between 34% and 66% across the picture, or bring the camera round behind them"
+        self.assertEqual([line for line in self.found() if "s01" in line or "s03" in line][:2], [f"s01 start: {words}", f"s01 end: {words}"])
+        self.wider()
+        self.assertEqual(self.found(), [])
+        del self.lay["upright"]
+        self.plan["shots"][0]["camera"] = "main"
+        self.assertEqual(self.found(), [])  # nobody will cut one
+
+    def test_half_of_someone_is_not_enough(self):
+        self.wider()
+        for x, whole in ((-2.75, True), (-3.1, False)):  # his middle is inside the cut both times
+            self.yard["spots"]["by the door"] = [x, 10]
+            self.assertEqual("s01 start: an upright cut would keep only" not in "\n".join(self.found()), whole, (x, self.box("hero")))
+
+    def test_someone_broader_than_the_cut_is_in_it_with_their_face(self):
+        self.wider()
+        self.plan["shots"][2]["cast"] = ["giant", "hero"]
+        self.yard["cameras"]["near"] = {"crop": "wide", "zoom": 2.6, "centre": [0.65, 0.45]}
+        self.plan["shots"][2]["camera"] = "near"
+        broad = next(f["box"][2] for f in view.figures(self.show, self.lay, self.plan, staged.frame_of(self.plan, "s03_end")) if f["who"] == "giant")
+        self.assertGreater(broad, 9 / 16 / view.ASPECT)
+        for face, inside in (([0.5, 0.12], True), ([0.02, 0.12], False)):
+            self.lay["people"]["giant"]["poses"]["stand"]["points"]["face"] = face
+            self.assertEqual("s03 end: an upright cut would lose the giant" not in "\n".join(self.found()), inside, face)
+
+    def test_a_camera_that_goes_from_one_to_another_says_whom_each_picture_is_about(self):
+        self.wider()
+        self.yard["cameras"]["his"] = {"crop": "wide", "zoom": 1.6, "centre": [0.6, 0.6]}  # the giant's half of the yard
+        self.plan["shots"][2]["camera"] = ["wide", "his"]
+        self.assertEqual({line.partition(":")[0] for line in self.found()}, {"s03 end"})
+        self.plan["shots"][2]["about"] = {"end": "giant"}
+        self.assertEqual(self.found(), [])
+        self.plan["shots"][2]["about"] = {"finish": "giant", "end": "nobody"}
+        faults = "\n".join(beats.problems(self.plan))
+        self.assertIn("s03: 'about' says whom 'finish' is about, which is no picture of it", faults)
+        self.assertIn("s03: 'about' names nobody, who is not in the shot", faults)
+
+    def test_two_who_touch_do_it_in_the_cut(self):
+        self.wider()
+        self.lay["people"]["giant"]["poses"]["bend"]["points"]["hand"] = [0.96, 0.5]
+        self.plan["beats"][1]["contact"] = [["giant.hand", "giant"]]
+        self.assertIn("s02 start: giant.hand and giant touch in b2, but outside the upright cut", "\n".join(self.found()))
+
+    def test_each_side_of_a_fight_shows_its_face_in_the_cut(self):
+        self.wider()
+        self.yard["spots"]["by the gate"], self.yard["spots"]["in front of the gate"] = [6, 11], [6, 11]
+        self.assertIn("s01: the giant's face is in its pictures, but in no upright cut of them", "\n".join(self.found()))
+
+    def test_something_of_the_threat_is_in_the_cut_of_every_shot(self):
+        self.wider()
+        self.yard["cameras"]["tight"] = {"crop": "wide", "zoom": 4, "centre": [0.3785, 0.68]}  # the hero alone
+        self.yard["spots"]["in front of the gate"] = [9, 12]
+        shot, beat = self.plan["shots"][1], self.plan["beats"][2]
+        shot.update(cast=["hero"], camera="tight")
+        beat["effects"] = [{"what": "its shadow", "shape": "shade", "at": [-1.1, 10], "size": 1, "colour": "#000000", "of": "giant"}]
+        self.lay["people"]["giant"]["name"] = "the ogre"
+        words = "s02: an upright cut would show nothing of the ogre in either of its pictures"
+        self.assertIn(words, "\n".join(self.found()))
+        beat["effects"][0]["at"] = "by the door"
+        self.assertNotIn(words, "\n".join(self.found()))
+
+    def test_the_thumbnail_works_upright_too(self):
+        self.wider()
+        self.yard["cameras"]["poster"] = {"crop": "wide", "zoom": 1.9, "centre": [0.42, 0.6]}
+        self.plan["thumbnail"] = {"beat": "b4", "camera": "poster", "cast": ["hero", "giant"], "shows": "The hero stands up to the giant."}
+        self.assertIn("the thumbnail: the giant's face is in it, but not in its upright cut", "\n".join(self.found()))
+        self.yard["spots"]["by the gate"] = [-1.2, 14]  # behind him, so it towers over him
+        self.assertNotIn("the thumbnail", "\n".join(self.found()))
+
+
 class Sizes(Case):
     """Everyone's size follows from their height, their distance and the lens, on every camera."""
 
@@ -299,6 +388,51 @@ class Drawing(Case):
         shade["turn"] = 180  # upside down, as something may fly over
         self.assertGreater(darker(0, -0.42, (self.draw("s01"), plain)), 0.95)
 
+    def test_a_shadow_that_must_be_seen_has_a_clear_edge(self):
+        """Its edge was so soft that nobody could make out the wing it was meant to be."""
+        plain, (left, top, wide, tall) = self.draw("s01"), self.box("giant")
+        self.plan["beats"][0]["effects"] = [{"what": "a shadow", "shape": "shade", "as": "giant.stand", "of": "giant", "at": [0.6, 9, 1.6],
+                                             "size": 1.6}]
+        now, eye = self.draw("s01"), view.camera(self.yard, "main")
+        x, y, per = view.in_picture(eye, view.seen_from(eye, [0.6, 9, 1.6]))
+        across = [sum(now(at / 1280, y - 0.1 * 3.2 * per)[:3]) / sum(plain(at / 1280, y - 0.1 * 3.2 * per)[:3])
+                  for at in range(round((x - 0.8 * per) * 1280), round(x * 1280))]
+        self.assertLess(min(across), 0.45, "a clear dark shape")
+        self.assertLess(sum(0.5 < share < 0.9 for share in across), 5, "with an edge a few points wide")
+
+    def test_a_slanting_edge_of_a_shadow_has_no_steps(self):
+        """A wing's shadow across a roof, seen from close by, came out as a flight of stairs."""
+        wing = view.Layer((400, 400))
+        wing.shape([(0, 0), (1, 1), (0, 1)], "#7a52b8")
+        staged.save(wing, self.show / "cast" / "wing.png")
+        shadow = {"what": "a shadow", "shape": "shade", "path": str(self.show / "cast" / "wing.png"), "at": [0, 10, 1.4], "size": 9}
+        drawn, _ = view.drawn_effect(shadow, self.yard, view.camera(self.yard, "main"), [])
+        wide, high = drawn.size
+        ends = [max(x for x in range(wide) if drawn.data[(y * wide + x) * 4 + 3]) for y in range(high // 2 - 40, high // 2 + 40)]
+        self.assertLess(max(b - a for a, b in zip(ends, ends[1:])), 3)
+
+    def test_bits_can_be_sparks_or_feathers(self):
+        """Sparks round a child came out as long as its arm."""
+        eye, bits = view.camera(self.yard, "main"), {"what": "sparks", "shape": "bits", "at": [0, 10, 1.4], "size": 3, "many": 1, "colour": "#ffd45e"}
+        def across(effect):
+            drawn, _ = view.drawn_effect(effect, self.yard, eye, [])
+            wide, high = drawn.size
+            return sum(any(drawn.data[(y * wide + x) * 4 + 3] for y in range(high)) for x in range(wide)) / high / (1.3 / 10)  # in metres
+        self.assertGreater(across(bits), 0.2)
+        self.assertLess(across({**bits, "each": 0.06}), 0.09)
+
+    def test_an_effect_can_lie_behind_everyone(self):
+        """Smoke that somebody stands in front of lay over them, and hid whoever the picture was about."""
+        plain, (left, top, wide, tall) = self.draw("s01"), self.box("giant")
+        smoke = {"what": "dark smoke", "shape": "puff", "at": "giant", "size": 7, "colour": "#1c1824"}
+        self.plan["beats"][0]["effects"] = [smoke]
+        body, beside = (left + 0.5 * wide, top + 0.29 * tall), (left - 0.12 * wide, top + 0.4 * tall)
+        for behind in (False, True):
+            smoke["behind"] = behind
+            now = self.draw("s01")
+            self.assertEqual(sum(now(*body)[:3]) > 0.9 * sum(plain(*body)[:3]), behind)
+            self.assertLess(sum(now(*beside)[:3]), 0.8 * sum(plain(*beside)[:3]))
+
     def test_a_shadow_falls_on_what_it_is_said_to_fall_on(self):
         plain = self.draw("s01")
         self.plan["beats"][0]["effects"] = [{"what": "the giant's shadow", "shape": "shade", "of": "giant", "at": [-3, 10, 1.5], "size": 9, "flat": 1,
@@ -313,6 +447,40 @@ class Drawing(Case):
         self.expect("b1: the giant's shadow falls on 'the barn', but there is no such thing or person there")
         self.plan["beats"][0]["effects"][0].update({"on": ["hero"], "as": "giant.asleep"})
         self.expect("b1: the giant's shadow has the shape of 'giant.asleep', but there is no such pose")
+
+    def test_a_shadow_falls_on_a_sheet_in_the_air(self):
+        """A painted roof ended further out than the plain one on the map, and the light lay on it right beside the shadow."""
+        self.yard["things"].append({"kind": "flat", "name": "the awning", "shape": [[0, 9, 2], [2, 9, 2], [2, 9.5, 2.5], [0, 9.5, 2.5]]})
+        plain = self.draw("s01")
+        self.plan["beats"][0]["effects"] = [{"what": "a shadow", "shape": "shade", "of": "giant", "at": [1, 9, 1.5], "size": 9, "flat": 1,
+                                             "on": ["the awning"]}]
+        now, eye = self.draw("s01"), view.camera(self.yard, "main")
+        for spot, dark in (([1, 9.25, 2.25], True), ([1, 9.25, 0], False), ([1, 9, 1.7], False)):
+            at = view.in_picture(eye, view.seen_from(eye, spot))[:2]
+            self.assertEqual(sum(now(*at)[:3]) < 0.8 * sum(plain(*at)[:3]), dark, spot)
+
+    def test_a_sheet_in_the_air_hides_only_what_is_behind_it(self):
+        """Drawn as plain shapes, whatever is flat lay behind everything else, like water."""
+        self.yard["things"].append({"kind": "flat", "name": "the awning", "colour": "#ff00ff",
+                                    "shape": [[-5, 8.6, 2], [-4, 8.6, 2], [-4, 8.8, 2.4], [-5, 8.8, 2.4]]})  # in front of the house
+        eye = view.camera(self.yard, "main")
+        drawn, (x, y) = view.backdrop(eye, self.yard, (640, 360)), view.in_picture(eye, view.seen_from(eye, [-4.5, 8.7, 2.2]))[:2]
+        at = (int(y * 360) * 640 + int(x * 640)) * 4
+        self.assertEqual(tuple(drawn.data[at:at + 3]), (255, 0, 255))
+
+    def test_the_light_does_not_jump_at_a_cut(self):
+        """From one shot to the next the sky went from orange to blue, in the middle of one swallow."""
+        def jumps():
+            return [line for line in layout.problems(self.show, self.lay, self.plan, self.cast) if "the light jumps" in line]
+        there, back = (f"s0{n} start: the light jumps at the cut, from '{a}' to '{b}': " for n, a, b in (
+            (2, "morning sun, low, from the right", "deep orange light"), (3, "deep orange light", "morning sun, low, from the right")))
+        self.yard["cameras"]["close"]["light"] = "deep orange light"
+        self.assertEqual([line[:len(words)] for line, words in zip(jumps(), (there, back))], [there, back])
+        self.plan["shots"][2]["transition"] = "flash"
+        self.assertEqual(len(jumps()), 1)
+        self.yard["cameras"]["dusk"] = {"crop": "main", "zoom": 1, "centre": [0.5, 0.5], "light": "deep orange light"}
+        self.plan["shots"][0]["camera"] = ["main", "dusk"]  # it turns in the picture
+        self.assertEqual(jumps(), [])
 
     def test_a_moment_on_the_way_is_drawn_and_checked_too(self):
         self.plan["shots"][1]["beats"], self.plan["shots"][2]["beats"] = ["b2", "b3", "b4"], ["b4", "b4"]
@@ -464,6 +632,63 @@ class Light(Case):
             self.assertGreater(max(line[edge:edge + 4]), 330, f"a bright edge on both sides, for the sun is right behind it: {line}")
             self.assertLess(max(line[edge + 7:]), 200, f"a thin one: {line}")
 
+    def sun_behind(self, across, down):
+        """Move the sun until it stands right behind this point of the giant."""
+        eye, (left, top, wide, tall) = view.camera(self.yard, "main"), self.box("giant")
+        turn = math.atan((left + across * wide - eye["middle"]) * view.ASPECT / eye["lens"])
+        up = math.atan((eye["horizon"] - top - down * tall) * math.cos(turn) / eye["lens"])
+        self.yard["sun"] = {"from": eye["heading"] + math.degrees(turn), "up": math.degrees(up), "wide": 0.06}
+
+    def test_someone_right_in_front_of_the_sun_may_be_dark_without_being_black(self):
+        """A giant with the sun behind its head was lit from the front. Dark, it stands out against the sky, and the hero's lit face against it."""
+        self.plan["shots"][0]["dark"] = ["giant"]
+        self.sun_behind(0.5, 0.29)
+        self.assertEqual([p for p in layout.problems(self.show, self.lay, self.plan, self.cast) if "s01 start: giant is a dark shape" in p], [])
+        lit = self.draw("s01")
+        self.plan["shots"][0].pop("dark")
+        flat = self.both()[1]
+        self.plan["shots"][0]["dark"] = ["giant"]
+        left, top, wide, tall = self.box("giant")
+        front = left + 0.5 * wide, top + 0.5 * tall
+        self.assertTrue(0.25 < sum(lit(*front)[:3]) / sum(flat(*front)[:3]) < 0.5, "its colours can just be made out")
+        staged.write(self.ep, episode=self.plan, layout=self.lay)
+        layout.draw(self.show, self.ep)
+        prompt = keyframes.request(self.show, self.ep, "s01")[0]
+        self.assertIn("The giant: dark against the bright sky, because the sun stands right behind: the colours can only just be made out, with a "
+                      "thin bright edge along the head and the back, and feet as dark as the ground they stand on; angry", prompt)
+        self.assertNotIn("only a dark shape against the light", prompt)
+        self.sun_behind(2.5, 0.29)
+        self.expect("s01 start: giant is a dark shape, but the place around it is lit as usual, so it looks painted black")
+
+    def test_whoever_is_made_of_light_is_neither_shaded_nor_throws_a_shadow(self):
+        """A figure of pure light came out as dull as clay, with a long shadow."""
+        lit, flat = self.both()
+        left, top, wide, tall = self.box("giant")
+        body, (x, y) = (left + 0.5 * wide, top + 0.29 * tall), self.yard["spots"]["by the gate"]
+        eye = view.camera(self.yard, "main")
+        before = [view.in_picture(eye, view.seen_from(eye, [x - 0.342 * 1.2 + k / 50, y - 0.94 * 1.2]))[:2] for k in range(-10, 11)]
+        self.lay["people"]["giant"]["poses"]["stand"]["shines"] = True
+        now = self.draw("s01")
+        self.assertLess(sum(lit(*body)[:3]), 0.85 * sum(flat(*body)[:3]))
+        self.assertLess(max(abs(a - b) for a, b in zip(now(*body)[:3], flat(*body)[:3])), 12)
+        self.assertGreater(min(sum(now(*p)[:3]) / sum(flat(*p)[:3]) for p in before), 0.95, "and no shadow falls towards the camera")
+
+    def test_the_light_round_a_dark_shape_ends_above_its_feet(self):
+        """A pale line ran round its feet as well, and it seemed to float over the ground."""
+        self.sunward()
+        frame, (left, top, wide, tall) = staged.frame_of(self.plan, "s01"), self.box("giant")
+
+        def edges(at, downs):
+            return [max(sum(at(left + k * wide / 400, top + down * tall)[:3]) for k in range(280, 300)) for down in downs]
+        for flies in (False, True):
+            self.lay["people"]["giant"]["poses"]["stand"]["flies"] = flies
+            giant = [f for f in view.figures(self.show, self.lay, self.plan, frame) if f["who"] == "giant"]
+            view.compose(self.show, view.Layer(), giant, [], self.ep / "alone.jpg", sun={"turn": 0, "up": 8})  # in front of nothing but black
+            at = pixels(self.ep / "alone.jpg")
+            self.assertGreater(min(edges(at, (0.78, 0.8))), 330, "its leg has its bright edge")
+            foot = edges(at, (0.955, 0.97, 0.985))
+            self.assertTrue(min(foot) > 330 if flies else max(foot) < 120, (flies, foot))
+
     def sunward(self, **more):
         """Shot s01 through a camera that looks into the sun."""
         self.yard["cameras"]["sunward"] = {**self.yard["cameras"]["main"], "picture": None, "against": True, **more}
@@ -517,8 +742,30 @@ class Light(Case):
         staged.write(self.ep, episode=self.plan, layout=self.lay)
         prompt = keyframes.request(self.show, self.ep, "s01")[0]
         self.assertIn("The camera looks straight into the low sun, which stands in the picture behind everyone. So the whole picture is in shade", prompt)
-        self.assertIn("The small blue boy: only a dark shape against the light, with a bright edge.", prompt)
+        self.assertIn("The small blue boy: only a dark shape against the light, with a bright edge, and feet as dark as the ground they stand on.",
+                      prompt)
         self.assertNotIn("The sun stands", prompt)
+
+    def test_a_camera_can_have_a_light_of_its_own(self):
+        """Four shots of one move had a sky that went from orange to blue and back: the pictures of the place had two lights, and the words one."""
+        usual, orange = "The light: morning sun, low, from the right.", "The light: deep orange light, from a low sun."
+        self.assertIn(usual, self.asked("s01")[0])
+        for camera, whose in (("main", "main"), ("close", "main"), ("close", "close")):  # a crop has the light of the camera it is cut from
+            self.plan["shots"][0]["camera"] = camera
+            self.yard["cameras"][whose]["light"] = "deep orange light, from a low sun"
+            prompt = self.asked("s01")[0]
+            self.assertIn(orange, prompt, (camera, whose))
+            self.assertNotIn(usual, prompt)
+            self.yard["cameras"][whose].pop("light")
+        self.plan["shots"][0]["camera"], self.plan["shots"][1]["camera"] = "main", "close"
+        self.assertIn("the same moment seen from another side: the same light", self.asked("s02", rough=True)[0])
+        self.yard["cameras"]["close"]["light"] = "deep orange light, from a low sun"  # and the shot before shows the same moment as ever
+        self.assertIn("in another light: take from it only what they do and what they wear", self.asked("s02", rough=True)[0])
+
+    def asked(self, name, **more):
+        staged.write(self.ep, episode=self.plan, layout=self.lay)
+        layout.draw(self.show, self.ep)
+        return keyframes.request(self.show, self.ep, name, **more)
 
     def test_the_light_is_told_the_way_the_map_has_it(self):
         eye = view.camera(self.yard, "main")
@@ -667,6 +914,13 @@ class Pages(Case):
         self.assertIn("#2f7fd0", fills)
         self.assertNotIn("#d04f9a", fills)  # the child is inside the house
 
+    def test_a_sheet_in_the_air_is_not_on_the_map(self):
+        """The edge of a roof, traced off a picture for a shadow to fall on, was named in the middle of the map."""
+        self.yard["things"].append({"kind": "flat", "name": "the awning", "shape": [[0, 9, 2], [2, 9, 2], [2, 9.5, 2.5], [0, 9.5, 2.5]]})
+        drawn = setmap.svg(self.lay, self.plan, "yard", people=False)
+        self.assertIn("the pond", drawn)
+        self.assertNotIn("the awning", drawn)
+
     def test_a_step_too_short_for_the_map_gets_no_second_number(self):
         """Two numbers side by side at the same dot read as one: "9" and "4–8" came out as "94–8"."""
         at = self.yard["spots"]["by the door"]
@@ -710,6 +964,18 @@ class Pages(Case):
             self.assertIn(words, page)
         self.assertEqual(page.count("This picture is the thumbnail."), 1)  # the shot's start, not its middle as well
 
+    def test_the_continuity_sheet_says_where_the_light_is_another(self):
+        """It said that the light was the same all through, while the sky was orange for seven beats."""
+        self.assertIn("The light is the same all through: morning sun, low, from the right.", self.pack())
+        self.yard["cameras"]["close"]["light"] = "deep orange light"
+        for shot, them in zip(self.plan["shots"], (["b1", "b1"], ["b2", "b3"], ["b4", "b4"])):
+            shot.update(beats=them, gap="A little later.")
+        staged.write(self.ep, episode=self.plan)
+        page = self.pack()
+        self.assertNotIn("the same all through", page)
+        self.assertIn("<b>Beats 1 and 4</b>: morning sun, low, from the right", page)
+        self.assertIn("<b>Beats 2–3</b>: deep orange light", page)
+
     def test_the_pack_says_what_the_checks_found(self):
         self.lay["places"]["yard"]["spots"]["in front of the gate"] = [1.5, 10.6]
         self.assertIn("they are apart in the picture", self.pack())
@@ -731,6 +997,38 @@ class Pages(Case):
         self.assertIn("Cut: the same moment, seen another way.", page)
         self.assertIn("The automatic checks pass", page)
         self.assertNotIn("Judge these by eye", page)
+
+    def test_the_verdict_names_the_upright_cut_if_there_will_be_one(self):
+        for upright, says in ((0.25, True), (None, False)):
+            words = board.verdict([], "All is well.", {"upright": upright})
+            self.assertEqual("An upright cut still shows whoever each picture is about." in words, says)
+
+    def test_the_boards_show_what_an_upright_cut_keeps(self):
+        """The person saw the wide pictures only, and had to cut them upright themselves to find that the hero was gone."""
+        staged.picked(self.show, self.ep)
+        self.plan["thumbnail"] = {"beat": "b1", "camera": "main", "cast": ["giant", "hero", "child"], "shows": "The giant towers over them."}
+        staged.write(self.ep, episode=self.plan)
+        layout.draw(self.show, self.ep)
+        with images.locked(self.ep) as takes:
+            takes["picks"]["stills"]["thumbnail"] = "episodes/01/layout/thumbnail_start.jpg"
+        for name, make in (("the pack", self.pack), ("the keyframe board", lambda: board.keyframe_board(self.show, self.ep))):
+            pages = []
+            for upright in (None, 0.25):
+                self.lay["upright"] = upright
+                staged.write(self.ep, layout=self.lay)
+                pages.append(make())
+            self.assertNotIn("As a Short", pages[0], name)
+            self.assertEqual(pages[1].count("data:image/jpeg") - pages[0].count("data:image/jpeg"), 7, name)  # six of the shots, and the thumbnail
+            part = pages[1][pages[1].index("As a Short"):]
+            self.assertTrue(all(f"<figcaption>{words}</figcaption>" in part for words in ("s01 start", "s03 end", "The thumbnail")), name)
+            cut = self.ep / "cut.jpg"
+            cut.write_bytes(base64.b64decode(re.search(r'data:image/jpeg;base64,([^"]+)', part).group(1)))
+            wide, high = view.picture_size(cut)
+            self.assertAlmostEqual(wide / high, 9 / 16, 2)
+            whole, middle = pixels(layout.picture(self.ep, staged.frame_of(self.plan, "s01"))), pixels(cut)
+            for x, y in ((0.2, 0.3), (0.8, 0.9)):  # the middle of the picture, not squeezed and not its left
+                there = whole(view.MIDDLE[0] + x * view.UPRIGHT, y)
+                self.assertLess(max(abs(a - b) for a, b in zip(middle(x, y), there)), 40, name)
 
     def test_the_keyframe_board_says_what_both_checks_found_and_what_they_cannot_measure(self):
         self.cast["child"].pop("key")

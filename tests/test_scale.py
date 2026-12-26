@@ -179,6 +179,44 @@ class Takes(Case):
                 scale.take(self.show, self.ep, sid, file)
 
 
+class Upright(Case):
+    """The layout keeps whoever a picture is about in the middle, for an upright cut. A painter or a take may still move them out of it."""
+
+    def setUp(self):
+        super().setUp()
+        self.plan, self.lay, self.cast = staged.fresh()
+        self.lay["upright"], yard = 0.25, self.lay["places"]["yard"]
+        yard["cameras"]["wide"] = {"at": [0, 0, 1.4], "heading": 0, "lens": 0.9, "horizon": 0.6}
+        yard["cameras"]["close"]["centre"] = [0.4, 0.62]
+        self.plan["shots"][0]["camera"] = "wide"
+        staged.write(self.ep, episode=self.plan, layout=self.lay)
+
+    def test_a_still_that_puts_them_at_the_edge_is_found(self):
+        frame, file, spots = staged.frame_of(self.plan, "s01"), self.ep / "painted.jpg", self.lay["places"]["yard"]["spots"]
+        look = lambda: (view.rough(self.show, painted, self.plan, frame, file),  # noqa: E731
+                        scale.in_one(self.show, self.lay, self.plan, self.cast, frame, file.relative_to(self.show))[0])[1]
+        painted = {**self.lay, "places": {"yard": {**self.lay["places"]["yard"], "spots": {**spots}}}}
+        self.assertEqual(look(), [])
+        painted["places"]["yard"]["spots"]["by the door"] = [-3.1, 10]  # near enough to his place for the check of the places
+        found = look()
+        self.expect(found, "s01 start: an upright cut would keep only ")
+        self.expect(found, "% of the hero")
+        self.assertEqual(len(found), 1)
+        del self.lay["upright"]
+        self.assertEqual(look(), [])
+
+    def test_a_take_that_lets_them_drift_to_the_edge_is_found(self):
+        slides = "crop=w=576:h=324:x='2+60*clip((t-1.6)*4,0,1)':y=18,scale=640:360"  # the camera swings to the right, so everyone goes left
+        good, bad = (staged.film(self.show, self.ep, "s02", name, seconds=3.4, clip=clip) for name, clip in (
+            ("stays", "crop=w=576:h=324:x=2:y=18,scale=640:360"), ("drifts", slides)))
+        self.assertEqual(scale.take(self.show, self.ep, "s02", good, (1, 2.5)), [])
+        found = scale.take(self.show, self.ep, "s02", bad, (1, 2.5))
+        self.expect(found, "s02: the hero leaves the upright cut at 0.")
+        self.assertEqual(len(found), 1)
+        staged.write(self.ep, layout={k: v for k, v in self.lay.items() if k != "upright"})
+        self.assertEqual(scale.take(self.show, self.ep, "s02", bad, (1, 2.5)), [])
+
+
 class Effects(Case):
     def look(self, painted, told, name="s01"):
         """(what is wrong, what is left to the eye) in a picture of one plan, held against another."""

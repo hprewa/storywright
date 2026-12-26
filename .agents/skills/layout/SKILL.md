@@ -35,7 +35,8 @@ shot. Here it is decided once, in metres. Every picture is then made from it, an
    in it, from those shapes and the painted wide view (skill `cast`), and give the camera that `picture`. Hold what comes back
    against the map: a model likes to paint the best-known corner of a place wherever it can.
 6. **The check, then the pictures.** Fix every line `layout.py check` prints. Then `layout.py draw`, and look at every
-   picture in order. `tools/animatic.py ... --rough` plays them at their true lengths, for nothing.
+   picture in order, and at its upright cut if a Short will be made. `tools/animatic.py ... --rough` plays them at their true
+   lengths, for nothing.
 7. **The requests.** `tools/keyframes.py SHOW_DIR EPISODE_DIR --rough` prints what will be asked for every still, for nothing. Read
    them all beside the pictures: a prop in the wrong place, a face nobody can see, or someone named who isn't there.
 8. **The pack.** `python3 tools/board.py layout SHOW_DIR EPISODE_DIR OUT.html`. Put what only Harsh can decide in `ask`, and
@@ -48,10 +49,12 @@ shot. Here it is decided once, in metres. Every picture is then made from it, an
   it, such as a shadow that passes over both, and that shot says so in `link`.
 - **Contact is on a picture:** a grab, a bite or a blow is the start or the end of a shot, in the wide view or in a
   close-up, and the two who touch do touch there.
-- **A grip needs air.** Jaws or a hand round somebody are open as wide as what they hold, the body bends over them, and there is
-  clear air under the feet. Shut jaws in front of a boy who stands on the ground are a near miss.
+- **A grip needs air, and two sides.** Jaws or a hand round somebody are open as wide as what they hold, each half touches him, the
+  body bends over them, and there is clear air under the feet. Shut jaws in front of a boy who stands on the ground are a near miss.
 - **Against the light, all of it is dark:** the place, the ground and everyone, with the sun in the picture (`against`). One black
-  figure in a yard that is lit as usual is only painted black.
+  figure in a yard that is lit as usual is only painted black, unless the sun stands right behind it (`dark`).
+- **One light through a moment.** A place painted in another light says so (its camera's `light`), and every shot of that moment looks
+  through such a camera. Let the light turn inside a shot, never at a cut.
 - **To make somebody tower, put the camera near the ground,** below the hero's eyes. From above his head a giant steps back.
 - **Nobody vanishes.** Someone out of sight is `hidden`, and an earlier picture shows them going there.
 - **The two sides of a fight keep their sides,** and a prop stays where the last beat left it, in the cut-outs too.
@@ -59,6 +62,10 @@ shot. Here it is decided once, in metres. Every picture is then made from it, an
 - **The threat is in every picture of a fight:** itself, or a shadow, a beam or feathers of it, which say whose they are (`of`).
   The check looks for it in the rough pictures, not in the plan's words.
 - **A cut at one moment changes the view clearly:** closer, wider, or round to another side.
-- If a Short will be cut from it, set `upright`, and keep whoever the shot is about near the middle.
+- **If a Short will be cut from it, set `upright` before the first camera is placed.** Whoever a shot is about stays in the middle
+  third, and two who face each other stand one in front of the other: the camera low behind the hero, the giant over him. The check
+  measures the upright cut, and the pack shows it for every picture.
+- **Hold the beats against the bible once more:** who may die, what is never shown, how the show's own world does it. What the brief and
+  the bible say differently is settled before the pack goes out, and asked about by name (`ask`).
 - A rough picture that looks wrong is never touched up. Change the layout and draw it again.
 - A change after the approval ends the approval: `stage.py back`, say why, and have it approved again.

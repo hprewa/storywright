@@ -160,7 +160,8 @@ def between(show, ep, plan, shot, takes):
     ways = {}
     for who in [w for w in first["who"] if w in {*start, *end}]:
         if who not in end:
-            ways.setdefault(f"out of sight: {last['who'][who]['hidden']}" if "hidden" in last["who"].get(who, {}) else "out of the picture", []).append(who)
+            gone = last["who"].get(who, {}).get("hidden")
+            ways.setdefault(f"out of sight: {gone}" if gone else "out of the picture", []).append(who)
         elif who not in start:
             ways.setdefault("in the picture too", []).append(who)
     moved = [f"{keyframes.listed(keyframes.called(lay, w) for w in them)} {'is' if len(them) == 1 else 'are'} {way}" for way, them in ways.items()]
@@ -188,7 +189,8 @@ def make(show, ep, sid, final=False, go=False, prices=None, transport=send):
     show, ep = Path(show), Path(ep)
     prices = prices or images.read(budget.PRICES)
     prod, plan, shot, takes = ready(show, ep, sid, prices)
-    pick, end, words = takes.get("picks", {}).get("stills", {}).get(sid), takes.get("picks", {}).get("ends", {}).get(sid), shot.get("video_prompt", "")
+    picks, words = takes.get("picks", {}), shot.get("video_prompt", "")
+    pick, end = (picks.get(kind, {}).get(sid) for kind in ("stills", "ends"))
     if shot.get("beats"):
         pick, end, words = between(show, ep, plan, shot, takes)
     if not pick:

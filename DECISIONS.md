@@ -224,3 +224,28 @@ Append-only, newest at the bottom.
 - 2026-12-26: The takes that the tests make up were brought in line with the new light, and no limit of a check was touched. The shaking
   camera starts half a second on, and a part that melts goes right across the body. Why: the good take had been cut where its camera
   was nearly at rest, and a melted part that kept the light on its side still had something to see.
+- 2026-12-26: An upright cut from the middle of the film is measured, if the layout says that one will be made (`upright`): 9/16 of the
+  height wide, the same for every shot. In every picture it keeps nine tenths of what is seen of whoever the picture is about, or their face
+  if they are broader than the cut, and the place where two touch. In each shot of a fight it shows, at one end at least, both faces and
+  something of the threat. Why: Harsh cut the third layout upright, and the hero was gone from four places; the check found faults in
+  five more shots. One fixed cut is stricter than one that follows the action, but a Short can be cut from it without another look at every
+  shot.
+- 2026-12-26: A shot can say whom a picture is about, for either end (`about`), and otherwise that is the first in its cast. Why: the
+  camera may go from one person to another, and the check has to know who must be kept.
+- 2026-12-26: A camera can have a light of its own, in words (`light`), and the check refuses a cut inside one place where the light
+  changes, unless a transition covers it. Why: the sky jumped from orange to blue in the middle of one move. `gap` doesn't cover it: that
+  very cut had one.
+- 2026-12-26: Two cameras with the same framing and another light make the light turn in the shot. The requests say that it turns, and
+  that the camera stands still. Why: it needs nothing new, and both ends are drawn and approved like any other.
+- 2026-12-26: Someone right in front of the sun may be dark in a place that is lit as usual, with a third of their own light left. Why:
+  Harsh wanted the giant dark against the sky, and the hero's lit face before it. The older rule was made for a dark figure beside the sun.
+- 2026-12-26: The light round a dark shape ends above its feet, and every request asks that whoever stands on the ground stands firmly on
+  it. Why: a pale line under the feet made a giant float, and a model copies what it is shown.
+- 2026-12-26: A pose can be made of light (`shines`), and have a sheet of its own (`sheet`). Why: a monster that is set free is neither
+  shaded nor black, and its usual sheet would have made it both.
+- 2026-12-26: A flat thing on the map can hang in the air, for a shadow to fall on, and then it isn't drawn on the map from above. Why: a
+  painted roof reached further than the plain one, so the shadow ended in the middle of the thatch.
+- 2026-12-26: `still_refs` can be for one end of a shot only. Why: the picture of a grip would have gone with the start still too, where the
+  jaws are still open.
+- 2026-12-26: A request tells the state of a thing that has a place on the map, such as a door, only when the camera sees it there. Why:
+  "door shut", said of a close view with no house in it, asks for a door.

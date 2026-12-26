@@ -26,7 +26,8 @@ is two of them, "camera": ["wide", "closer"]: where it starts and where it ends.
 someone: "poses": {"hero": "closer"}, or {"hero": ["closer", "closest"]} for its start and its end. Whoever is only a dark
 shape against the light in a shot is named in "dark": ["giant"]. A picture that has only a part of its beat in it says so in words of
 its own, or whatever the beat names is painted into it: "shows": {"start": "A shadow falls over the hero."}, or "end", or "middle"
-for a moment on the way (then "middle 2").
+for a moment on the way (then "middle 2"). A picture is about the first in the shot's "cast". A camera that goes from one person to
+another says so: "about": {"end": "hero"}.
 
 The picture that people will choose the film by may be a still of its own, which is in no shot: "thumbnail": {"beat": "b3",
 "camera": "poster", "cast": ["hero", "giant"], "poses": {"hero": "turned"}, "shows": "The hero stands up to the giant."}. It is drawn,
@@ -85,6 +86,11 @@ def poses(shot, end):
 def on_the_way(n):
     """What the nth picture between the start and the end of a shot is called."""
     return "middle" if n == 1 else f"middle {n}"
+
+
+def about(shot, which):
+    """Whom one picture of a shot is about: the first in its cast, unless it says someone else."""
+    return shot.get("about", {}).get(which) or next(iter(shot.get("cast", [])), None)
 
 
 def says(shot, which, beat):
@@ -224,8 +230,10 @@ def problems(plan):
             out.append(f"{sid}: uses its take's own sound, but in an episode made in stages every sound is built in the sound "
                        "stage: take 'ambience' out, and use 'sounds' and 'beds'")
         out += [f"{sid}: 'dark' names {who}, who is not in the shot" for who in shot.get("dark", []) if who not in shot.get("cast", [])]
-        out += [f"{sid}: 'shows' has words for '{which}', which is no picture of it" for which in shot.get("shows", {})
-                if which not in ("start", "end", *map(on_the_way, range(1, len(shot.get("beats") or []) - 1)))]
+        pictures = "start", "end", *map(on_the_way, range(1, len(shot.get("beats") or []) - 1))
+        out += [f"{sid}: 'shows' has words for '{which}', which is no picture of it" for which in shot.get("shows", {}) if which not in pictures]
+        out += [f"{sid}: 'about' says whom '{which}' is about, which is no picture of it" for which in shot.get("about", {}) if which not in pictures]
+        out += [f"{sid}: 'about' names {who}, who is not in the shot" for who in shot.get("about", {}).values() if who not in shot.get("cast", [])]
         first, final = ends(shot)
         unknown = [b for b in shot.get("beats") or ["(none named)"] if b not in by_id]
         if unknown or not seen_through(shot):

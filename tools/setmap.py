@@ -7,7 +7,12 @@ the first map to show. Anyone outside a map is drawn at its edge, with an arrow 
 """
 
 import math
+import sys
 from html import escape
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import view  # noqa: E402
 
 FAR = 25  # metres: a spot further off than this doesn't stretch the map
 INK, SUN = "#3a2f28", "#c98a12"
@@ -182,7 +187,8 @@ def svg(lay, plan, name, beat=None, close=False, people=True):
     """The place as an SVG. With a beat: who stands where in it. Without: everyone's way through all its beats, or, with
     people=False, the place alone and the names of its things."""
     m = Map(lay, name, close)
-    middles = [(m.thing(t), t) for t in sorted(m.place.get("things", []), key=lambda t: ORDER[t["kind"]])]
+    drawn = [t for t in m.place.get("things", []) if t["kind"] != "flat" or view.grounded(t)]
+    middles = [(m.thing(t), t) for t in sorted(drawn, key=lambda t: ORDER[t["kind"]])]
     if "sun" in m.place:
         m.sun(words=not beat and not close)
     if beat:

@@ -11,7 +11,8 @@ the one before.
 
 What only the person can decide goes at the top: "ask" in layout.json, a list of questions. So does "answers": what
 they asked for, and which shot shows it ({"Same size": "shot 11, after he is thrown out"}). The page also says what the
-automatic checks found, and what they can't measure, so nothing is approved over a fault nobody mentioned.
+automatic checks found, and what they can't measure, so nothing is approved over a fault nobody mentioned. If the layout says that
+an upright cut will be made ("upright"), both pages show what it keeps of every picture.
 """
 
 import base64
@@ -52,14 +53,16 @@ dl{margin:.4em 0 0;font-size:.95rem}dt{font-weight:600;margin-top:.45em}dd{margi
 .ways{margin:.8em 0;padding:0;list-style:none}.ways li{margin:.5em 0}.gap{margin-top:1.4em}
 .faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
 .faces figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.cuts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 8px}.cuts figure{margin:0}.cuts figcaption{font-size:.8rem;color:var(--soft)}
 .good{color:#2f6b34}.bad{color:#a3271d}
-@media(min-width:720px){.pair.two{grid-template-columns:1fr 1fr}.beat{grid-template-columns:320px 1fr}}
+@media(min-width:720px){.cuts{grid-template-columns:repeat(6,1fr)}.pair.two{grid-template-columns:1fr 1fr}.beat{grid-template-columns:320px 1fr}}
 """
 
 
-def picture(path, wide=960, alt=""):
-    """A picture as an <img> that carries its own data, no wider than `wide`."""
-    run = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-frames:v", "1", "-vf", f"scale='min({wide},iw)':-2:flags=area",
+def picture(path, wide=960, alt="", upright=False):
+    """A picture as an <img> that carries its own data, no wider than `wide`; or, `upright`, what a 9:16 cut from its middle keeps."""
+    cut = "crop=ih*9/16:ih," if upright else ""
+    run = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-frames:v", "1", "-vf", f"{cut}scale='min({wide},iw)':-2:flags=area",
                           "-q:v", "5", "-f", "image2", "-c:v", "mjpeg", "-"], capture_output=True)
     if run.returncode:
         raise Refused(f"can't read {path}: {run.stderr.decode()[-200:]}")
@@ -107,6 +110,17 @@ def thumbnail(lay, plan, file_of):
             '</figcaption></figure></section>']
 
 
+def cuts(lay, plan, frames, file_of):
+    """What an upright cut (a Short) from their middle keeps of the pictures, side by side, if one will be made."""
+    if not lay.get("upright"):
+        return []
+    called = [first_up(layout.called(f["shot"])) if f["shot"] == beats.THUMBNAIL else f"{f['shot']} {f['which']}" for f in frames]
+    return ["<h2>As a Short, 9:16</h2>", '<p class="soft">The middle of every picture, as an upright cut keeps it.</p>',
+            '<div class="cuts">' + "".join(
+                f"<figure>{picture(file_of(f), 270, name, upright=True)}<figcaption>{escape(name)}</figcaption></figure>"
+                for f, name in zip(frames, called)) + "</div>"]
+
+
 def key(man):
     return f'<span class="key" style="background:{man["colour"]}"></span>'
 
@@ -126,11 +140,33 @@ def doing(lay, now):
     return "; ".join(filter(None, says + [f"{thing} {place}" for thing, place in now.get("props", {}).items()]))
 
 
+def runs(every, some):
+    """Some of the beats as a reader counts them: "Beat 4", "Beats 1–3 and 7"."""
+    out = []
+    for n, beat in enumerate(every):
+        if beat["id"] in some:
+            if out and out[-1][1] == n - 1:
+                out[-1][1] = n
+            else:
+                out.append([n, n])
+    return f"Beat{'s' if len(some) > 1 else ''} " + listed([setmap.numbers(every[a]["id"], every[b]["id"]) for a, b in out])
+
+
+def lights(lay, plan):
+    """The light of all the pictures, in words: a camera can have one of its own."""
+    seen, by_id = {}, {b["id"]: b for b in plan["beats"]}
+    for f in beats.frames(plan, middle=True):
+        beat = by_id[f["beat"]]
+        seen.setdefault(view.lit_by(lay["places"][beat["place"]], beat, f["camera"]), set()).add(f["beat"])
+    if len(seen) == 1:
+        return [f"<p>The light is the same all through: {escape(next(iter(seen)))}.</p>"]
+    return ["<p>The light changes:</p>", '<ul class="ways">' + "".join(
+        f"<li><b>{runs(plan['beats'], them)}</b>: {escape(light)}</li>" for light, them in seen.items()) + "</ul>"]
+
+
 def continuity(lay, plan):
-    """One card per beat: the map with everyone in place, and what each one does, holds and shows."""
-    out, lights = [], {b["light"] for b in plan["beats"]}
-    if len(lights) == 1:
-        out.append(f"<p>The light is the same all through: {escape(lights.pop())}.</p>")
+    """The light, and one card per beat: the map with everyone in place, and what each one does, holds and shows."""
+    out = lights(lay, plan)
     for beat in plan["beats"]:
         same = {}
         for who, now in beat["who"].items():
@@ -138,8 +174,7 @@ def continuity(lay, plan):
         people = [f'<dt>{"".join(map(key, men))}{escape(first_up(listed([m["name"] for m in men])))}</dt><dd>{escape(says)}</dd>'
                   for says, men in same.items()]
         state = ", ".join(f"{k} {v}" for k, v in beat.get("state", {}).items() if v != "none")
-        more = ([f"<dt>Light</dt><dd>{escape(beat['light'])}</dd>"] if lights else []) + (
-            [f"<dt>Also</dt><dd>{escape(state)}</dd>"] if state else [])
+        more = [f"<dt>Also</dt><dd>{escape(state)}</dd>"] if state else []
         out.append(f'<section class="beat"><div>{setmap.svg(lay, plan, beat["place"], beat)}</div><div>'
                    f'<h3>{escape(beat["id"].lstrip("b"))}. {escape(beat["what"])}</h3><dl>{"".join(people + more)}</dl></div></section>')
     return out
@@ -173,9 +208,9 @@ def faces(show, lay, plan, cast):
     return out
 
 
-def verdict(found, fine):
+def verdict(found, fine, lay):
     if not found:
-        return f'<p class="good">{escape(fine)}</p>'
+        return f'<p class="good">{escape(fine + (" An upright cut still shows whoever each picture is about." if lay.get("upright") else ""))}</p>'
     return f'<p class="bad">The checks found {len(found)} thing{"s" if len(found) > 1 else ""} to fix:</p><ul>' + "".join(
         f"<li>{escape(line)}</li>" for line in found) + "</ul>"
 
@@ -214,7 +249,7 @@ def layout_pack(show, ep):
     body = [f"<h1>{escape(title)}</h1>", '<p class="soft">Where everyone is, how big they are and what each camera sees, before '
             "any picture is painted. The pictures here are rough on purpose: cut-outs pasted in place, to scale.</p>", *asked(lay),
             verdict(layout.problems(show, lay, plan, cast), "The automatic checks pass: everyone is placed, in shot, on their own side, "
-                    "the same size on every camera, and nobody vanishes.")]
+                    "the same size on every camera, and nobody vanishes.", lay)]
     where = {b["id"]: b["place"] for b in plan["beats"]}
     for name, place in lay["places"].items():
         first = next((f for f in frames if where[f["beat"]] == name), None)
@@ -228,7 +263,7 @@ def layout_pack(show, ep):
     body += ["<h2>The sizes</h2>", f'<p>{escape(first_up(tall))}, beside {escape(lay["landmark"]["name"])}, {lay["landmark"]["tall"]:g} m. '
              "Every picture is measured against this one.</p>", picture(ep / "layout" / "lineup.jpg", 1280, "everyone side by side"),
              "<h2>The shots, start and end</h2>", *shot_cards(lay, plan, frames, lambda f: layout.picture(ep, f)),
-             *thumbnail(lay, plan, lambda f: layout.picture(ep, f)),
+             *thumbnail(lay, plan, lambda f: layout.picture(ep, f)), *cuts(lay, plan, frames, lambda f: layout.picture(ep, f)),
              "<h2>The faces</h2>", '<p class="soft">Every expression the story needs, drawn before it is needed.</p>',
              '<div class="faces">' + "".join(faces(show, lay, plan, cast)) + "</div>",
              "<h2>The continuity sheet</h2>", '<p class="soft">What must stay the same from one shot to the next.</p>', *continuity(lay, plan)]
@@ -247,9 +282,10 @@ def keyframe_board(show, ep):
     body = [f"<h1>{escape(title)}</h1>", '<p class="soft">The start and end of every shot, in the order you will see them. If the story '
             "doesn't read here, video won't fix it.</p>", *asked(lay),
             verdict(found + takes.colours_of_stills(show, ep), "The automatic checks pass: everyone who should be there is, at the size "
-                    "the lineup gives them, in the colours of their sheet."), by_eye(unsure),
+                    "the lineup gives them, in the colours of their sheet.", lay), by_eye(unsure),
             *shot_cards(lay, plan, beats.frames(plan), lambda f: show / files[(f["shot"], f["which"])]),
-            *thumbnail(lay, plan, lambda f: show / files[(f["shot"], f["which"])])]
+            *thumbnail(lay, plan, lambda f: show / files[(f["shot"], f["which"])]),
+            *cuts(lay, plan, beats.stills(plan), lambda f: show / files[(f["shot"], f["which"])])]
     return page(title, body)
 
 

@@ -94,7 +94,30 @@ what was left was whether a picture sells its moment.
 - **It won't darken a place much.** Asked for the yard as one dark shape against the sun, it painted the sun and still showed every
   colour of the hut. Darkening the finished picture by hand costs nothing.
 - **A rough collage is the best way to ask for a contact.** The figures pasted together at their true sizes, and one request: paint this
-  boy anew, as one whole boy, at the same place and just as small. The grip was right at the first try.
+  boy anew, as one whole boy, at the same place and just as small. The grip was right at the first try, and so was the next one.
+
+From Harsh's third review of that layout (26 Dec), and from putting it right. Both faults had been in it from the first pack.
+
+- **If a Short will be cut from it, look at the cut in the first layout.** The brief asked for the action in the middle third, and nobody
+  had drawn what an upright cut keeps. In eight of seventeen shots, and in the thumbnail, it lost the hero, the threat or a face. The check
+  measures the cut now, in the layout, the stills and the takes, and the page to approve shows every picture cut that way.
+- **For two who are far apart, put one in front of the other.** The camera goes low behind the hero, and the giant stands over him: both
+  fit a tall, narrow picture, and the giant towers in the wide one too.
+- **Hold the beats against the show's bible, not only against the brief.** The brief had the monster burst, and the bible lets nobody die on
+  screen. It stood in the notes as an open question through three packs. Settle it before the beats go out, say how, and ask about it by name.
+- **A grip has two sides.** The lower jaw was right, and the upper one floated behind his head: he looked scooped up. Look at each half of
+  whatever holds somebody, and see it touch.
+- **Right in front of the sun, dark is right for one figure alone.** It fails anywhere else in a sunny yard (above). Leave it a third of its
+  own colours, so that feathers and eyes still show, and let the light round it end above its feet: a pale line there made it float.
+- **Colour the finished picture by hand for another light.** The sky went from orange to blue in the middle of one swallow. One copy of the
+  painted wide view, turned to amber, serves every close view cut from it: no place moves, and it costs nothing.
+- **Let the light turn in a shot, not at a cut.** Then something on screen can cause it, such as a shadow that falls over the hero.
+- **A shadow that tells something needs a shape and a clear edge.** A soft dark patch is only a stain. If the painted roof ends further
+  out than the one on the map, trace its edge, or the light lies there right beside the shadow.
+- **For a new state of someone, send a flat picture of the pose.** The monster set free came out right at the first try: its own sheet, and a
+  flat drawing of the pose with its glow turned gold, "only for the pose, the calm face and the sparks".
+- **After every change to a layout, read the requests again.** The picture before was said to have "the same light", though it had turned.
+  The black sheet still went along with the monster that had become light. And close views without a hut in them said "door shut".
 
 ## Checking pictures by script
 

@@ -12,13 +12,16 @@ Nobody writes it by hand, so that no picture is ever made from words alone. It h
 2. what must look the same: for an end still, the shot's own start still; for a start still, the end still of the shot
    before, when it shows the same moment from another side; for the thumbnail, the film's own still of that moment;
 3. the sheet of everyone in the picture, and the face they make, from their expression sheet, if it is big enough to see;
-4. the shot's "still_refs", and the place's "pictures" (layout.json) when its camera has no picture of it.
+4. the shot's "still_refs", or those of this end of it ({"end": ["cast/grip.jpg"]}), and the place's "pictures" (layout.json) when its
+   camera has no picture of it.
 
 With --rough, the rough frame of a picture stands in for its still until that is picked, for one request or for all of them.
 
 The words come from the beat: what happens (or what the shot "shows" of it, if that is less), the light, the state of things,
 what each one holds, the face they make if it is in the picture, and who has just gone out of sight; and from the map: where the
-sun stands for this camera, and what it does to everyone. What isn't there isn't named, since a model draws whatever is named.
+sun stands for this camera, and what it does to everyone. If the picture before is in another light, the words say so, or the painter
+would take its light from there. What isn't there isn't named, since a model draws whatever is named: a door counts as there when
+this camera sees it on the map.
 Write a beat's "what" so that it stands on its own, with names: a model doesn't know who "he" is.
 A shot adds to them with "still_prompt" for its start and "end_prompt" for its end. In layout.json a person's "called"
 is what prompts call them ("the small blue boy"), when their name makes a model draw somebody else.
@@ -36,6 +39,8 @@ import view  # noqa: E402
 from images import Refused  # noqa: E402
 
 FACE = 0.18  # of the picture's height: anyone smaller has no face to see
+WEIGHT = "Whoever stands on the ground stands firmly on it: the earth, the grass or the water closes round their feet."
+DARK = ", and feet as dark as the ground they stand on"  # with a line of light under them they float
 
 
 def name_of(frame):
@@ -100,52 +105,63 @@ def request(show, ep, name, rough=False):
             notes.append(f"picture {len(pictures)} is {note}")
         return pictures.index(path) + 1
 
-    before, earlier = frames[frames.index(frame) - 1] if frames.index(frame) else None, {}
+    shown, before, earlier = in_sight(show, lay, plan, frame), frames[frames.index(frame) - 1] if frames.index(frame) else None, {}
     if not film:
         before = next((f for f in frames[:-1] if f["beat"] == frame["beat"]), None)
+
+    def alike():  # is the light the same in the picture before: the cameras', and on everyone who is in both
+        eyes = [view.camera(place, f["camera"]) for f in (before, frame)]
+        return all(eyes[0].get(key) == eyes[1].get(key) for key in ("against", "light")) and all(
+            shown[who]["dark"] == earlier[who]["dark"] for who in shown if who in earlier)
     if frame["which"] == "end":
         if not still(before):
             raise Refused(f"{name}: pick the shot's start still first, since the end is made from it")
-        attach(still(before), "how this shot starts, a moment earlier" + (", before the camera moved" if before["camera"] != frame["camera"] else "")
-               + ": the same place, light, clothes and colours")
         earlier = in_sight(show, lay, plan, before)
+        since = [what for what, true in (("the camera moved", view.travel(place, before["camera"], frame["camera"]).startswith("moves")),
+                                         ("the light turned", not alike())) if true]
+        attach(still(before), "how this shot starts, a moment earlier" + (f", before {listed(since)}" if since else "")
+               + (": the same place, light, clothes and colours" if alike() else ": the same place, clothes and dust"))
     elif before and before["beat"] == frame["beat"] and still(before):
-        into_the_sun = [view.camera(place, f["camera"]).get("against", False) for f in (before, frame)]
-        attach(still(before), f"the same moment {'seen from another side' if film else 'in the film'}"
-               + (": the same light, clothes, dust and damage" if into_the_sun[0] == into_the_sun[1]
-                  else " and in another light: take from it only what they do and what they wear"))
         earlier = in_sight(show, lay, plan, before)
-    shown = in_sight(show, lay, plan, frame)
+        attach(still(before), f"the same moment {'seen from another side' if film else 'in the film'}"
+               + (": the same light, clothes, dust and damage" if alike()
+                  else ", in another light: take from it only what they do and what they wear"))
+    camera, people = view.camera(place, frame["camera"]), view.figures(show, lay, plan, frame)
+    feet = {f["who"]: bool(f["ground"]) for f in people if f["stands"] and 0 < f["stands"][0] < 1 and 0 < f["stands"][1] < 1}
     order = [w for w in shot.get("cast", []) if w in shown] + [w for w in shown if w not in shot.get("cast", [])]
     said = []
     for who in order:
         now, face = beat["who"][who], cast[who].get("expressions", {}).get(beat["who"][who].get("face"))
-        attach(show / cast[who]["sheet"], f"the sheet of {called(lay, who)}")
-        words = [f"the {prop} {where}" for prop, where in now.get("props", {}).items()]
-        if shown[who]["dark"]:
-            words = ["only a dark shape against the light, with a bright edge"]
+        attach(show / (shown[who]["sheet"] or cast[who]["sheet"]), f"the sheet of {called(lay, who)}")
+        words, dark = [f"the {prop} {where}" for prop, where in now.get("props", {}).items()], DARK if feet.get(who) else ""
+        if shown[who]["dark"] and not shown[who]["dim"]:
+            words = ["only a dark shape against the light, with a bright edge" + dark]
         elif shown[who]["back"]:
             words.insert(0, "seen from behind")
         elif not view.face_shows(shown[who]):
             words.insert(0, "only the part of them that the first picture shows")
         elif now.get("faces") != "away":
             big = face and shown[who]["box"][3] >= FACE
-            words.insert(0, now["face"] + (f", with exactly the face of picture {attach(show / face, f'the face {called(lay, who)} makes')}" if big else ""))
+            words.insert(0, now["face"] + (
+                f", with exactly the face of picture {attach(show / face, f'the face {called(lay, who)} makes')}" if big else ""))
+        if shown[who]["dim"]:
+            words.insert(0, "dark against the bright sky, because the sun stands right behind: the colours can only just be made out, with a "
+                            "thin bright edge along the head and the back" + dark)
         if words:
             said.append(f"{first_up(called(lay, who))}: {'; '.join(words)}.")
-    for ref in shot.get("still_refs", []):
+    refs = shot.get("still_refs", [])
+    for ref in refs.get(frame["which"], []) if isinstance(refs, dict) else refs:
         attach(show / ref, "another picture of the same things: keep to how they look")
-    camera, people = view.camera(place, frame["camera"]), view.figures(show, lay, plan, frame)
     sun = view.light(place, camera)
-    feet = any(f["stands"] and 0 < f["stands"][0] < 1 and 0 < f["stands"][1] < 1 for f in people)
     shapes = view.seen_effects(view.effects(show, lay, beat), place, camera, people)
     if not camera["picture"]:
         for ref in place.get("pictures", []):
             attach(show / ref, "the real place: the first picture has only plain shapes for it. Take from it what the place looks like, "
                                "never its framing")
-    # to name a thing is to ask for it: so nothing of what isn't there, and of the hidden only those whom the picture before shows
+    # to name a thing is to ask for it: so nothing of what isn't there or in view, and of the hidden only those whom the picture before shows
     hidden = [f"{called(lay, who)} ({now['hidden']})" for who, now in beat["who"].items() if "hidden" in now and who in earlier]
-    state = ", ".join(f"{thing} {how}" for thing, how in beat.get("state", {}).items() if how != "none")
+    state = ", ".join(f"{thing} {how}" for thing, how in beat.get("state", {}).items()
+                      if how != "none" and view.shows_thing(camera, place, thing))
     extra = shot.get("end_prompt" if frame["which"] == "end" else "still_prompt", "")
     prompt = " ".join(filter(None, [
         "One single full-frame picture, not a reference sheet. The first attached picture is a rough layout made of cut-outs: keep "
@@ -153,7 +169,9 @@ def request(show, ep, name, rough=False):
         f"everyone stands in the same air and the same light as the place around them{'' if sun else ', with soft shadows where they stand'}."
         + (f" The coloured shapes in it stand for {listed(shapes)}: paint the real thing." if shapes else ""),
         renamed(f"The moment: {beats.says(shot, frame['which'], beat)} {extra.strip()}".strip(), lay),
-        f"The light: {beat['light'].strip()}.", view.lit(sun, feet, camera.get("against")), f"The state of things: {state}." if state else "",
+        f"The light: {view.lit_by(place, beat, frame['camera'])}.", view.lit(sun, bool(feet), camera.get("against")),
+        WEIGHT if any(feet.values()) else "",
+        f"The state of things: {state}." if state else "",
         *said,
         f"In the picture: {listed(called(lay, w) for w in order)}, and nobody else"
         + (f". Out of sight, so not in the picture at all: {listed(hidden)}." if hidden else "."),

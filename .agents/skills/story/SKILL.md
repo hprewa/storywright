@@ -46,7 +46,8 @@ in the show's repo under `episodes/NN-slug/`.
 
 - The first 5 seconds must hook: a strong picture or a question, never a slow title.
 - Keep to the show's bible. If a story needs something new (a character, a place), add it to the
-  bible first and say so to Harsh.
+  bible first and say so to Harsh. Where a brief and the bible differ, such as on who may die, settle it before the
+  beats go out, and ask about it by name.
 - Stories drawn from tradition or scripture stay respectful and close to the source; when
   tellings differ, say which one this follows.
 - **Everyone reacts to what is happening.** In a beat where someone is in danger, nobody smiles, stands idle or looks away. The

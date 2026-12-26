@@ -53,7 +53,9 @@ longer holds. The tools that spend money refuse to run ahead of a gate.
 - **What the checks see.** That the cuts don't come at an even beat; that everyone is placed, on their own side, in the
   picture and as big as the lineup says; that nobody vanishes, and every contact is on a picture; that nobody far off seems
   to touch someone near, that a pose holds what its beat says, and that the words of a picture name nobody who isn't in it;
-  that a picture against the light is dark all over, with the sun in it, and that the thumbnail shows the hero's face, big;
+  that a picture against the light is dark all over, with the sun in it, that the light doesn't jump at a cut inside one place, and
+  that the thumbnail shows the hero's face, big; that an upright cut from the middle of the film, if one will be made, keeps whoever
+  each picture is about, and in every shot of a fight both faces and the threat, in the layout, the stills and the takes;
   that sizes, colours and marks hold in stills and takes; that a take still moves where it is cut, and nothing in it melts;
   that every cut can be seen, and the sound doesn't jump by 3 dB at any.
 - **What they don't see.** Whether the acting is right, a foot slides, a move looks real, or a stranger can follow the story.
