@@ -94,7 +94,8 @@ def shot_cards(lay, plan, frames, file_of, waits=()):
             rough = "<b>Not painted yet: this is its rough frame.</b> " if (f["shot"], f["which"]) in waits else ""
             figures.append(f'<figure>{picture(file_of(f), alt=what)}<figcaption><b>{first_up(f["which"])}</b> '
                            f'{rough}{escape(what)}{star}</figcaption></figure>')
-        moves = shot.get("camera_move") or view.travel(lay["places"][by_id[mine[0]["beat"]]["place"]], mine[0]["camera"], mine[-1]["camera"])
+        moves = shot.get("camera_move") or view.travel(*(lay["places"][by_id[mine[0]["beat"]]["place"]], mine[0]["camera"], mine[-1]["camera"]),
+                                                          into=lay["places"][by_id[mine[-1]["beat"]]["place"]])
         out.append(f'<section class="shot"><h3>{n}. {escape(shot["picture"])}</h3><div class="soft">{escape(shot["id"])} · '
                    f'{shot["seconds"]:g} s{" · the camera " + escape(moves) if moves else ""}</div>'
                    f'<div class="pair{" two" if len(mine) > 1 else ""}">{"".join(figures)}</div></section>')

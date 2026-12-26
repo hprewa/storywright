@@ -167,7 +167,8 @@ def between(show, ep, plan, shot, takes):
     moved = [f"{keyframes.listed(keyframes.called(lay, w) for w in them)} {'is' if len(them) == 1 else 'are'} {way}" for way, them in ways.items()]
     way = " ".join(filter(None, [beats.says(shot, beats.on_the_way(n), b) for n, b in enumerate(middle, 1)] + [shot.get("video_prompt", "").strip()]))
     moves = shot.get("camera_move", "").strip() or view.travel(lay["places"][first["place"]], frames[0]["camera"],
-                                                                         frames[-1]["camera"] if len(frames) > 1 else beats.camera(shot, -1))
+                                                                         frames[-1]["camera"] if len(frames) > 1 else beats.camera(shot, -1),
+                                                                         into=lay["places"][last["place"]])
     if moves.startswith("moves slowly") and not shot.get("camera_move"):
         moves += " all the way through, from what the first picture shows to what the last one shows"
     words = " ".join(filter(None, [

@@ -86,6 +86,12 @@ class Films(unittest.TestCase):
     def test_a_cut_nobody_can_see_is_found(self):
         self.assertIn("s02: the picture hardly changes at the cut to it, at 1.50 s", self.check("same picture")["cuts"][0])
 
+    def test_a_continuous_join_is_not_seen(self):
+        """No cut there is right. One that shows is a fault, and a picture that is seen to go on is none."""
+        joined = {"continuous": "smoke fills the picture"}
+        self.assertEqual(self.check("same picture", **joined)["cuts"], [])
+        self.assertEqual(self.check("right", **joined)["cuts"], ["s02: the join to it is meant to be continuous, but a cut shows at 1.50 s"])
+
     def test_a_cut_the_plan_does_not_have_is_found(self):
         found = self.check("cut inside")["cuts"]
         self.assertEqual(len(found), 1, found)

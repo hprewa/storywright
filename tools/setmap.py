@@ -126,7 +126,7 @@ class Map:
             self.out.append(f'<line x1="{x0:.2f}" y1="{y0:.2f}" x2="{x1:.2f}" y2="{y1:.2f}" stroke="#4a2c17" stroke-width=".4"/>')
             return [(a + b) / 2 for a, b in zip(thing["from"], thing["to"])]
         points = thing.get("base") or thing["shape"]
-        fill = {"flat": "#9cc5d0", "box": "#a59a86", "house": "#c39a63"}[kind]
+        fill = {"flat": thing.get("colour", "#9cc5d0"), "box": "#a59a86", "house": "#c39a63"}[kind]
         self.out.append('<polygon points="' + " ".join(f"{x:.2f},{y:.2f}" for x, y in map(self.at, points))
                         + f'" fill="{fill}" stroke="{INK}" stroke-width=".06" stroke-opacity=".5"/>')
         inside = [p for p in points if self.left <= p[0] <= self.right and self.near <= p[1] <= self.far] or points
