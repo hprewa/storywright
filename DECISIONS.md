@@ -271,3 +271,14 @@ Append-only, newest at the bottom.
   half as far again. Asked this way, it has kept every frame since.
 - 2026-12-26: Whoever stands dark before the sun goes into a request without their sheet and without their face. Why: a sheet is painted in
   daylight, and the painter took the light along with the colours, twice. Their outline is in the rough frame, and dark it stays.
+- 2026-12-26: In a finished still, whoever's colour is wrong or proves nothing gets a second look: does their outline run exactly where the
+  layout has it, and nowhere else as well? Then size and place are right. Why: amber light, a blue glow and a gold dome made the colour check
+  call people too big, too small or misplaced in 6 of the first 32 stills, and all of them were right. An approval can't be recorded while
+  a check fails, so a check that cries wolf stops the work. In 24 pictures that were framed another way, the outlines cleared nobody.
+- 2026-12-26: Someone who is hidden only "shows" where their colour is solid. Why: the leaves of a tree had the colour of a girl's skirt. Of a
+  real person at least a third of the colour lies in patches that it fills, of those leaves a tenth.
+- 2026-12-26: The hue of a nearly grey colour counts for less. Why: amber light turned dark violet feathers by 28 degrees and more, which is about
+  6 steps of 255 in any channel, and nobody sees that. Teal or brown feathers are still found, and strong colours are judged as before.
+- 2026-12-26: The keyframe board can be made while a picture still waits for its approval: its rough frame stands there, and says so. Why: the
+  finished ones can be looked at in the order of the film right away. The gate stays shut until every still is there; a still that is only
+  missing still stops the board.

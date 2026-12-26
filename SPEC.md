@@ -137,7 +137,8 @@ Each part has "done when" criteria. "Looks fine" does not move it forward.
   and pictures (`sheet_prompt`, `sheet_refs`), and a place that shots must match can have a sheet too.
 - By hand, `tools/cards.py --sheets` writes a card for every sheet the episode still needs.
 - Every face and pose the beats name is drawn on a sheet before a picture needs it. No model is asked to invent one.
-- Each character has a key colour, by which `tools/scale.py` measures them, or a note that says why they can't have one.
+- Each character has a key colour, by which `tools/scale.py` measures them, or a note that says why they can't have one. In a finished
+  still, an outline that runs exactly where the layout has it settles their size and place, whatever the light does to the colour.
 - **Done when:** Harsh approves every sheet the first episode needs, and the check finds every
   cast member a shot names.
 
