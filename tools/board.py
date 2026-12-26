@@ -29,6 +29,7 @@ import keyframes  # noqa: E402
 import layout  # noqa: E402
 import scale  # noqa: E402
 import setmap  # noqa: E402
+import stage  # noqa: E402
 import takes  # noqa: E402
 import view  # noqa: E402
 from images import Refused  # noqa: E402
@@ -74,8 +75,8 @@ def first_up(words):
     return words[:1].upper() + words[1:]
 
 
-def shot_cards(lay, plan, frames, file_of):
-    """The board: each shot with its pictures, how its camera moves, and how it joins the one before."""
+def shot_cards(lay, plan, frames, file_of, waits=()):
+    """The board: each shot with its pictures, how its camera moves, and how it joins the one before. Those that wait are rough still."""
     by_id, out, last = {b["id"]: b for b in plan["beats"]}, [], None
     for n, shot in enumerate([s for s in plan["shots"] if s.get("beats")], 1):
         mine = [f for f in frames if f["shot"] == shot["id"]]
@@ -90,8 +91,9 @@ def shot_cards(lay, plan, frames, file_of):
         for f in mine:
             what = beats.says(shot, f["which"], by_id[f["beat"]])
             star = " <b>This picture is the thumbnail.</b>" if plan.get("thumbnail") == keyframes.name_of(f) else ""
+            rough = "<b>Not painted yet: this is its rough frame.</b> " if (f["shot"], f["which"]) in waits else ""
             figures.append(f'<figure>{picture(file_of(f), alt=what)}<figcaption><b>{first_up(f["which"])}</b> '
-                           f'{escape(what)}{star}</figcaption></figure>')
+                           f'{rough}{escape(what)}{star}</figcaption></figure>')
         moves = shot.get("camera_move") or view.travel(*(lay["places"][by_id[mine[0]["beat"]]["place"]], mine[0]["camera"], mine[-1]["camera"]),
                                                           into=lay["places"][by_id[mine[-1]["beat"]]["place"]])
         out.append(f'<section class="shot"><h3>{n}. {escape(shot["picture"])}</h3><div class="soft">{escape(shot["id"])} · '
@@ -112,11 +114,12 @@ def thumbnail(lay, plan, file_of):
             '</figcaption></figure></section>']
 
 
-def cuts(lay, plan, frames, file_of):
+def cuts(lay, plan, frames, file_of, waits=()):
     """What an upright cut (a Short) from their middle keeps of the pictures, side by side, if one will be made."""
     if not lay.get("upright"):
         return []
-    called = [first_up(layout.called(f["shot"])) if f["shot"] == beats.THUMBNAIL else f"{f['shot']} {f['which']}" for f in frames]
+    called = [(first_up(layout.called(f["shot"])) if f["shot"] == beats.THUMBNAIL else f"{f['shot']} {f['which']}")
+              + (", rough" if (f["shot"], f["which"]) in waits else "") for f in frames]
     return ["<h2>As a Short, 9:16</h2>", '<p class="soft">The middle of every picture, as an upright cut keeps it.</p>',
             '<div class="cuts">' + "".join(
                 f"<figure>{picture(file_of(f), 270, name, upright=True)}<figcaption>{escape(name)}</figcaption></figure>"
@@ -272,23 +275,41 @@ def layout_pack(show, ep):
     return page(title, body)
 
 
+def waiting(show, ep, frames, files):
+    """{(shot, which): why} for the pictures that can't be painted yet: the ones that were left open when the rest was approved, and an end
+    whose start waits, because it is made from that."""
+    left, out = stage.still_open(show, ep), {}
+    for f in frames:
+        why = left.get(keyframes.name_of(f)) or (out.get((f["shot"], "start")) if f["which"] == "end" else None)
+        if why and not files[f["shot"], f["which"]]:
+            out[f["shot"], f["which"]] = why
+    return out
+
+
 def keyframe_board(show, ep):
     show, ep = Path(show), Path(ep)
     lay, plan, _ = layout.opened(show, ep)
-    picks = images.load_takes(ep)
-    files = {(f["shot"], f["which"]): images.keyframe(picks, f) for f in beats.stills(plan)}
-    missing = [f"{shot} {which}" for (shot, which), file in files.items() if not file or not (show / file).is_file()]
+    picks, frames = images.load_takes(ep), beats.stills(plan)
+    files = {(f["shot"], f["which"]): images.keyframe(picks, f) for f in frames}
+    waits = waiting(show, ep, frames, files)
+    missing = [f"{shot} {which}" for (shot, which), file in files.items()
+               if (shot, which) not in waits and (not file or not (show / file).is_file())]
     if missing:
         raise Refused(f"no picked still yet for: {', '.join(missing)}")
-    files = {(f["shot"], f["which"]): grade.shown(show, f, files[(f["shot"], f["which"])]) for f in beats.stills(plan)}
-    title, (found, unsure) = f"{plan['title']}: the keyframes", scale.seen(show, ep)
+    files = {at: grade.shown(show, f, files[at] or layout.picture(ep, f).resolve().relative_to(show.resolve()))
+             for f in frames for at in [(f["shot"], f["which"])]}
+    file_of, title, (found, unsure) = lambda f: files[f["shot"], f["which"]], f"{plan['title']}: the keyframes", scale.seen(show, ep)
+    names = [f"{shot} {which}" for shot, which in waits]
+    found = [line for line in found if line not in {f"{name}: no picked still yet" for name in names}] + takes.colours_of_stills(show, ep)
+    they = ("picture is", "its rough frame stands in for it") if len(names) == 1 else ("pictures are", "their rough frames stand in for them")
+    rough = [f"<p>{len(names)} {they[0]} not painted yet, so {they[1]}: {escape(listed(names))}. {escape(next(iter(waits.values())))}.</p>"
+             ] if names else []
     body = [f"<h1>{escape(title)}</h1>", '<p class="soft">The start and end of every shot, in the order you will see them. If the story '
             "doesn't read here, video won't fix it.</p>", *asked(lay),
-            verdict(found + takes.colours_of_stills(show, ep), "The automatic checks pass: everyone who should be there is, at the size "
+            verdict(found, "The automatic checks pass: everyone who should be there is, at the size "
                     "the lineup gives them, in the colours of their sheet.", lay), by_eye(unsure),
-            *shot_cards(lay, plan, beats.frames(plan), lambda f: files[(f["shot"], f["which"])]),
-            *thumbnail(lay, plan, lambda f: files[(f["shot"], f["which"])]),
-            *cuts(lay, plan, beats.stills(plan), lambda f: files[(f["shot"], f["which"])])]
+            *rough, *shot_cards(lay, plan, beats.frames(plan), file_of, waits), *thumbnail(lay, plan, file_of),
+            *cuts(lay, plan, frames, file_of, waits)]
     return page(title, body)
 
 

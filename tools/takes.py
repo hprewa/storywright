@@ -43,6 +43,7 @@ LEAD = 1.0  # seconds filmed before the beat and after it; the last of them is n
 FPS, WIDE, HIGH, ACROSS, DOWN = 24, 640, 360, 32, 18  # how the smear check looks: 32 by 18 parts of the picture
 THEIRS, FINE, LOST, PARTS, FRAMES = 0.3, 4, 0.5, 5, 3  # a part is theirs; has detail; has lost it; so many parts, so long
 HUE, SATURATION, VALUE = 14, 0.16, 0.18  # how far someone's colours may drift in a take: degrees, and shares
+GREYISH = 0.3  # below this saturation a colour is nearly grey: any light turns its hue, and hardly anyone sees it, so the hue counts for less
 LIGHT = 1.8  # a scene's light changes a sheet's colours, so a still may be this many times further off
 STEP, MARK = 4, 12  # looks at the colours each second; points of a mark's colour that are more than noise
 
@@ -210,7 +211,8 @@ def inside(mask, box):
 
 def drift(now, then, times=1):
     """What has changed between two of someone's colours, in words, or None."""
-    turn = abs((now[0] - then[0] + 180) % 360 - 180) * min(now[1], then[1]) / max(now[1], then[1], 0.01)
+    faint = min(now[1], then[1])
+    turn = abs((now[0] - then[0] + 180) % 360 - 180) * faint / max(now[1], then[1], 0.01) * min(1, faint / GREYISH)
     if turn > HUE * times:
         return f"another colour ({now[0]:.0f} degrees, not {then[0]:.0f})"
     for k, name, most in ((1, ("paler", "stronger"), SATURATION), (2, ("darker", "lighter"), VALUE)):

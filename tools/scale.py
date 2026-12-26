@@ -23,6 +23,10 @@ those who should be in the picture are looked for. Flagged:
 - whoever a picture is about, outside the upright cut from its middle, or on the way out of it for more than a blink of a take, if the
   layout says that such a cut will be made ("upright").
 
+In a still, whoever's outline runs exactly where the layout has it is as big as they should be and stands where they should, whatever
+light or magic does to their colours: only the others are measured by colour. A painter who was asked to finish the rough frame
+keeps nearly every outline to the point, and in a picture framed another way none of them fits.
+
 A size is a height, and the square root of an area: a crouch changes the one and a turn the other, so only
 someone who is wrong in both is flagged. A beat's effects are left out too: a blue beam isn't a part of the blue boy, nor
 are the feathers the giant left behind the giant. Whoever stands in a dome or a shadow takes on its colour, whoever is only a
@@ -37,7 +41,9 @@ import colorsys
 import functools
 import json
 import math
+import operator
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -60,7 +66,11 @@ GONE = 3  # looks in a row without someone: more than a blink
 STAYS = 0.7  # of the width of whoever a picture is about: as much has to stay in an upright cut from its middle
 SPECK = 0.4  # of someone's size: once they are out of sight, as little of their colour is something else, or the last of them behind a door
 COVER = 0.1  # of someone's own colour: as much of someone else's right beside it may hide a part of them
+SOLID = 0.25  # of someone's colour, in patches that it fills: what has less is a tree's leaves, or a pattern
 VEIL = 0.15  # of someone, under a dome or a shadow: from there on their colour proves nothing
+SIZES, SHIFTS = [math.exp(k / 20) for k in range(-10, 11)], range(-24, 25, 4)  # where else an outline is tried: how big, how many points aside
+FITS, CLEARLY = 0.35, 1.1  # how much of an outline has to run along an edge of the still, and how much better there than at another size
+FAINT = 40  # how strong a line has to be, of 255, to count in full: a flat drawing has few lines, and the bands in its sky are none
 STEP, CODE = 12, 20  # looks at a take each second; how far apart the people's codes are
 
 
@@ -149,9 +159,10 @@ def grown(plane, by=3):
 
 
 def sized(plane, without=0):
-    """The biggest thing on a plane: {"tall", "wide", "x", "y", "root"} in shares of the picture, or None.
+    """The biggest thing on a plane: {"tall", "wide", "x", "y", "root"} in shares of the picture, and how "solid" it is, or None.
 
-    Pieces that stand over one another count as one, since a belt or a skirt may cut someone in two."""
+    Pieces that stand over one another count as one, since a belt or a skirt may cut someone in two. Something solid fills most of
+    the cells it is in; the leaves of a tree are as many points, but specks."""
     if without:
         n = int.from_bytes(plane, "big")
         plane = (n & ~without).to_bytes(len(plane), "big") if n & without else plane
@@ -196,8 +207,9 @@ def sized(plane, without=0):
     rows = [r for r in range(main[1] * CELL, min(HIGH, (main[3] + 1) * CELL)) if plane.count(255, r * WIDE + x0, r * WIDE + x1) > 1]
     if not rows:
         return None
-    return {"tall": (rows[-1] - rows[0] + 1) / HIGH, "wide": (x1 - x0) / WIDE, "x": (x0 + x1) / 2 / WIDE,
-            "y": (rows[0] + rows[-1]) / 2 / HIGH, "root": math.sqrt(main[4] / WIDE / HIGH)}
+    its = [n for (x, y), n in full.items() if main[0] <= x <= main[2] and main[1] <= y <= main[3]]
+    return {"tall": (rows[-1] - rows[0] + 1) / HIGH, "wide": (x1 - x0) / WIDE, "x": (x0 + x1) / 2 / WIDE, "y": (rows[0] + rows[-1]) / 2 / HIGH,
+            "root": math.sqrt(main[4] / WIDE / HIGH), "solid": sum(n for n in its if 2 * n >= CELL * CELL) / sum(its)}
 
 
 def times(now, then):
@@ -299,6 +311,69 @@ def expected(show, lay, plan, frame, people, masks, **cut):
     return out
 
 
+def drawn_lines(picture):
+    """How strong a line runs through each point of a picture: bytes, 0 for none and 255 for one as strong as the strongest there."""
+    run = subprocess.run(["ffmpeg", "-v", "error", "-i", str(picture), "-frames:v", "1", "-filter_complex",
+                          f"scale={WIDE}:{HIGH}:flags=area,format=gbrp,gblur=sigma=1,sobel=scale=0.25,extractplanes=r+g+b[r][g][b];"
+                          "[r][g]blend=all_mode=lighten[rg];[rg][b]blend=all_mode=lighten", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                         capture_output=True)
+    if run.returncode or len(run.stdout) != WIDE * HIGH:
+        raise Refused(f"can't look for the lines in {picture}: {run.stderr.decode()[-300:]}")
+    left, strong = 0.03 * WIDE * HIGH, 255
+    while strong > FAINT and left > 0:
+        left -= run.stdout.count(strong)
+        strong -= 1
+    return run.stdout.translate(bytes(min(255, v * 255 // strong) for v in range(256)))
+
+
+def outline(picture):
+    """The points along the edge of someone who was drawn alone on grey (`view.alone`), but for those on the edge of the picture."""
+    run = subprocess.run(["ffmpeg", "-v", "error", "-i", str(picture), "-frames:v", "1", "-vf", f"scale={WIDE}:{HIGH}:flags=area,format=gbrp,"
+                          "lutrgb=r='abs(val-128)':g='abs(val-128)':b='abs(val-128)',format=gray,lut='if(gt(val,9),255,0)'",
+                          "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True)
+    if run.returncode or len(run.stdout) != WIDE * HIGH:
+        raise Refused(f"can't find the outline in {picture}: {run.stderr.decode()[-300:]}")
+    n = int.from_bytes(run.stdout, "big")
+    edge = ((n ^ n >> 8) | (n ^ n >> 8 * WIDE)).to_bytes(WIDE * HIGH + 1, "big")[-WIDE * HIGH:]
+    points = [(i % WIDE, i // WIDE) for found in re.finditer(rb"\xff+", edge) for i in range(*found.span())]
+    points = [(x, y) for x, y in points if 3 < x < WIDE - 4 and 3 < y < HIGH - 4]
+    return points[::max(1, len(points) // 900)]
+
+
+def fits(lines, points):
+    """Does an outline run along the lines of a picture just where it is, and nowhere else as well, at whatever size?"""
+    if len(points) < LEAST:
+        return False
+    (left, right), (top, bottom) = ((min(v), max(v)) for v in zip(*points))
+    x0, y0, room, at = (left + right) / 2, (top + bottom) / 2, WIDE * (max(SHIFTS) + 1), {}
+    field = memoryview(bytes(room) + lines + bytes(room))
+    for size in SIZES:
+        there = [(round(x0 + (x - x0) * size), round(y0 + (y - y0) * size)) for x, y in points]
+        there = [y * WIDE + x for x, y in there if 0 <= x < WIDE and 0 <= y < HIGH]
+        if len(there) < 0.6 * len(points):
+            continue  # most of it would be out of the picture
+        pick = operator.itemgetter(*there)
+        for dy in SHIFTS:
+            for dx in SHIFTS:
+                at[size, dx, dy] = sum(pick(field[room + dy * WIDE + dx:])) / 255 / len(there)
+    size, dx, dy = best = max(at, key=at.get)
+    other = max(v for (s, _, _), v in at.items() if abs(math.log(s / size)) > 0.12)
+    return abs(math.log(size)) < 0.06 and max(abs(dx), abs(dy)) <= 8 and at[best] >= max(FITS, CLEARLY * other)
+
+
+def in_place(show, lay, plan, frame, file):
+    """Who stands in a still exactly as the layout has them, by their outlines: the same size, at the same spot, in the same pose."""
+    beat, lines, out = next(b for b in plan["beats"] if b["id"] == frame["beat"]), drawn_lines(Path(show) / file), set()
+    here = [f["who"] for f in view.figures(show, lay, plan, frame) if view.seen(show, f) > 0]
+    with tempfile.TemporaryDirectory() as tmp:
+        for lead in dict.fromkeys(beat["who"][who].get("with", who) for who in here):
+            drawn = Path(tmp) / f"{lead}.png"
+            view.alone(show, lay, plan, frame, lead, drawn)
+            if fits(lines, outline(drawn)):
+                out |= {who for who in here if beat["who"][who].get("with", who) == lead}
+    return out
+
+
 def stays(box):
     """How much of someone who was measured is in an upright cut from the middle of the picture. Of someone broader than it, all or nothing."""
     (first, last), left = view.MIDDLE, box["x"] - box["wide"] / 2
@@ -317,9 +392,15 @@ def leaves(looks, called, sid, step=STEP):
     return []
 
 
-def in_one(show, lay, plan, cast, frame, file):
-    """(what is wrong with one still against the layout it was made from, who can't be measured in it), as lines of text."""
-    out, unsure, name, doubt, judge = [], [], f"{frame['shot']} {frame['which']}", doubtful(show, lay, plan, frame), {}
+def is_someone(now):
+    """Is as much of their colour as was found a person, or just the leaves of a tree? A person in front of the tree counts by themselves."""
+    return now["root"] > 0.03 and (now["solid"] >= SOLID or now["root"] * math.sqrt(now["solid"]) > 0.03)
+
+
+def in_one(show, lay, plan, cast, frame, file, outlines=False):
+    """(what is wrong with one still against the layout it was made from, who can't be measured in it), as lines of text.
+    With `outlines`, whoever's colour is wrong or proves nothing gets a second look, at where their outline runs (`in_place`)."""
+    out, unsure, name, doubt = [], [], f"{frame['shot']} {frame['which']}", doubtful(show, lay, plan, frame)  # both: [(who, a line of text)]
     beat = next(b for b in plan["beats"] if b["id"] == frame["beat"])
     people, plate = keys(cast, set(beat["who"])), bool(view.camera(lay["places"][beat["place"]], frame["camera"])["picture"])
     if not people:
@@ -330,22 +411,28 @@ def in_one(show, lay, plan, cast, frame, file):
     for who in people:
         called, now, then = lay["people"][who]["name"], found[who], meant[who]
         if who in doubt:
-            judge.setdefault(doubt[who], []).append(called)
             continue
         if who in shown and not then:
-            unsure.append(f"{name}: too little of {called}'s colour shows there to measure them")
+            unsure.append((who, f"{name}: too little of {called}'s colour shows there to measure them"))
         if then and not now:
-            out.append(f"{name}: {called} is not in the picture, and nothing says they are hidden")
-        elif now and "hidden" in beat["who"][who] and now["root"] > 0.03 and plate:
-            out.append(f"{name}: {called} shows, but {beat['id']} says they are hidden: {beat['who'][who]['hidden']}")
+            out.append((who, f"{name}: {called} is not in the picture, and nothing says they are hidden"))
+        elif now and "hidden" in beat["who"][who] and is_someone(now) and plate:
+            out.append((who, f"{name}: {called} shows, but {beat['id']} says they are hidden: {beat['who'][who]['hidden']}"))
         elif now and then:
             if off(times(now, then)):
-                out.append(f"{name}: {called} is {says(times(now, then))} the size the lineup gives them there")
+                out.append((who, f"{name}: {called} is {says(times(now, then))} the size the lineup gives them there"))
             if abs(now["x"] - then["x"]) > ASIDE + then["wide"] / 4:
-                out.append(f"{name}: {called} stands {'right' if now['x'] > then['x'] else 'left'} of where the layout puts them")
+                out.append((who, f"{name}: {called} stands {'right' if now['x'] > then['x'] else 'left'} of where the layout puts them"))
             if who == lead and lay.get("upright") and stays(now) < STAYS:
-                out.append(f"{name}: {layout.cut_off(stays(now), called)}: they belong nearer the middle of the picture")
-    return out, unsure + [f"{name}: {', '.join(them)}: {why}, so judge them by eye" for why, them in judge.items()]
+                out.append((who, f"{name}: {layout.cut_off(stays(now), called)}: they belong nearer the middle of the picture"))
+    judge = [who for who in people if who in doubt]
+    fine = in_place(show, lay, plan, frame, file) if outlines and (out or unsure or judge) else set()
+    eyes = {}
+    for who in judge:
+        if who not in fine:
+            eyes.setdefault(doubt[who], []).append(lay["people"][who]["name"])
+    out, unsure = ([line for who, line in lines if who not in fine] for lines in (out, unsure))
+    return out, unsure + [f"{name}: {', '.join(them)}: {why}, so judge them by eye" for why, them in eyes.items()]
 
 
 def blind(lay, cast, here):
@@ -389,7 +476,7 @@ def seen(show, ep):
             jobs.append((show, lay, plan, cast, frame, file))
             table(json.dumps(keys(cast, set(next(b for b in plan["beats"] if b["id"] == frame["beat"])["who"]))))  # once, for all below
     with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
-        for wrong, eye in pool.map(in_one, *zip(*jobs)) if jobs else []:
+        for wrong, eye in pool.map(in_one, *zip(*jobs), [True] * len(jobs)) if jobs else []:
             out += wrong
             unsure += eye
     return out, unsure

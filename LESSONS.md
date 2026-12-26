@@ -341,3 +341,28 @@ From Harsh's fourth review of that layout (26 Dec), which approved all of it but
   the first correction went far too dark. Measure the same thing in both pictures, then look. (25 Dec)
 - **Every take gets a look before it's used.** One file in a batch of twelve was a duplicate, and
   one was the wrong shot.
+- **Ask a painter to finish the rough frame, not to paint a picture after it.** Asked to paint a layout "as one finished
+  picture", the model moved the camera in by half. Asked to finish this frame of a film, told first what stays and then
+  what changes, it kept the place where it was in every still. (26 Dec)
+- **A sheet painted in daylight lightens whoever stands dark before the sun.** Leave it out of the request, and darken by
+  hand what still comes back grey. (26 Dec)
+- **What a rough frame leaves out or covers, the painter makes up:** a second leaf to an open door, another colour for its
+  frame, a foot that hangs over the water. Compare what never changes with the other stills, and put it back from the one
+  that has it right. (26 Dec)
+- **Small figures come back wearing things.** "Bare neck, bare arms and bare wrists" held for the big ones; one that was 200
+  pixels tall got a necklace, and others a band in the hair. Enlarge every figure, hair too, before another still is made
+  from the picture. (26 Dec)
+- **What strikes a see-through shield ends up poking through it.** Draw the shield's rim and light in front of it, and the
+  flash at its tip; a take that starts from a pierced shield would pierce it too. (26 Dec)
+- **A still that keeps its frame can be mended exactly, and for nothing.** The rough frame drawn with and without a person, a
+  shadow or an effect gives the mask. (26 Dec)
+- **Before the board, lay one person from every still side by side, enlarged.** In the order of the film it showed what no
+  single picture did: a flute that was there, then a stub, then red, a mark on a forehead, gold in his hair. (26 Dec)
+- **Light changes everyone's colours, and never their outline.** A check that measures by colour cries wolf in amber light, a
+  blue glow or a gold dome. In a still that kept its rough frame, look at whether the outlines run where the layout has them. (26 Dec)
+- **Look at everyone enlarged again after the last mend.** A mend can leave what a take would copy: a spark laid over an arm
+  read as a thread tied round it, and a patch that was too wide broke the edge of a hand. Cover what is wrong and no more,
+  with what lies right beside it. (26 Dec)
+- **What something hid in a drawing is missing from the cut-out.** A beak had lain over an upper arm; in the rough frame the
+  arm floated beside the chin, and the picture had gone out for approval like that. Look at every cut-out alone and enlarged,
+  and paint in what is missing before it is laid into a frame. (26 Dec)

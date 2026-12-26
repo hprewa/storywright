@@ -24,8 +24,9 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
       and the ending (2026-12-26). In now: a check of the upright cut on the layout, the stills and the takes, every picture shown cut
       that way, a light of its own for a camera, no jump of light at a cut, and poses with a sheet of their own. The fourth pack is
       approved but for one picture (2026-12-26), and an approval can now say so (`--open`)
-- [ ] S.4 The keyframes: skill, `tools/keyframes.py`, the board. Built and tested, and every request of a real episode read
-      before any was paid for (`--rough`); no still made yet
+- [ ] S.4 The keyframes: skill, `tools/keyframes.py`, the board. Built and tested. A real episode's stills are made (2026-12-26),
+      each as an edit of its rough frame, but for three that wait for the approval of one picture. What that needed is in too: requests
+      that say what stays before what changes, and a size check that looks at outlines where the light changes the colours
 - [ ] S.5 The animatic: `tools/animatic.py`. Built and tested, and tried on a real episode's rough frames
 - [ ] S.6 Motion: the shots skill rewritten, takes filmed between two stills, `tools/scale.py` and `tools/takes.py`. Built and
       tested, and tried on the takes of the test that Harsh turned down; no staged take filmed yet
