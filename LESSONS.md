@@ -359,3 +359,6 @@ From Harsh's fourth review of that layout (26 Dec), which approved all of it but
 - **Look at everyone enlarged again after the last mend.** A mend can leave what a take would copy: a spark laid over an arm
   read as a thread tied round it, and a patch that was too wide broke the edge of a hand. Cover what is wrong and no more,
   with what lies right beside it. (26 Dec)
+- **What something hid in a drawing is missing from the cut-out.** A beak had lain over an upper arm; in the rough frame the
+  arm floated beside the chin, and the picture had gone out for approval like that. Look at every cut-out alone and enlarged,
+  and paint in what is missing before it is laid into a frame. (26 Dec)
