@@ -125,6 +125,13 @@ class Parts(unittest.TestCase):
         self.assertIn("darker", takes.drift((10, 0.8, 0.4), (10, 0.8, 0.8)))
         self.assertIn("paler", takes.drift((10, 0.4, 0.8), (10, 0.8, 0.8)))
 
+    def test_the_hue_of_a_faint_colour_swings_with_the_light(self):
+        """Seven degrees more or less of a red coat are seen. Of feathers that are nearly grey, amber light turns 28, and nobody sees it."""
+        sheet, dusk, teal = (256, 0.19, 0.26), (284, 0.19, 0.24), (190, 0.19, 0.24)
+        self.assertIsNone(takes.drift(dusk, sheet, takes.LIGHT))
+        self.assertIn("another colour", takes.drift(teal, sheet, takes.LIGHT))
+        self.assertIn("another colour", takes.drift((284, 0.6, 0.6), (256, 0.6, 0.6), takes.LIGHT))
+
 
 class Stills(unittest.TestCase):
     def test_a_still_keeps_the_colours_and_marks_of_the_sheets(self):
