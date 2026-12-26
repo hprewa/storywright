@@ -30,7 +30,7 @@ CAST = [
      "key": [{"hue": [200, 230], "saturation": [0.4, 1], "value": [0.3, 1]}, {"hue": [48, 60], "saturation": [0.6, 1], "value": [0.6, 1]}],
      "expressions": {"calm": "cast/faces/hero_calm.png", "scared": "cast/faces/hero_scared.png"}},
     {"id": "child", "name": "Child", "sheet": "cast/child.png", "look": "a child in a pink coat",
-     "key": {"hue": [305, 335], "saturation": [0.4, 1], "value": [0.4, 1]},
+     "key": {"hue": [300, 348], "saturation": [0.4, 1], "value": [0.4, 1]},  # towards red: the low sun's edge makes a thin leg warmer
      "expressions": {"scared": "cast/faces/child_scared.png"}},
     {"id": "giant", "name": "Giant", "sheet": "cast/giant.png", "look": "a purple giant with red eyes",
      "key": {"hue": [255, 285], "saturation": [0.25, 1], "value": [0.2, 1]},
@@ -42,7 +42,7 @@ LAYOUT = {
         "hero": {"name": "the hero", "called": "the small blue boy", "tall": 1.2, "colour": "#2f7fd0", "poses": {
             "stand": {"file": "cast/hero.png", "looks": "right"}, "crouch": {"file": "cast/hero_crouch.png", "looks": "right", "tall": 0.6}}},
         "child": {"name": "the child", "tall": 1.0, "colour": "#d04f9a", "poses": {"stand": {"file": "cast/child.png", "looks": "right"}}},
-        "giant": {"name": "the giant", "tall": 6.0, "colour": "#6b45a0", "poses": {
+        "giant": {"name": "the giant", "tall": 6.0, "colour": "#6b45a0", "glows": "#ff1414", "poses": {
             "stand": {"file": "cast/giant.png", "looks": "left", "points": {"hand": [0.1, 0.55]}},
             "bend": {"file": "cast/giant_bend.png", "looks": "left", "tall": 0.75, "points": {"hand": [0.04, 0.92]}}}}},
     "places": {"yard": {
@@ -207,7 +207,7 @@ def film(folder, ep, sid, name="take1", seconds=4.0, stops=99, only=None, people
     plan, lay, _ = fresh()
     first, last = ({f["who"]: f for f in view.figures(folder, lay, plan, frame_of(plan, n))} for n in (sid, f"{sid}_end"))
     eye = view.camera(lay["places"]["yard"], next(s["camera"] for s in plan["shots"] if s["id"] == sid))
-    left, top, share = eye["part"]
+    (left, top, share), turn = eye["part"], view.light(lay["places"]["yard"], eye)["turn"]
     long = next(s["seconds"] for s in plan["shots"] if s["id"] == sid)
     inputs, graph = ["-loop", "1", "-framerate", "24", "-t", seconds, "-i", folder / eye["picture"]], [
         f"[0:v]crop=iw*{share:.5f}:ih*{share:.5f}:iw*{left:.5f}:ih*{top:.5f},scale=640:360,setsar=1,format=rgb24[p0]"]
@@ -217,8 +217,9 @@ def film(folder, ep, sid, name="take1", seconds=4.0, stops=99, only=None, people
         inputs += ["-loop", "1", "-framerate", "24", "-t", seconds, "-i", folder / a["file"]]
         more = (people or {}).get(who_is, "")
         x, y, tall = [(a["box"][i], b["box"][i]) for i in (0, 1, 3)]
-        graph += [f"[{n}:v]format=rgba,scale={round(a['box'][2] * 640)}:{round(a['box'][3] * 360)}:flags=area" + (",hflip" if a["turned"] else "")
-                  + (f",{more}" if more else "") + f"[f{n}]",
+        across, down = round(a["box"][2] * 640), round(a["box"][3] * 360)
+        graph += [f"[{n}:v]format=rgba" + (",hflip" if a["turned"] else "") + view.relit(n, folder / a["file"], 2 * down, turn, glows=a["glows"])
+                  + f",scale={across}:{down}:flags=area" + (f",{more}" if more else "") + f"[f{n}]",
                   f"[p{n - 1}][f{n}]overlay=x='{x[0] * 640:.1f}+{(x[1] - x[0]) * 640:.1f}*{k}':"
                   f"y='{y[0] * 360:.1f}+{(y[1] + tall[1] - tall[0] - y[0]) * 360:.1f}*{k}':format=auto:eval=frame[p{n}]"]
     shake = f"crop=620:348:x='10+9*sin(9*min(t,{stops}))':y='6+5*cos(11*min(t,{stops}))',scale=640:360"

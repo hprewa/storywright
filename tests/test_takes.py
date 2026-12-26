@@ -14,7 +14,7 @@ import images  # noqa: E402
 import staged  # noqa: E402
 import takes  # noqa: E402
 
-PAINT = "drawbox=x=iw*0.3:y=ih*{}:w=iw*0.4:h=ih*{}:color=0x7a52b8:t=fill:enable='{}'"  # the giant's own colour, over a part of it
+PAINT = "drawbox=x=iw*0.3:y=ih*{}:w=iw*0.4:h=ih*{}:color=0x583b84:t=fill:enable='{}'"  # the giant's own colour in the shade, over a part of it
 PLANTED = {  # each with its one fault, in a take of the first shot, of which 1.0 to 2.5 s is used
     "right": {},
     "stops": {"stops": 2.1},
@@ -171,6 +171,18 @@ class Stills(unittest.TestCase):
         with contextlib.redirect_stdout(said):
             takes.main(["takes.py", "check", str(show), str(ep), "s01", file])
         self.assertIn("by eye: s01 start: the child, the giant: in the shadow colours change, so judge them by eye", said.getvalue())
+
+    def test_someone_out_of_the_picture_has_no_colour_in_it(self):
+        """Only the giant's shadow was in a still, and a dark corner of the place was taken for the giant in the wrong colour."""
+        show, ep = staged.show(self)
+        lay = staged.fresh()[1]
+        lay["places"]["yard"]["spots"]["by the gate"] = [14, 11]
+        staged.write(ep, layout=lay)
+        staged.picked(show, ep, lambda name, _, spoilt: spoilt["places"].update(lay["places"]) or True)
+        still = show / "episodes" / "01" / "stills" / "s01_try1.jpg"
+        staged.run("-i", still, "-vf", "drawbox=x=iw*0.8:y=ih*0.5:w=iw*0.1:h=ih*0.3:color=0x281d3e:t=fill", still.with_suffix(".png"))
+        staged.run("-i", still.with_suffix(".png"), still)
+        self.assertEqual([line for line in takes.colours_of_stills(show, ep) if line.startswith("s01 start")], [])
 
     def test_a_mark_too_small_to_see_is_not_missed(self):
         """Far away, or with the head out of the picture, there is no mark to lose."""

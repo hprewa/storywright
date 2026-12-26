@@ -154,19 +154,24 @@ class Map:
         return cx, cy, r
 
     def ways(self, lay, plan, name):
-        """Everyone's way through all the beats of the place, each stop with the beats they spend there."""
+        """Everyone's way through all the beats of the place, each stop with the beats they spend there. A step so short that its
+        dot would lie on the last one is no new stop."""
         marks = []
         for who in sorted(lay["people"], key=lambda w: -lay["people"][w]["tall"]):
-            man, line = lay["people"][who], []
+            man, line, before = lay["people"][who], [], None
             for stop in stops(plan, name, who):
                 if stop["seen"]:
                     p = standing(self.place, stop["beat"])[who]
                     x, y = self.at(p)
-                    line.append((x, y))
-                    marks.append((man, p, numbers(stop["first"], stop["last"])))
+                    if before and math.hypot(x - line[-1][0], y - line[-1][1]) < 0.66 * self.big:
+                        marks[-1][3] = stop["last"]
+                    else:
+                        line.append((x, y))
+                        marks.append([man, p, stop["first"], stop["last"]])
+                before = stop["seen"]
             self.out += [f'<line x1="{a:.2f}" y1="{b:.2f}" x2="{c:.2f}" y2="{d:.2f}" stroke="{man["colour"]}" stroke-width="{self.big * .15:.2f}" '
                          f'stroke-dasharray="{self.big * .5:.2f} {self.big * .35:.2f}"/>' for (a, b), (c, d) in zip(line, line[1:])]
-        spots, said = [(*self.dot(man, p), words) for man, p, words in marks], []
+        spots, said = [(*self.dot(man, p), numbers(first, last)) for man, p, first, last in marks], []
         for x, y, r, words in spots:
             if not any(words == w and math.hypot(x - a, y - b) < 4 * r for a, b, w in said):  # one number for a huddle
                 self.label(x, y, words, 1.0, r)

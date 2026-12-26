@@ -259,6 +259,11 @@ def of_shot(show, ep, sid):
     return shot, ends, plan, lay, cast, scale.keys(cast, {who for b in ends for who in b["who"]}), images.load_takes(ep)
 
 
+def there(show, lay, plan, frame):
+    """Who is in one of the plan's pictures. Of anyone else a picture can hold no more than their colours, in the place itself."""
+    return {f["who"] for f in view.figures(show, lay, plan, frame) if view.seen(show, f) > 0}
+
+
 def checked(show, ep, sid, file):
     """{check: [what is wrong]} for one take of a staged shot."""
     show = Path(show)
@@ -275,7 +280,8 @@ def checked(show, ep, sid, file):
     for frame in frames:
         still = images.keyframe(takes, frame)
         still = show / still if still and (show / still).is_file() else layout.picture(ep, frame)
-        stills += colours(still, people, marks) if still.is_file() else []
+        here, looks = there(show, lay, plan, frame), colours(still, people, marks) if still.is_file() else []
+        stills += [{who: now if who in here else None for who, now in look.items()} for look in looks]
     return {"settle": settle(shot, file, cuts.movement(path), part, length),
             "scale": [f"{sid}: {Path(file).name}:{line.partition(':')[2]}" for line in scale.take(show, ep, sid, file, part)],
             "colour": colour(shot, file, colours(path, people, marks, STEP), stills, known, part),
@@ -313,15 +319,15 @@ def in_still(show, ep, frame, file):
     who_is = next(b for b in plan["beats"] if b["id"] == frame["beat"])["who"]
     people = scale.keys(cast, set(who_is))
     marks, doubt = marks_of(cast, people), scale.doubtful(show, lay, plan, frame)
-    looks = colours(show / file, people, marks)
+    here, looks = there(show, lay, plan, frame), colours(show / file, people, marks)
     for who, now in (looks[0] if looks else {}).items():
-        if not now or "hidden" in who_is[who] or who in doubt:
+        if not now or who not in here or who in doubt:
             continue
         called = f"{frame['shot']} {frame['which']}: {lay['people'][who]['name']}"
         sheet = colours(show / cast[who]["sheet"], {who: people[who]}, {})[0][who]
         said = drift(now["colour"], sheet["colour"], LIGHT) if sheet else None
         out += [f"{called} is {said} on the sheet"] if said else []
-        if now["marks"] and any(f["who"] == who and view.inside(f["box"]) > 0 for f in view.figures(show, lay, plan, frame)):
+        if now["marks"]:
             with tempfile.TemporaryDirectory() as tmp:
                 view.alone(show, lay, plan, frame, who, Path(tmp) / "alone.jpg")
                 meant = colours(Path(tmp) / "alone.jpg", {who: people[who]}, marks_of(cast, [who]))[0][who]

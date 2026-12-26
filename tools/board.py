@@ -3,10 +3,11 @@
     python3 tools/board.py layout SHOW_DIR EPISODE_DIR OUT.html       # the layout pack
     python3 tools/board.py keyframes SHOW_DIR EPISODE_DIR OUT.html    # every start and end still, in order
 
-The layout pack holds the set map, the scale lineup, a rough picture of the start and end of every shot, the continuity
-sheet (who is where in each beat, what they hold, their face, the light and the state of things) and every face the
-story needs. Draw its pictures first (tools/layout.py draw). The keyframe board shows the picked stills (takes.json, under
-picks, stills and ends) in the order the viewer sees them, and says how each shot joins the one before.
+The layout pack holds the set map, the scale lineup, a rough picture of the start and end of every shot (and of the moments
+on the way through a long one), the continuity sheet (who is where in each beat, what they hold, their face, the light and
+the state of things) and every face the story needs. Draw its pictures first (tools/layout.py draw). The keyframe board shows
+the picked stills (takes.json, under picks, stills and ends) in the order the viewer sees them, and says how each shot joins
+the one before.
 
 What only the person can decide goes at the top: "ask" in layout.json, a list of questions. So does "answers": what
 they asked for, and which shot shows it ({"Same size": "shot 11, after he is thrown out"}). The page also says what the
@@ -22,10 +23,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import beats  # noqa: E402
 import images  # noqa: E402
+import keyframes  # noqa: E402
 import layout  # noqa: E402
 import scale  # noqa: E402
 import setmap  # noqa: E402
 import takes  # noqa: E402
+import view  # noqa: E402
 from images import Refused  # noqa: E402
 
 STYLE = """
@@ -67,10 +70,9 @@ def first_up(words):
     return words[:1].upper() + words[1:]
 
 
-def shot_cards(plan, file_of):
-    """The board: each shot with its start and end picture, and how it joins the one before."""
+def shot_cards(lay, plan, frames, file_of):
+    """The board: each shot with its pictures, how its camera moves, and how it joins the one before."""
     by_id, out, last = {b["id"]: b for b in plan["beats"]}, [], None
-    frames = beats.frames(plan)
     for n, shot in enumerate([s for s in plan["shots"] if s.get("beats")], 1):
         mine = [f for f in frames if f["shot"] == shot["id"]]
         kind = shot.get("transition")
@@ -82,11 +84,14 @@ def shot_cards(plan, file_of):
                 + "</p>")
         figures = []
         for f in mine:
-            what = by_id[f["beat"]]["what"]
+            what = beats.says(shot, f["which"], by_id[f["beat"]])
+            star = " <b>This picture is the thumbnail.</b>" if plan.get("thumbnail") == keyframes.name_of(f) else ""
             figures.append(f'<figure>{picture(file_of(f), alt=what)}<figcaption><b>{first_up(f["which"])}</b> '
-                           f'{escape(what)}</figcaption></figure>')
+                           f'{escape(what)}{star}</figcaption></figure>')
+        moves = shot.get("camera_move") or view.travel(lay["places"][by_id[mine[0]["beat"]]["place"]], mine[0]["camera"], mine[-1]["camera"])
         out.append(f'<section class="shot"><h3>{n}. {escape(shot["picture"])}</h3><div class="soft">{escape(shot["id"])} · '
-                   f'{shot["seconds"]:g} s</div><div class="pair{" two" if len(mine) > 1 else ""}">{"".join(figures)}</div></section>')
+                   f'{shot["seconds"]:g} s{" · the camera " + escape(moves) if moves else ""}</div>'
+                   f'<div class="pair{" two" if len(mine) > 1 else ""}">{"".join(figures)}</div></section>')
         last = shot
     return out
 
@@ -190,7 +195,8 @@ def asked(lay):
 def layout_pack(show, ep):
     show, ep = Path(show), Path(ep)
     lay, plan, cast = layout.opened(show, ep)
-    missing = [str(layout.picture(ep, f)) for f in beats.frames(plan) if not layout.picture(ep, f).is_file()]
+    frames = beats.frames(plan, middle=True)
+    missing = [str(layout.picture(ep, f)) for f in frames if not layout.picture(ep, f).is_file()]
     if missing or not (ep / "layout" / "lineup.jpg").is_file():
         raise Refused(f"draw the pictures first (layout.py draw): {', '.join(missing[:3]) or 'no lineup'}")
     title = f"{plan['title']}: the layout"
@@ -198,15 +204,19 @@ def layout_pack(show, ep):
             "any picture is painted. The pictures here are rough on purpose: cut-outs pasted in place, to scale.</p>", *asked(lay),
             verdict(layout.problems(show, lay, plan, cast), "The automatic checks pass: everyone is placed, in shot, on their own side, "
                     "the same size on every camera, and nobody vanishes.")]
+    where = {b["id"]: b["place"] for b in plan["beats"]}
     for name, place in lay["places"].items():
+        first = next((f for f in frames if where[f["beat"]] == name), None)
+        sun = view.lit(view.light(place, view.camera(place, first["camera"]))) if first else ""
         body += [f"<h2>The set map: {escape(place.get('name', name))}</h2>", '<p class="soft">The place from above.</p>',
+                 *([f"<p><b>The light.</b> {escape(sun)}</p>"] if sun else []),
                  setmap.svg(lay, plan, name, people=False), '<h3 class="gap">Where they stand, and how they move</h3>',
                  '<p class="soft">Each number is the beat, or beats, someone spends there. An arrow at the edge: further off.</p>',
                  setmap.svg(lay, plan, name, close="close" in place), f'<ul class="ways">{"".join(journeys(lay, plan, name))}</ul>']
     tall = ", ".join(f"{m['name']} {m['tall']:g} m" for m in sorted(lay["people"].values(), key=lambda m: m["tall"]))
     body += ["<h2>The sizes</h2>", f'<p>{escape(first_up(tall))}, beside {escape(lay["landmark"]["name"])}, {lay["landmark"]["tall"]:g} m. '
              "Every picture is measured against this one.</p>", picture(ep / "layout" / "lineup.jpg", 1280, "everyone side by side"),
-             "<h2>The shots, start and end</h2>", *shot_cards(plan, lambda f: layout.picture(ep, f)),
+             "<h2>The shots, start and end</h2>", *shot_cards(lay, plan, frames, lambda f: layout.picture(ep, f)),
              "<h2>The faces</h2>", '<p class="soft">Every expression the story needs, drawn before it is needed.</p>',
              '<div class="faces">' + "".join(faces(show, lay, plan, cast)) + "</div>",
              "<h2>The continuity sheet</h2>", '<p class="soft">What must stay the same from one shot to the next.</p>', *continuity(lay, plan)]
@@ -226,7 +236,7 @@ def keyframe_board(show, ep):
             "doesn't read here, video won't fix it.</p>", *asked(lay),
             verdict(found + takes.colours_of_stills(show, ep), "The automatic checks pass: everyone who should be there is, at the size "
                     "the lineup gives them, in the colours of their sheet."), by_eye(unsure),
-            *shot_cards(plan, lambda f: show / files[(f["shot"], f["which"])])]
+            *shot_cards(lay, plan, beats.frames(plan), lambda f: show / files[(f["shot"], f["which"])])]
     return page(title, body)
 
 

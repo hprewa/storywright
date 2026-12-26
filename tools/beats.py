@@ -21,8 +21,12 @@
 
 A shot says which beats it runs from and to, and through which camera: "beats": ["b1", "b2"], "camera": "main".
 The first is its start still and the last its end still, so the end still of one shot and the start still of
-the next show the same moment. A close-up may use another drawing of someone: "poses": {"hero": "closer"}, or
-{"hero": ["closer", "closest"]} for its start and its end. Checked:
+the next show the same moment. A long shot may name the moments on the way too: ["b1", "b2", "b3"]. A camera that moves
+is two of them, "camera": ["wide", "closer"]: where it starts and where it ends. A close-up may use another drawing of
+someone: "poses": {"hero": "closer"}, or {"hero": ["closer", "closest"]} for its start and its end. Whoever is only a dark
+shape against the light in a shot is named in "dark": ["giant"]. A picture that has only a part of its beat in it says so in words of
+its own, or whatever the beat names is painted into it: "shows": {"start": "A shadow falls over the hero."}, or "end", or "middle"
+for a moment on the way (then "middle 2"). Checked:
 
 - every shot starts on the beat the one before ended on, unless something covers the change: a transition
   (a flash hides what no model can draw), or "gap", which says what happened in between;
@@ -31,13 +35,16 @@ the next show the same moment. A close-up may use another drawing of someone: "p
 - nobody vanishes: whoever was there in the last beat is still there, or hidden, and was seen going there;
 - a shot has an end still, unless "no_end" says why its ending doesn't matter;
 - a move the models can't do (a somersault, a flip, a tumble, two who grapple) is filmed by a person first
-  ("move"), or "split" says how a cut or a flash hides its middle.
+  ("move"), or "split" says how a cut or a flash hides its middle;
+- the cuts don't come at an even beat: with eight shots or more, one of them is at least twice as long as most.
 """
 
 import re
+import statistics
 
 COVERS = "transition", "gap"
 HEARD = 0.35  # seconds: how far from a contact its sound may be
+MANY, LONG = 8, 2  # from so many shots on, one of them lasts so many times as long as the middle one
 HARD = re.compile(r"\b(somersault\w*|cartwheel\w*|back-?flip\w*|flips?|flipping|tumbl\w+|grappl\w+|wrestl\w+)\b", re.I)
 
 
@@ -52,28 +59,59 @@ def ends(shot):
     return named[0], named[-1]
 
 
+def camera(shot, end):
+    """The name of the camera a shot is seen through at its start (0) or its end (-1)."""
+    named = shot.get("camera")
+    return (named or [None])[end] if isinstance(named, list) else named
+
+
+def seen_through(shot):
+    """Does a shot name its camera, or the two that it moves between?"""
+    named = shot.get("camera")
+    both = named if isinstance(named, list) else [named, named]
+    return len(both) == 2 and all(isinstance(name, str) and name for name in both)
+
+
 def poses(shot, end):
     """The drawings a shot uses in place of the beat's own ({person: pose}), at its start (0) or its end (-1)."""
     return {who: pose if isinstance(pose, str) else pose[end] for who, pose in shot.get("poses", {}).items()}
 
 
-def frames(plan):
+def on_the_way(n):
+    """What the nth picture between the start and the end of a shot is called."""
+    return "middle" if n == 1 else f"middle {n}"
+
+
+def says(shot, which, beat):
+    """One picture of a shot in words: the beat's own, or the shot's, if it "shows" only a part of that beat."""
+    return (shot.get("shows", {}).get(which) or beat["what"]).strip()
+
+
+def picture(shot, which, beat, end):
+    """One picture of a shot, at its start (0) or its end (-1)."""
+    return {"shot": shot["id"], "which": which, "beat": beat, "camera": camera(shot, end), "same": None,
+            "poses": poses(shot, end), "dark": list(shot.get("dark", []))}
+
+
+def frames(plan, middle=False):
     """Every picture the plan needs, in order: its shot, which end of it, its beat and camera, and the picture
-    it repeats, if the shot goes straight on from the last one through the same camera."""
+    it repeats, if the shot goes straight on from the last one through the same camera. With `middle`, the moments on the
+    way too, seen as at the nearer end: a layout draws them for nothing, and nobody pays for a still of them."""
     out, last = [], None
     for shot in plan["shots"]:
-        if not shot.get("beats"):
+        named = shot.get("beats")
+        if not named:
             last = None
             continue
-        first, final = ends(shot)
-        start = {"shot": shot["id"], "which": "start", "beat": first, "camera": shot.get("camera"), "same": None,
-                 "poses": poses(shot, 0)}
-        if last and not any(shot.get(k) for k in COVERS) and (last["beat"], last["camera"]) == (first, start["camera"]):
+        start = picture(shot, "start", named[0], 0)
+        if last and not any(shot.get(k) for k in COVERS) and all(last[k] == start[k] for k in ("beat", "camera", "poses", "dark")):
             start["same"] = last["same"] or (last["shot"], last["which"])
         out.append(start)
         last = None
         if not shot.get("no_end"):
-            last = {**start, "which": "end", "beat": final, "same": None, "poses": poses(shot, -1)}
+            for n, beat in enumerate(named[1:-1] if middle else [], 1):
+                out.append(picture(shot, on_the_way(n), beat, 0 if 2 * n < len(named) - 1 else -1))
+            last = picture(shot, "end", named[-1], -1)
             out.append(last)
     return out
 
@@ -127,11 +165,20 @@ def silent(plan):
             for beat, when in moments.items() if not any(abs(h - w) <= HEARD for h in heard for w in when)]
 
 
+def even(plan):
+    """Do the cuts come at an even beat? One line of text, or none."""
+    lengths = [s["seconds"] for s in plan["shots"] if isinstance(s.get("seconds"), (int, float))]
+    if len(lengths) < MANY or max(lengths) >= LONG * statistics.median(lengths):
+        return []
+    return [f"the {len(lengths)} shots last {min(lengths):g} to {max(lengths):g} s, so the cuts come at an even beat, like a machine's: let one "
+            f"of them run {LONG * statistics.median(lengths):g} s or more"]
+
+
 def problems(plan):
     """Everything wrong with the beats and with how the shots use them, as lines of text."""
     if "beats" not in plan:
         return []
-    out, order = [], [b.get("id") for b in plan["beats"]]
+    out, order = even(plan), [b.get("id") for b in plan["beats"]]
     by_id, cast = {b.get("id"): b for b in plan["beats"]}, {c.get("id") for c in plan["cast"]}
     out += [f"{b}: two beats have this id" for b in dict.fromkeys(order) if order.count(b) > 1]
     for beat in plan["beats"]:
@@ -149,9 +196,12 @@ def problems(plan):
         if shot.get("ambience"):
             out.append(f"{sid}: uses its take's own sound, but in an episode made in stages every sound is built in the sound "
                        "stage: take 'ambience' out, and use 'sounds' and 'beds'")
+        out += [f"{sid}: 'dark' names {who}, who is not in the shot" for who in shot.get("dark", []) if who not in shot.get("cast", [])]
+        out += [f"{sid}: 'shows' has words for '{which}', which is no picture of it" for which in shot.get("shows", {})
+                if which not in ("start", "end", *map(on_the_way, range(1, len(shot.get("beats") or []) - 1)))]
         first, final = ends(shot)
         unknown = [b for b in shot.get("beats") or ["(none named)"] if b not in by_id]
-        if unknown or not shot.get("camera"):
+        if unknown or not seen_through(shot):
             out.append(f"{sid}: needs its beats and a camera" + (f"; there is no beat {unknown[0]}" if unknown else ""))
             last = None
             continue

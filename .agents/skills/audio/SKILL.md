@@ -25,7 +25,7 @@ own sound is not used at all: every take comes with another one, and the film ju
 - **The voices** on top.
 - **Check:** `python3 tools/cuts.py FILM.mp4 EPISODE_DIR` finds every cut where the level jumps by 3 dB or more. Carry a sound
   over the cut, or bring the next one in earlier. If a jump is meant (silence after a slam), say why in the shot's `jump`.
-- **Approved by:** Harsh, on the film with its sound: `tools/stage.py approve ... sound "his words" FILM.mp4`.
+- **Approved by:** Harsh, on the film with its sound: `tools/stage.py approve ... sound "Harsh's words" FILM.mp4`.
 
 ## Routes
 

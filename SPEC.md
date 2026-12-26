@@ -36,13 +36,13 @@ how the shot ends. It decides afresh each time, so people change size, vanish an
 shot is. So an episode is settled in stills first, and moved afterwards.
 
 Every stage ends at a gate: its automatic checks pass, then Harsh approves. `tools/stage.py` keeps the order, runs the checks,
-and records each approval with its date, his words, and a seal of what was approved. If that changes later, the approval no
+and records each approval with its date, Harsh's own words, and a seal of what was approved. If that changes later, the approval no
 longer holds. The tools that spend money refuse to run ahead of a gate.
 
 | Stage | What is made | Checked by | Approved on |
 | --- | --- | --- | --- |
 | 1. beats | the script, and in the plan every moment a picture must show: who is where, facing what, in which pose, with which face, holding what; who is out of sight and where; the light; the state of things | `tools/episode.py check` (`tools/beats.py`) | the script |
-| 2. layout | the place in metres (a map from above, the cameras, everyone's height), a sheet for every face and pose, a rough frame for the start and end of every shot, the continuity sheet | `tools/layout.py check` | the layout pack (`tools/board.py layout`) |
+| 2. layout | the place in metres (a map from above, the cameras, everyone's height), a sheet for every face and pose, a rough frame for the start and end of every shot, to scale and lit from the place's own sun, the continuity sheet | `tools/layout.py check` | the layout pack (`tools/board.py layout`) |
 | 3. keyframes | a painted start still for every shot, and an end still wherever the ending matters, made from the rough frames and the sheets (`tools/keyframes.py`) | `tools/scale.py stills`, `tools/takes.py stills` | the board (`tools/board.py keyframes`) |
 | 4. animatic | the stills in time, with temporary voice, music and effects | `tools/animatic.py` | the film, watched at full speed |
 | 5. motion | two to four takes of every shot, from its start still to its end still | `tools/takes.py` | the picks |
@@ -50,9 +50,11 @@ longer holds. The tools that spend money refuse to run ahead of a gate.
 | 7. sound | one continuous track: a bed, the music, an effect on every contact, the voices | `tools/cuts.py`, `tools/assemble.py` | the cut with its sound |
 | 8. final | the finished film, held against the pass bar of its brief | all of the above, on the finished file | the film |
 
-- **What the checks see.** That everyone is placed, on their own side, in the picture and as big as the lineup says; that
-  nobody vanishes, and every contact is on a picture; that sizes, colours and marks hold in stills and takes; that a take
-  still moves where it is cut, and nothing in it melts; that every cut can be seen, and the sound doesn't jump by 3 dB at any.
+- **What the checks see.** That the cuts don't come at an even beat; that everyone is placed, on their own side, in the
+  picture and as big as the lineup says; that nobody vanishes, and every contact is on a picture; that nobody far off seems
+  to touch someone near, that a pose holds what its beat says, and that the words of a picture name nobody who isn't in it;
+  that sizes, colours and marks hold in stills and takes; that a take still moves where it is cut, and nothing in it melts;
+  that every cut can be seen, and the sound doesn't jump by 3 dB at any.
 - **What they don't see.** Whether the acting is right, a foot slides, a move looks real, or a stranger can follow the story.
   A check that can't measure something says so, and the page to approve lists it.
 - **Contact is always on a picture,** and nobody leaves without a picture that shows where they went.

@@ -21,9 +21,9 @@ file is under picks, moves in takes.json, the take copies that movement:
 
 In an episode made in stages (tools/stage.py) a clip is only ever made between its approved start still and its
 approved end still; a shot whose ending doesn't matter says why in "no_end". The words come from the two beats and the
-motion rules (skills/shots). The shot's own "video_prompt" goes between the beats: what happens on the way, in its order.
-"camera_move" says how the camera moves, if it does. The clip runs a second longer than the shot at each end, because the
-last second, in which a take slows down, is never used.
+motion rules (skills/shots). What happens on the way goes between them: the beats in the middle of a long shot, then its own
+"video_prompt". A camera that moves is told so from the shot's two cameras, or in the words of "camera_move". The clip runs
+a second longer than the shot at each end, because the last second, in which a take slows down, is never used.
 
 Takes are saved as EPISODE_DIR/takes/s01_take1.mp4 and recorded with their resolution and length.
 
@@ -46,6 +46,7 @@ import episode  # noqa: E402
 import images  # noqa: E402
 import layout  # noqa: E402
 import stage  # noqa: E402
+import view  # noqa: E402
 from images import Refused  # noqa: E402
 
 HOST = "generativelanguage.googleapis.com"
@@ -150,7 +151,8 @@ def between(show, ep, plan, shot, takes):
     missing = [keyframes.name_of(f) for f, still in zip(frames, stills) if not still]
     if missing:
         raise Refused(f"{shot['id']}: no approved still for {' and '.join(missing)}")
-    first, last = (next(b for b in plan["beats"] if b["id"] == e) for e in beats.ends(shot))
+    by_id = {b["id"]: b for b in plan["beats"]}
+    (first, last), middle = (by_id[e] for e in beats.ends(shot)), [by_id[b] for b in shot["beats"][1:-1]]
     start, end = (keyframes.in_sight(show, lay, plan, f) for f in (frames[0], frames[-1]))
     turns = [f"{keyframes.called(lay, who)} goes from {now['face']} to {last['who'][who]['face']}" for who, now in first["who"].items()
              if who in start and who in end and keyframes.face_shows(start[who]) and keyframes.face_shows(end[who])
@@ -162,10 +164,14 @@ def between(show, ep, plan, shot, takes):
         elif who not in start:
             ways.setdefault("in the picture too", []).append(who)
     moved = [f"{keyframes.listed(keyframes.called(lay, w) for w in them)} {'is' if len(them) == 1 else 'are'} {way}" for way, them in ways.items()]
+    way = " ".join(filter(None, [beats.says(shot, beats.on_the_way(n), b) for n, b in enumerate(middle, 1)] + [shot.get("video_prompt", "").strip()]))
+    moves = shot.get("camera_move", "").strip() or view.travel(lay["places"][first["place"]], *(beats.camera(shot, end) for end in (0, -1)))
+    if moves.startswith("moves slowly") and not shot.get("camera_move"):
+        moves += " all the way through, from what the first picture shows to what the last one shows"
     words = " ".join(filter(None, [
         "For about the first second they only go on with what they are doing in the first picture.",
-        keyframes.renamed(f"It starts: {first['what'].strip()} " + (f"Then: {shot['video_prompt'].strip()} " if shot.get("video_prompt") else "")
-                          + f"It ends: {last['what'].strip()}", lay),
+        keyframes.renamed(f"It starts: {beats.says(shot, 'start', first)} " + (f"Then: {way} " if way else "")
+                          + f"It ends: {beats.says(shot, 'end', last)}", lay),
         f"The faces change only as in the two pictures: {'; '.join(turns)}." if turns else "Every face keeps the expression it has.",
         "They are already moving in the first moment. " + ("The action is over about a second before the end, and in that last second "
                                                            "everything goes on moving, as in the last picture: nobody stops, poses or waits."
@@ -173,7 +179,7 @@ def between(show, ep, plan, shot, takes):
         "Fast movements have natural motion blur. Weight is real: feet step and grip the ground and never slide, and hands, claws "
         "and wings keep their shape. Everyone keeps their size.",
         f"By the end {', and '.join(moved)}. Nobody else appears or disappears." if moved else "Nobody appears or disappears.",
-        f"The camera {shot['camera_move'].strip()}." if shot.get("camera_move") else "The camera doesn't move.",
+        f"The camera {moves}." if moves else "The camera doesn't move.",
         "Nothing passes in front of the camera."]))
     return stills[0], (stills[1] if len(stills) > 1 else None), words
 

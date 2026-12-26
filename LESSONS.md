@@ -46,6 +46,34 @@ how one shot ended and the next began. SPEC.md ("Stages") is the cure, and these
 - **Every take comes with another sound.** The level jumped by 3 dB or more at six cuts of eleven. Leave that sound out, and
   lay one bed under the whole film.
 
+## The layout
+
+From Harsh's review of a first layout (26 Dec), and from putting it right.
+
+- **Cuts at an even beat look machine-made.** Seventeen shots, none longer than two and a half seconds, came at a steady one to two
+  seconds. The same beat had made the film before it feel that way. Let some shots run: the threat's slow arrival, or the clash in one long
+  shot. `tools/episode.py check` finds it now.
+- **Do it the way the real animal does.** A beak that shuts round a boy who stands on the ground looks fake. A heron grips
+  its fish, lifts its head, flicks the fish up and swallows it, and each of those can be a picture.
+- **A giant makes the hero a speck.** Beside a threat ten times his height the hero was often under a tenth of the picture's height
+  in the wide shots: too few points to keep his face. Take the widest shot first, and bring the giant down until the hero is big
+  enough there. At seven times his height it is still a giant.
+- **What is far off can seem to touch what is near.** The monster stood out over the river, and in the picture its head lay right
+  beside the hero on the roof. The check compares how far away they are now. Where it can't be helped, let only its shadow show.
+- **Light the cut-outs like the place.** Lit from the front, before a low sun, they looked pasted on. Now everyone's front lies in
+  shade, a bright edge runs round them, and long shadows fall towards the camera. Keep that edge thin on legs and beaks: one as
+  broad as elsewhere covered them.
+- **A pose can contradict the plan.** The beats had the prop in the hero's hands, and his cut-out had it at his belt, in the very shot
+  meant for the thumbnail, on a page that Harsh had already been sent. Every pose says what its picture holds now (`props`).
+- **Don't ask for the face of someone who is seen from behind.** The request for one shot sent the hero's face along, though the camera
+  stood at his back. A pose that shows a back says so (`back`).
+- **A picture of only a part of a moment needs words of its own.** Nothing but the monster's shadow was to pass over the hero, and the
+  request said that the monster flew low over the river. A model paints whatever is named. The shot says now what its picture shows
+  (`shows`), and the check finds the names of whoever isn't in it.
+- **Read every request before the first one is paid for.** They cost nothing to print, with the rough pictures in place of the
+  stills to come (`tools/keyframes.py ... --rough`). That is how the last three were found. Looking at the pictures alone had
+  missed them all.
+
 ## Checking pictures by script
 
 - **Compare shapes, not colours, to find a cut.** Two shots of one place share their colours, and a white flash changes every
@@ -61,6 +89,12 @@ how one shot ended and the next began. SPEC.md ("Stages") is the cure, and these
   for the eye now. (26 Dec)
 - **Measure one colour that nobody else has.** Someone whose colour is also the grass's, or who is hidden behind others,
   can't be measured. Let the check say so, and look at those by eye. (25 Dec)
+- **Set that colour on a picture lit like the scene, not on the sheet.** In the shade half of a boy's clothes fell out of its range,
+  and he measured up to a quarter too small. (26 Dec)
+- **Make a still as small as a take before comparing the two.** A thin arm loses more of its colour in a small video than in a big
+  still, as if it had shrunk. (26 Dec)
+- **Ask who is really in the picture.** The box round a cut-out has empty corners: a monster counted as there by the air under its
+  wing. And where only its shadow showed, its colour was looked for in the roof. (26 Dec)
 
 ## Stills (the image model)
 
@@ -93,6 +127,13 @@ how one shot ended and the next began. SPEC.md ("Stages") is the cure, and these
 - **Edit one view at a time.** An edit asked of a whole sheet came back unchanged.
 - **A prompt that mentions the forehead puts a mark on it,** even to say it is bare. Leave the word out, and zoom in
   on every new face. (25 Dec)
+- **One face to a picture, from that person's own sheet.** Three children's faces were asked for in one picture, from three sheets.
+  Two of them came back as twins, one of those without the red clothes that he is known by. (26 Dec)
+- **A new view of a place you have:** draw it flat from the map first, everything where it belongs, and send that with the painted
+  wide view. A low view and a high one came back with everything in its place. The model copies those flat shapes to the letter: a
+  round hut that was drawn square came back square. (26 Dec)
+- **To correct one thing, attach a close crop of it,** not the whole wide view: with that one along, half of the picture was set out
+  like it. (26 Dec)
 - **Name only what the picture shows.** Someone who has gone indoors, a door that isn't in the view, "no dust": each is a
   word that asks for the thing. Asked for a face that was out of the picture, the model moved the camera until it had one.
   (25 Dec)
@@ -216,7 +257,8 @@ how one shot ended and the next began. SPEC.md ("Stages") is the cure, and these
 - **Look at a picture before paying for the next step made from it.** A still with a badly painted patch became the
   start of another one before anyone had looked. (25 Dec)
 - **A command that changes the plan and then spends has to stop if the change fails.** One didn't, and two takes
-  were filmed the old way. Read the free dry run every time: it lists what is sent. (25 Dec)
+  were filmed the old way. Read the free dry run every time: it lists what is sent. (25 Dec) It happened again a day later: a
+  picture was paid for after the script before it had crashed. Chain the two, so that the second can't run alone. (26 Dec)
 - **Clean up leftovers in boxes set by hand.** A clean-up by colour alone rubbed out a prop and filled in the gaps
   beside the arms. Small boxes that follow the body, and only fill inside its outline, left almost nothing to see. Where
   even that smeared a hand, starting the shot a fifth of a second later was the better cure. (25 Dec)

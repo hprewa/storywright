@@ -16,13 +16,14 @@ description: "Turn the approved start and end stills into moving shots, by hand 
 
 1. Read `LESSONS.md`, and run `tools/budget.py`. Never change a route or a budget yourself.
 2. Read the dry run of a shot (without `--go`): the words, the two stills, the length, the cost. The words come from the
-   beats and the rules below. Say in the shot's `video_prompt` what happens in between, and in which order ("Only when the
-   last child is out of sight inside does the door shut"), and in `camera_move` how the camera moves, if it does.
+   beats and the rules below. A long shot's beats on the way are in them already. Say in the shot's `video_prompt` what else happens
+   in between, and in which order ("Only when the last child is out of sight inside does the door shut"). A shot with two cameras
+   moves from the one to the other; `camera_move` says it in words of your own.
 3. Make two takes at the trial resolution, the shots that matter most first. Run the check on them: it puts the one with the
    fewest faults first. Up to four takes. If none is good, change the shot, not the prompt: that means its keyframes too.
 4. Look at every take at full speed, then at the frames the check names, enlarged. Pick one, and set its trim (`trims` in the
    picks): from where it is well under way to before it slows down.
-5. `tools/takes.py picked` checks all the picks. Send Harsh the shots in order, and record his answer with `tools/stage.py`.
+5. `tools/takes.py picked` checks all the picks. Send Harsh the shots in order, and record the answer with `tools/stage.py`.
 
 ## Motion rules
 

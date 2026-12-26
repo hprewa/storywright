@@ -17,6 +17,10 @@ from images import Refused  # noqa: E402
 ASPECT, SIZE = 16 / 9, (1280, 720)
 NEAR = 0.3  # metres in front of the camera from which something can be seen
 WAYS = "left", "right", "us", "away"
+BEHIND, ASIDE, LOW = 60, 120, 25  # degrees from where a camera looks: up to there the sun is behind everyone, then beside them; and a low sun
+GOLD, SHADED, DARK = "#ffd9a0", 0.72, 0.2  # the edge that a sun behind someone makes, how much of its colour their front keeps, and a dark shape
+ROWS = 48  # how finely a cut-out is looked at to throw its shadow
+GLIMPSE, SPECK = 0.02, 0.0005  # how much of someone must be in a picture to be named in its words; and how much of it a beam or a glow must fill
 PUFF = ((0, 0, 0.9, 110), (-0.35, -0.12, 0.6, 120), (0.3, -0.2, 0.65, 120), (0.1, 0.3, 0.6, 130), (-0.25, 0.28, 0.5, 130),
         (0.42, 0.16, 0.45, 110), (0, -0.38, 0.5, 100))
 COLOURS = {"house": "#b98f63", "door": "#6b4a2e", "tree": "#4f6b35", "flat": "#a9c7cf", "box": "#a59a86",
@@ -47,6 +51,43 @@ def in_picture(view, seen):
     right, away, up = seen
     per = view["lens"] / away
     return view["middle"] + right * per / ASPECT, view["horizon"] - up * per, per
+
+
+def travel(place, first, last):
+    """How a camera moves from one view to another, in words; "" if it stays."""
+    a, b = camera(place, first), camera(place, last)
+    if first == last:
+        return ""
+    closer = b["lens"] / a["lens"]
+    return "moves slowly" + ("" if a["from"] != b["from"] else " closer" if closer > 1.02 else " back" if closer < 0.98 else " across")
+
+
+def light(place, view):
+    """Where the sun is for a camera: how far to the right of where it looks ("turn", in degrees; behind it at 180), and how
+    high ("up"). None for a place without a sun."""
+    if "sun" not in place:
+        return None
+    return {"turn": (place["sun"]["from"] - view["heading"] + 180) % 360 - 180, "up": place["sun"]["up"]}
+
+
+def lit(sun, ground=True):
+    """What the sun does to everyone in a picture, in words for whoever paints it. `ground` is whether anyone's feet are in it."""
+    if not sun:
+        return ""
+    off, side, other = abs(sun["turn"]), *(("right", "left") if sun["turn"] > 0 else ("left", "right"))
+    low, long = ("low ", "long ") if sun["up"] < LOW else ("", "")
+    if off < BEHIND:
+        aside = "" if off < 8 else "a little to the {}" if off < 35 else "to the {}"
+        stands, falls = f"{low}behind everyone" + (f", {aside.format(side)}" if aside else ""), "towards the camera" + (
+            f" and {aside.format(other)}" if aside else "")
+        does = ["every front lies in soft shade", "a bright warm edge runs round every figure" + (f", brightest on its {side} side" if aside else "")]
+    elif off <= ASIDE:
+        stands, falls = f"{low}on the {side}", f"to the {other}"
+        does = [f"the {side} side of everyone is bright and the other in soft shade"]
+    else:
+        stands, falls, does = f"{low}behind the camera", "away from the camera", ["every front is fully lit"]
+    does += [f"{long}shadows fall over the ground {falls}"] if ground else []
+    return f"The sun stands {stands}: " + (", ".join(does[:-1]) + ", and " if does[1:] else "") + does[-1] + "."
 
 
 def spot(place, at):
@@ -86,7 +127,8 @@ def figure(show, lay, place, view, beat, who, poses={}):
         return both and {**both, "who": who, "file": None}
     if "at" not in now:
         return None
-    seen = seen_from(view, spot(place, now["at"]))
+    at = spot(place, now["at"])
+    seen = seen_from(view, at)
     if seen[1] < NEAR:
         return None
     x, y, per = in_picture(view, seen)
@@ -97,11 +139,13 @@ def figure(show, lay, place, view, beat, who, poses={}):
     broad = tall * wide / high / ASPECT
     turned = facing(place, beat, who, view) in ("left", "right") and pose.get("looks", "right") in ("left", "right") \
         and facing(place, beat, who, view) != pose.get("looks", "right")
-    u, v = pose.get("foot", [0.5, 1])
     flip = (lambda at: [1 - at[0], at[1]]) if turned else (lambda at: at)
-    left, top = x - flip([u, v])[0] * broad, y - v * tall
+    u, v = flip(pose.get("foot", [0.5, 1]))
+    left, top = x - u * broad, y - v * tall
     return {"who": who, "box": (left, top, broad, tall), "away": seen[1], "per": per, "file": pose["file"], "turned": turned,
             "stands": None if pose.get("flies") else (x, y, 0.45 * man["tall"] * per),
+            "ground": None if pose.get("flies") or at[2:] and at[2] else (at, (u, v), broad * ASPECT / per, tall / per),
+            "front": [flip(p) for p in pose.get("front", [])], "glows": man.get("glows"), "back": pose.get("back", pose.get("looks") == "away"),
             "points": {k: (left + flip(p)[0] * broad, top + p[1] * tall) for k, p in pose.get("points", {}).items()}}
 
 
@@ -111,7 +155,7 @@ def figures(show, lay, plan, frame):
     place = lay["places"][beat["place"]]
     view = camera(place, frame["camera"])
     found = [figure(show, lay, place, view, beat, who, frame.get("poses") or {}) for who in beat["who"]]
-    return sorted([f for f in found if f], key=lambda f: -f["away"])
+    return sorted([{**f, "dark": f["who"] in (frame.get("dark") or [])} for f in found if f], key=lambda f: -f["away"])
 
 
 def inside(box):
@@ -120,6 +164,30 @@ def inside(box):
     across = max(0, min(1, left + wide) - max(0, left))
     down = max(0, min(1, top + tall) - max(0, top))
     return across * down / max(min(wide * tall, 1), 1e-9)
+
+
+def seen(show, f, most=1):
+    """How much of someone (one of `figures`) is in the picture, as a share of them or of `most` of the picture, whichever is the
+    smaller. Only where their cut-out is solid: the empty corner under a wing is nobody."""
+    if not f["file"]:
+        return inside(f["box"])
+    (left, top, broad, tall), path, here, whole = f["box"], Path(show) / f["file"], 0, 0
+    for row, runs in enumerate(outline(str(path), path.stat().st_mtime)):
+        down = max(0, min(1, top + (row + 1) / ROWS * tall) - max(0, top + row / ROWS * tall))
+        for a, b in [(1 - b, 1 - a) if f["turned"] else (a, b) for a, b in runs]:
+            here += max(0, min(1, left + b * broad) - max(0, left + a * broad)) * down
+            whole += (b - a) * broad * tall / ROWS
+    return here / max(min(whole, most), 1e-9)
+
+
+def present(show, people):
+    """Who can be said to be in a picture: a fifth of them is, or they fill a good part of it."""
+    return {f["who"] for f in people if seen(show, f, 1 / 3) >= 0.2}
+
+
+def glimpsed(show, people):
+    """{who: how they stand in the picture} for everyone of whom something can be seen in it."""
+    return {f["who"]: f for f in people if seen(show, f) > GLIMPSE}
 
 
 # --- drawing -----------------------------------------------------------------------------------------------------
@@ -302,6 +370,11 @@ def shows(effect, place, view, people):
     return 1 - alpha.count(0) / len(alpha)
 
 
+def seen_effects(beat, place, view, people):
+    """What the effects of a beat are called, those that can be seen in the picture."""
+    return list(dict.fromkeys(e["what"] for e in beat.get("effects", []) if shows(e, place, view, people) > SPECK))
+
+
 def opened(view, place, beat, size=SIZE):
     """The doors that stand open in this beat ("state": {"door": "open"}, for the door with that "id"), as dark holes."""
     layer = Layer(size)
@@ -311,8 +384,69 @@ def opened(view, place, beat, size=SIZE):
     return layer, 1
 
 
-def compose(show, back, people, effects, out, size=SIZE, holes=None):
-    """Lay the people over the backdrop, the furthest first, then the effects, and save the picture."""
+def shadows(show, place, view, people, size=SIZE):
+    """The shadows on the ground of everyone who stands on it, and how soft their edges are. Everyone is a board that faces the camera."""
+    layer, head = Layer(size), math.radians(view["heading"])
+    turn, slope = math.radians(place["sun"]["from"]), math.tan(math.radians(max(1, place["sun"]["up"])))
+    for f in people:
+        if not f["file"] or not f["ground"]:
+            continue
+        ((x, y, *_), (u, v), broad, tall), path = f["ground"], Path(show) / f["file"]
+
+        def falls(across, down):
+            side, far = (across - u) * broad, max(0, v - down) * tall / slope
+            return [x + side * math.cos(head) - far * math.sin(turn), y - side * math.sin(head) - far * math.cos(turn)]
+        for row, runs in enumerate(outline(str(path), path.stat().st_mtime)):
+            for a, b in [(1 - b, 1 - a) if f["turned"] else (a, b) for a, b in runs]:
+                flat = solid(view, [falls(p, (row + q) / ROWS) for p, q in ((a, 0), (b, 0), (b, 1), (a, 1))])
+                if flat:
+                    layer.shape(flat, "#000000", 95)
+    return layer, 4
+
+
+@functools.lru_cache(maxsize=None)
+def outline(path, _changed):
+    """Where a cut-out is solid: for each of its rows, from the top, the stretches of it, [(from, to)] in shares of its width."""
+    run = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", f"scale={ROWS}:{ROWS}:flags=area,format=rgba,alphaextract",
+                          "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True)
+    if run.returncode:
+        raise Refused(f"can't read the picture {path}")
+    rows = []
+    for row in range(ROWS):
+        solid_here = [k for k in range(ROWS) if run.stdout[row * ROWS + k] > 127]
+        first, last = ([k for k in solid_here if k + step not in solid_here] for step in (-1, 1))
+        rows.append([(a / ROWS, (b + 1) / ROWS) for a, b in zip(first, last)])
+    return rows
+
+
+def relit(n, path, tall, turn, keep=SHADED, glows=None):
+    """What an ffmpeg chain needs to put a cut-out, lit from the front, between the camera and the sun: its front keeps so much of
+    its colour, and a bright edge runs round it, broadest on the sun's side, but thin where a leg or a beak is. What glows is as
+    bright as ever. It is lit at the size it has in its file, before it is made as tall as it will be: an edge of two points can't
+    be rounded. `n` keeps its labels its own."""
+    rim = min(5, max(2, 0.012 * tall), 0.05 * tall) * picture_size(path)[1] / tall
+
+    def within(share, outline, moved):  # what an edge of that share of its breadth leaves of the outline
+        aside, down = round(share * rim * min(1, abs(turn) / 20)), round(0.6 * share * rim)
+        here, there = (aside, 0) if turn > 0 else (0, aside)
+        return (f";[{moved}{n}]crop=iw-{aside}:ih-{down}:{here}:0,pad=iw+{aside}:ih+{down}:{there}:{down}[{moved}o{n}]"
+                f";[{outline}{n}][{moved}o{n}]blend=all_mode=darken,gblur=sigma={share * rim / 2:.2f},lut=c0='clip((val-140)*3.3,0,255)'")
+
+    red, green, blue = rgb(GOLD)
+    eyes = f";[d{n}]colorkey=0x{glows[1:]}:0.2:0.1,lutrgb=a=negval[e{n}];[h{n}][e{n}]overlay=format=auto" if glows else ""
+    return (f",split={4 if glows else 3}[a{n}][b{n}][c{n}]" + (f"[d{n}]" if glows else "")
+            + f";[a{n}]alphaextract,split=5[m{n}][s{n}][j{n}][q{n}][r{n}]" + within(1, "m", "s") + f"[t{n}]" + within(1 / 4, "j", "q") + f"[z{n}]"
+            # shrunk and grown again, whatever was thin is gone: only there does the thin edge count
+            f";[r{n}]gblur=sigma={1.2 * rim:.2f},lut=c0='clip((val-205)*8,0,255)',gblur=sigma={1.2 * rim:.2f},lut=c0='clip((40-val)*12,0,255)'[y{n}]"
+            f";[z{n}][y{n}]blend=all_mode=darken[k{n}]"
+            f";[t{n}][k{n}]blend=all_mode=lighten[i{n}]"
+            f";[b{n}]lutrgb=r=val*{keep}:g=val*{keep}:b=val*{keep}[f{n}];[f{n}][i{n}]alphamerge[g{n}]"
+            f";[c{n}]lutrgb=r={red}:g={green}:b={blue}[o{n}];[o{n}][g{n}]overlay=format=auto" + (f"[h{n}]" + eyes if glows else ""))
+
+
+def compose(show, back, people, effects, out, size=SIZE, under=(), sun=None):
+    """Lay the people over the backdrop, the furthest first, then the effects, and save the picture. `under` are layers that
+    lie on the ground, and `sun` is where it stands for this camera (`light`)."""
     wide, high = size
     with tempfile.TemporaryDirectory() as tmp:
         inputs, graph = [], []
@@ -320,7 +454,7 @@ def compose(show, back, people, effects, out, size=SIZE, holes=None):
         def raw(layer):
             path = Path(tmp) / f"{len(inputs)}.raw"
             path.write_bytes(layer.data)
-            inputs.append(["-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{wide}x{high}", "-i", str(path)])
+            inputs.append(["-f", "rawvideo", "-pix_fmt", "rgba", "-s", "{}x{}".format(*layer.size), "-i", str(path)])
             return len(inputs) - 1
 
         if isinstance(back, Layer):
@@ -330,18 +464,31 @@ def compose(show, back, people, effects, out, size=SIZE, holes=None):
             inputs.append(["-i", str(path)])
             graph.append(f"[0:v]crop=iw*{share:.5f}:ih*{share:.5f}:iw*{left:.5f}:ih*{top:.5f},"
                          f"scale={wide}:{high}:flags=lanczos,setsar=1,format=rgb24[p0]")
-        under = Layer(size)
+        feet = Layer(size)
         for x, y, broad in (f["stands"] for f in people if f["file"] and f["stands"]):
-            under.oval(x, y, broad / ASPECT, broad * 0.22, "#000000", 90)
-        layers = [(f"[{raw(layer)}:v]gblur=sigma={soft}", 0, 0) for layer, soft in filter(None, (holes, (under, 5)))]
-        for f in people:
-            if not f["file"]:
-                continue
+            feet.oval(x, y, broad / ASPECT, broad * 0.22, "#000000", 90)
+        layers = [(f"[{raw(layer)}:v]gblur=sigma={soft}", 0, 0) for layer, soft in (*under, (feet, 5))]
+        everyone = [f for f in people if f["file"]]
+        for f, front in [(f, None) for f in everyone] + [(f, f["front"]) for f in everyone if f.get("front")]:
             left, top, broad, tall = f["box"]
+            across, down = max(1, round(broad * wide)), max(1, round(tall * high))
             inputs.append(["-i", str(Path(show) / f["file"])])
-            layers.append((f"[{len(inputs) - 1}:v]format=rgba,scale={max(1, round(broad * wide))}:{max(1, round(tall * high))}"
-                           + (",hflip" if f["turned"] else "") + (",lutrgb=r=128:g=128:b=128" if f.get("grey") else ""),
-                           round(left * wide), round(top * high)))
+            n = len(inputs) - 1
+            chain = f"[{n}:v]format=rgba" + (",hflip" if f["turned"] else "")
+            if f.get("grey"):
+                chain += ",lutrgb=r=128:g=128:b=128"
+            elif f.get("dark") or sun and abs(sun["turn"]) < BEHIND:
+                chain += relit(n, Path(show) / f["file"], down, sun["turn"] if sun else 0, DARK if f.get("dark") else f.get("keeps", SHADED),
+                               f.get("glows"))
+            chain += f",scale={across}:{down}"
+            if front:  # a part of them drawn once more, in front of whoever they hold
+                part = Layer((across, down))
+                part.shape(front, "#ffffff")
+                k = len(inputs)
+                raw(part)
+                chain += (f",split[u{k}][v{k}];[v{k}]alphaextract[w{k}];[{k}:v]alphaextract[x{k}];[w{k}][x{k}]blend=all_mode=darken[y{k}]"
+                          f";[u{k}][y{k}]alphamerge")
+            layers.append((chain, round(left * wide), round(top * high)))
         layers += [(f"[{raw(layer)}:v]gblur=sigma={soft}", 0, 0) for layer, soft in effects]
         for k, (chain, x, y) in enumerate(layers):
             graph.append(f"{chain}[l{k}]")
@@ -360,18 +507,21 @@ def rough(show, lay, plan, frame, out, size=SIZE):
     place = lay["places"][beat["place"]]
     view, people = camera(place, frame["camera"]), figures(show, lay, plan, frame)
     back = (Path(show) / view["picture"], view["part"]) if view["picture"] else backdrop(view, place, size)
+    sun, under = light(place, view), [opened(view, place, beat, size)]
     compose(show, back, people, [drawn_effect(e, place, view, people, size) for e in beat.get("effects", [])], out, size,
-            opened(view, place, beat, size))
+            under + ([shadows(show, place, view, people, size)] if sun else []), sun)
 
 
 def alone(show, lay, plan, frame, who, out, size=SIZE):
     """Draw one person of a picture and nothing else, but for the grey shapes of the others, which may cover a part of
-    them: what can be seen of them there. Someone who is "with" another is drawn together with them."""
+    them: what can be seen of them there, in the colours of their sheet, inside the bright edge that a low sun gives them.
+    Someone who is "with" another is drawn together with them."""
     beat = next(b for b in plan["beats"] if b["id"] == frame["beat"])
-    drawn = beat["who"][who].get("with", who)
+    drawn, place = beat["who"][who].get("with", who), lay["places"][beat["place"]]
     grey = Layer(size)
     grey.shape([(0, 0), (1, 0), (1, 1), (0, 1)], "#808080")
-    compose(show, grey, [{**f, "stands": None, "grey": f["who"] != drawn} for f in figures(show, lay, plan, frame)], [], out, size)
+    compose(show, grey, [{**f, "stands": None, "dark": False, "keeps": 1, "grey": f["who"] != drawn} for f in figures(show, lay, plan, frame)],
+            [], out, size, sun=light(place, camera(place, frame["camera"])))
 
 
 def lineup(show, lay, out, only=None, size=SIZE):
@@ -403,11 +553,12 @@ def lineup(show, lay, out, only=None, size=SIZE):
     return placed
 
 
-def cut(picture, box, out):
-    """Cut a pose out of a sheet with a plain background: whatever looks like the background and touches the edge goes."""
+def cut(picture, box, out, holes=()):
+    """Cut a pose out of a sheet with a plain background: whatever looks like the background and touches the edge goes, and so
+    does what lies round the points in `holes` (between two legs, say)."""
     left, top, right, bottom = box
     wide, high = right - left, bottom - top
-    run = subprocess.run(["ffmpeg", "-v", "error", "-i", str(picture), "-vf", f"crop={wide}:{high}:{left}:{top}", "-frames:v", "1",
+    run = subprocess.run(["ffmpeg", "-v", "error", "-i", str(picture), "-vf", f"format=rgb24,crop={wide}:{high}:{left}:{top}", "-frames:v", "1",
                           "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
     if run.returncode or len(run.stdout) != wide * high * 3:
         raise Refused(f"can't cut {box} out of {picture}: {run.stderr.decode()[-200:]}")
@@ -418,7 +569,7 @@ def cut(picture, box, out):
                             "-pix_fmt", "rgba", "-"], input=run.stdout, capture_output=True).stdout
     data, alpha = bytearray(keyed), keyed[3::4]
     outside, todo = bytearray(wide * high), [y * wide + x for y in range(high) for x in (0, wide - 1)]
-    todo += [y * wide + x for y in (0, high - 1) for x in range(wide)]
+    todo += [y * wide + x for y in (0, high - 1) for x in range(wide)] + [(y - top) * wide + x - left for x, y in holes]
     while todo:
         at = todo.pop()
         if outside[at] or alpha[at] > 200:

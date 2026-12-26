@@ -19,19 +19,26 @@ shot. Here it is decided once, in metres. Every picture is then made from it, an
 
 1. **The place.** Take one picture of it, wide enough for the whole story: that is the main camera. Its horizon is where
    level lines meet. Something of a known height at a known distance gives the lens. Then put on the map whatever the story
-   uses: buildings, doors, rooftops, where people hide, where the threat lands, water, the sun.
-2. **The sizes.** Everyone's height in metres, beside a landmark such as a door. The lineup shows them side by side.
+   uses: buildings, doors, rooftops, where people hide, where the threat lands, water. And where the sun stands: the rough
+   pictures are lit from there, and so are the stills made from them.
+2. **The sizes.** Everyone's height in metres, beside a landmark such as a door. The lineup shows them side by side. Look at the
+   widest shot first: a giant leaves so little of the picture for the hero that no model can keep his face. Bring the giant down
+   until he is big enough there.
 3. **The poses.** One cut-out for every pose a beat needs, taken off a sheet (`layout.py cut`). A pose that is on no sheet
-   gets a sheet first (skill `cast`). Say how tall it is against standing, where the points are that touch (a hand, a jaw), and
-   where the `face` is: a face that the camera can't see isn't asked for.
+   gets a sheet first (skill `cast`). Say how tall it is against standing, where the points are that touch (a hand, a jaw),
+   where the `face` is, or that we see their `back`: a face that the camera can't see isn't asked for. And say what they hold in
+   it (`props`), so that the check can hold it against the beats.
 4. **The faces.** Every expression the beats name is on its sheet, and listed under `expressions` in `cast.json`.
 5. **The cameras.** Begin a place with a view that holds all of it. Make closer views as crops of that one: then places and
-   sizes hold by themselves. A view from somewhere else is drawn in plain shapes, until its first keyframe is painted.
+   sizes hold by themselves. A view from somewhere else is drawn in plain shapes. To have it painted, make it a sheet with nobody
+   in it, from those shapes and the painted wide view (skill `cast`), and give the camera that `picture`.
 6. **The check, then the pictures.** Fix every line `layout.py check` prints. Then `layout.py draw`, and look at every
    picture in order. `tools/animatic.py ... --rough` plays them at their true lengths, for nothing.
-7. **The pack.** `python3 tools/board.py layout SHOW_DIR EPISODE_DIR OUT.html`. Put what only Harsh can decide in `ask`, and
-   what he asked for, with the shot that shows it, in `answers`: both stand at the top of the page. Send it, and wait.
-8. His answer goes in with `tools/stage.py approve ... layout "his words"`. Nothing is painted before that.
+7. **The requests.** `tools/keyframes.py SHOW_DIR EPISODE_DIR --rough` prints what will be asked for every still, for nothing. Read
+   them all beside the pictures: a prop in the wrong place, a face nobody can see, or someone named who isn't there.
+8. **The pack.** `python3 tools/board.py layout SHOW_DIR EPISODE_DIR OUT.html`. Put what only Harsh can decide in `ask`, and
+   what Harsh asked for, with the shot that shows it, in `answers`: both stand at the top of the page. Send it, and wait.
+9. The answer goes in with `tools/stage.py approve ... layout "Harsh's words"`. Nothing is painted before that.
 
 ## Rules
 
@@ -40,7 +47,8 @@ shot. Here it is decided once, in metres. Every picture is then made from it, an
 - **Contact is on a picture:** a grab, a bite or a blow is the start or the end of a shot, in the wide view or in a
   close-up, and the two who touch do touch there.
 - **Nobody vanishes.** Someone out of sight is `hidden`, and an earlier picture shows them going there.
-- **The two sides of a fight keep their sides,** and a prop stays where the last beat left it.
+- **The two sides of a fight keep their sides,** and a prop stays where the last beat left it, in the cut-outs too.
+- **Nobody far off seems to touch someone near.** Leave room between the two, or show the far one's feet on the ground.
 - **The threat is in every picture of a fight:** itself, or a shadow, a beam or feathers of it, which say whose they are (`of`).
   The check looks for it in the rough pictures, not in the plan's words.
 - **A cut at one moment changes the view clearly:** closer, wider, or round to another side.

@@ -14,6 +14,7 @@ import board  # noqa: E402
 import images  # noqa: E402
 import layout  # noqa: E402
 import setmap  # noqa: E402
+import stage  # noqa: E402
 import staged  # noqa: E402
 import view  # noqa: E402
 
@@ -35,10 +36,37 @@ class Case(unittest.TestCase):
         found = find(self.show, self.lay, self.plan, self.cast)
         self.assertTrue(any(words in line for line in found), f"no message with {words!r}: {found}")
 
+    def draw(self, name):
+        out = self.ep / "drawn.jpg"
+        view.rough(self.show, self.lay, self.plan, staged.frame_of(self.plan, name), out)
+        return pixels(out)
+
 
 class PlantedFaults(Case):
     def test_a_layout_that_holds_has_no_faults(self):
         self.assertEqual(layout.problems(self.show, self.lay, self.plan, self.cast), [])
+
+    def test_the_empty_corner_under_a_wing_is_nobody(self):
+        wings = view.Layer((600, 600))  # spread wide, high above a thin body
+        wings.shape([(0, 0), (1, 0), (1, 0.2), (0, 0.2)], "#7a52b8")
+        wings.shape([(0.4, 0.2), (0.6, 0.2), (0.6, 1), (0.4, 1)], "#7a52b8")
+        staged.save(wings, self.show / "cast" / "giant_wings.png")
+        self.lay["people"]["giant"]["poses"]["wings"] = {"file": "cast/giant_wings.png", "looks": "left"}
+        self.yard["cameras"]["under"] = {"crop": "main", "zoom": 3.4, "centre": [0.5, 0.7]}
+        shot = self.plan["shots"][2]
+        shot.update(cast=["hero"], camera="under", poses={"giant": "wings"})
+        self.yard["spots"]["by the door"] = [0, 10]
+        line = "s03 end: giant is in the picture but not in the shot's cast"
+        self.assertFalse([p for p in layout.problems(self.show, self.lay, self.plan, self.cast) if line in p])
+        self.yard["cameras"]["under"]["centre"] = [0.64, 0.7]  # its body, now
+        self.expect(line)
+
+    def test_a_head_that_fills_a_close_up_is_in_it(self):
+        self.yard["cameras"]["under"] = {"crop": "main", "zoom": 7, "centre": [0.6, 0.7]}  # an eighth of it is the giant
+        self.plan["shots"][1]["camera"] = "under"
+        giant = next(f for f in view.figures(self.show, self.lay, self.plan, staged.frame_of(self.plan, "s02")) if f["who"] == "giant")
+        self.assertLess(view.seen(self.show, giant), 0.2)
+        self.assertFalse([p for p in layout.problems(self.show, self.lay, self.plan, self.cast) if "s02: giant is in its cast, but in neither" in p])
 
     def test_everything_a_beat_names_is_in_the_layout(self):
         hero = self.plan["beats"][0]["who"]["hero"]
@@ -67,6 +95,53 @@ class PlantedFaults(Case):
     def test_a_shot_uses_a_camera_that_is_there(self):
         self.plan["shots"][0]["camera"] = "drone"
         self.expect("s01: there is no camera 'drone' in yard")
+
+        self.plan["shots"][0]["camera"] = ["main", "attic"]
+        self.expect("s01: there is no camera 'attic' in yard")
+        self.plan["shots"][0]["camera"] = ["main", "close"]
+        self.assertEqual(layout.misplaced(self.show, self.lay, self.plan, self.cast), [])
+
+    def test_a_pose_holds_what_the_beat_says(self):
+        """The flute was in his hands on the continuity sheet and at his waist in the picture: an old pose, seen from behind."""
+        poses = self.lay["people"]["hero"]["poses"]
+        poses["stand"]["props"] = {"stick": "in his belt"}
+        self.expect("s02 end: the hero's pose 'crouch' doesn't say where its picture has the stick")  # once one of them says so, all do
+        poses["crouch"]["props"] = {"stick": "in his belt"}
+        self.assertEqual(layout.problems(self.show, self.lay, self.plan, self.cast), [])
+        poses["raise"] = {"file": "cast/hero.png", "looks": "right", "props": {"stick": "in his hand"}}
+        self.plan["shots"][1]["poses"] = {"hero": "raise"}
+        self.expect("s02 start: the hero has the stick in his hand in the pose 'raise', but in his belt in b2")
+
+    def test_nobody_is_named_who_is_not_in_the_picture(self):
+        """Only a monster's shadow was to be seen, and the words had the monster in them: a model paints whatever is named."""
+        words = "s01 start: its words name the giant, but it shows nothing of them"
+        self.yard["cameras"]["his"] = {"crop": "main", "zoom": 8, "centre": [0.3245, 0.77]}  # the hero and nobody else
+        self.plan["shots"][0]["camera"], shows = ["his", "main"], self.plan["shots"][0].setdefault("shows", {})
+        found = lambda: "\n".join(layout.problems(self.show, self.lay, self.plan, self.cast))  # noqa: E731
+        self.assertIn(words, found())
+        shows["start"] = "The hero hears the gate."
+        self.assertNotIn("its words name", found())
+        shows["start"] = "The giant's shadow falls over the hero."
+        self.assertIn(words, found())  # nothing of it is drawn
+        self.plan["beats"][0]["effects"] = [{"what": "the giant's shadow", "shape": "shade", "at": "hero", "size": 1.5, "of": "giant"}]
+        self.assertNotIn("its words name", found())  # now its shadow is
+        self.lay["people"]["giant"]["also"], shows["start"] = ["the monster"], "The Monster comes, and the friends see it."
+        self.assertIn("s01 start: its words name the monster, but", found())
+        for who in ("hero", "child"):  # one of the two is in the picture, and that will do
+            self.lay["people"][who]["also"] = ["the friends"]
+        self.assertNotIn("the friends, but", found())
+        self.plan["shots"][0]["still_prompt"] = "The child is behind the wall."
+        self.assertIn("s01 start: its words name the child and the monster, but it shows nothing of them", found())
+
+    def test_someone_far_off_does_not_seem_to_touch(self):
+        """A monster far out over the river was drawn so that its head seemed to touch the hero on his roof."""
+        words = "s01 start: the giant is 30 m away and the hero 10 m, but it seems to touch them"
+        for at, pose, seems in (([-3.3, 30, 3], {"flies": True}, True), ([12, 30, 3], {"flies": True}, False), ([-3.3, 30], {}, False)):
+            self.yard["spots"]["over the hill"] = at  # the last time its feet are on the ground, where anyone can see how far off it is
+            self.lay["people"]["giant"]["poses"]["fly"] = {"file": "cast/giant.png", "looks": "left", **pose}
+            self.plan["beats"][0]["who"]["giant"].update(at="over the hill", pose="fly")
+            found = layout.problems(self.show, self.lay, self.plan, self.cast)
+            self.assertEqual(any(words in line for line in found), seems, (at, found))
 
     def test_whoever_is_in_a_picture_is_in_the_shots_cast(self):
         self.plan["shots"][0]["cast"].remove("child")
@@ -162,12 +237,8 @@ class Sizes(Case):
 
 
 class Drawing(Case):
-    def draw(self, name):
-        out = self.ep / "drawn.jpg"
-        view.rough(self.show, self.lay, self.plan, staged.frame_of(self.plan, name), out)
-        return pixels(out)
-
     def test_people_and_effects_are_where_the_beat_has_them(self):
+        del self.yard["sun"]  # or everyone's front lies in shade (Light)
         at, box = self.draw("s01"), next(f["box"] for f in view.figures(self.show, self.lay, self.plan, staged.frame_of(self.plan, "s01"))
                                          if f["who"] == "giant")
         red, green, blue, _ = at(box[0] + 0.5 * box[2], box[1] + 0.26 * box[3])
@@ -186,6 +257,29 @@ class Drawing(Case):
         at = self.draw("s01")
         self.assertTrue(at(0.95, 0.02)[2] > at(0.95, 0.95)[2])  # sky above, ground below
 
+    def test_a_grip_goes_round_whoever_it_holds(self):
+        """The hero stands nearer than the giant, so he was drawn over the very hand that holds him."""
+        x, y = next(f["points"]["hand"] for f in view.figures(self.show, self.lay, self.plan, staged.frame_of(self.plan, "s01_end"))
+                    if f["who"] == "giant")
+        hand = x + 0.002, y - 0.007  # just inside its edge
+        self.lay["people"]["hero"]["poses"]["stand"]["file"] = "cast/child.png"  # any other colour: who is on top?
+        del self.yard["sun"]
+        red, _, blue, _ = self.draw("s01_end")(*hand)
+        self.assertGreater(red, blue)
+        self.lay["people"]["giant"]["poses"]["bend"]["front"] = [[0, 0.8], [0.3, 0.8], [0.3, 1], [0, 1]]
+        red, _, blue, _ = self.draw("s01_end")(*hand)
+        self.assertGreater(blue, red)
+
+    def test_a_moment_on_the_way_is_drawn_and_checked_too(self):
+        self.plan["shots"][1]["beats"], self.plan["shots"][2]["beats"] = ["b2", "b3", "b4"], ["b4", "b4"]
+        staged.write(self.ep, episode=self.plan)
+        self.assertIn("the lineup and 7 rough frames", layout.draw(self.show, self.ep)[0])
+        self.assertTrue((self.ep / "layout" / "s02_middle.jpg").is_file())
+        (self.ep / "layout" / "s02_middle.jpg").unlink()
+        self.assertIn("s02 middle: its rough frame isn't drawn yet (layout.py draw)", stage.checks(self.show, self.ep, "layout")["layout"])
+        self.plan["beats"][2]["who"]["hero"]["at"] = [-3.3, 40]
+        self.expect("s02 middle: hero is only 4% of the picture's height, too small to see on a phone")
+
     def test_every_picture_of_the_plan_is_drawn(self):
         for file in (self.ep / "layout").iterdir():
             file.unlink()
@@ -201,6 +295,73 @@ class Drawing(Case):
         view.cut(self.show / "sheet.png", (50, 0, 250, 200), self.show / "pose.webp")
         at = pixels(self.show / "pose.webp", 200, 200)
         self.assertEqual([at(x, 0.5)[3] for x in (0.02, 0.3, 0.5)], [0, 255, 255])
+        staged.run("-i", self.show / "sheet.png", "-pix_fmt", "yuvj420p", "-q:v", 2, self.show / "sheet.jpg")  # which knows only even places
+        view.cut(self.show / "sheet.jpg", (51, 1, 250, 200), self.show / "odd.webp")
+        self.assertEqual(view.picture_size(self.show / "odd.webp"), (199, 199))
+        self.assertEqual(layout.main(["layout.py", "cut", *map(str, (self.show / "sheet.png", 50, 0, 250, 200, self.show / "held.webp")), "150,100"]), 0)
+        at = pixels(self.show / "held.webp", 200, 200)  # what can be seen between two legs is no part of them
+        self.assertEqual([at(x, 0.5)[3] for x in (0.02, 0.3, 0.5)], [0, 255, 0])
+
+
+class Light(Case):
+    """The sun stands low behind everyone, and cut-outs that are lit from the front looked pasted on."""
+
+    def box(self, who, name="s01"):
+        return next(f["box"] for f in view.figures(self.show, self.lay, self.plan, staged.frame_of(self.plan, name)) if f["who"] == who)
+
+    def both(self, name="s01"):
+        """The picture with its sun, and as it would be without."""
+        lit, sun = self.draw(name), self.yard.pop("sun")
+        flat = self.draw(name)
+        self.yard["sun"] = sun
+        return lit, flat
+
+    def test_a_front_is_in_shade_and_its_edge_is_bright(self):
+        lit, flat = self.both()
+        left, top, wide, tall = self.box("giant")
+        middle = left + 0.5 * wide, top + 0.29 * tall
+        self.assertLess(sum(lit(*middle)[:3]), 0.85 * sum(flat(*middle)[:3]))
+        leg = [(left + k * wide / 100, top + 0.9 * tall) for k in range(50, 80)]  # across its right leg
+        self.assertGreater(max(min(lit(*p)[:3]) for p in leg[:-4]), max(min(flat(*p)[:3]) for p in leg if flat(*p)[2] > flat(*p)[1] + 30) + 40)
+
+    def test_a_thin_leg_keeps_its_own_colour_inside_a_thin_edge(self):
+        bird = view.Layer((240, 600))  # a broad body on one thin leg
+        bird.shape([(0.1, 0.05), (0.9, 0.05), (0.9, 0.5), (0.1, 0.5)], "#40306a")
+        bird.shape([(0.47, 0.5), (0.53, 0.5), (0.53, 1), (0.47, 1)], "#40306a")
+        staged.save(bird, self.show / "cast" / "giant.png")
+        at, (left, top, wide, tall) = self.draw("s01"), self.box("giant")
+        across = [sum(at(left + k * wide / 400, top + 0.8 * tall)[:3]) for k in range(182, 222)]
+        self.assertLess(sum(light < 330 for light in across), 36)
+        self.assertGreater(sum(light < 330 for light in across), 12, across)  # it was a pale leg, all edge
+
+    def test_a_long_shadow_falls_towards_the_camera(self):
+        eye, (x, y) = view.camera(self.yard, "main"), self.yard["spots"]["by the door"]
+        lit, flat = self.both()
+        for metres, dark in ((1.2, True), (-1.2, False)):  # before him, and behind him
+            across = [view.in_picture(eye, view.seen_from(eye, [x - 0.342 * metres + k / 50, y - 0.94 * metres]))[:2] for k in range(-10, 11)]
+            self.assertEqual(any(sum(lit(*p)[:3]) < 0.85 * sum(flat(*p)[:3]) for p in across), dark, metres)
+
+    def test_a_dark_shape_keeps_nothing_but_what_glows(self):
+        self.plan["shots"][0]["dark"] = ["giant"]
+        at, (left, top, wide, tall) = self.draw("s01"), self.box("giant")
+        self.assertLess(max(at(left + 0.5 * wide, top + 0.29 * tall)[:3]), 70)
+        red, green, blue, _ = at(left + 0.41 * wide, top + 0.12 * tall)
+        self.assertTrue(red > 190 and green < 90 and blue < 90, (red, green, blue))  # its eyes
+
+    def test_the_light_is_told_the_way_the_map_has_it(self):
+        eye = view.camera(self.yard, "main")
+        for turn, up, words in ((20, 8, "The sun stands low behind everyone, a little to the right: every front lies in soft shade, a bright "
+                                        "warm edge runs round every figure, brightest on its right side, and long shadows fall over the ground "
+                                        "towards the camera and a little to the left."),
+                                (-3, 8, "The sun stands low behind everyone: every front lies in soft shade, a bright warm edge runs round "
+                                        "every figure, and long shadows fall over the ground towards the camera."),
+                                (95, 50, "The sun stands on the right: the right side of everyone is bright and the other in soft shade, and "
+                                         "shadows fall over the ground to the left."),
+                                (180, 50, "The sun stands behind the camera: every front is fully lit, and shadows fall over the ground away "
+                                          "from the camera.")):
+            self.assertEqual(view.lit(view.light({**self.yard, "sun": {"from": turn, "up": up}}, eye)), words)
+        self.assertTrue(view.lit(view.light(self.yard, eye), ground=False).endswith("brightest on its right side."))
+        self.assertIsNone(view.light({"spots": {}}, eye))  # a cellar has no sun
 
 
 class Pages(Case):
@@ -213,6 +374,14 @@ class Pages(Case):
         fills = [c.get("fill") for c in beat.iter("{http://www.w3.org/2000/svg}circle")]
         self.assertIn("#2f7fd0", fills)
         self.assertNotIn("#d04f9a", fills)  # the child is inside the house
+
+    def test_a_step_too_short_for_the_map_gets_no_second_number(self):
+        """Two numbers side by side at the same dot read as one: "9" and "4–8" came out as "94–8"."""
+        at = self.yard["spots"]["by the door"]
+        self.yard["spots"].update({"a step on": [at[0] + 0.1, at[1]], "far from the door": [at[0] + 3, at[1] - 3]})
+        self.plan["beats"][2]["who"]["hero"]["at"], self.plan["beats"][3]["who"]["hero"]["at"] = "a step on", "far from the door"
+        words = [x.text for x in xml.fromstring(setmap.svg(self.lay, self.plan, "yard")).iter("{http://www.w3.org/2000/svg}text")]
+        self.assertTrue({"1–3", "4"} <= set(words), words)
 
     def test_someone_far_off_is_drawn_at_the_edge(self):
         self.yard["spots"]["by the gate"] = [60, 90]
@@ -232,6 +401,22 @@ class Pages(Case):
             self.assertIn(words, page)
         self.assertEqual(page.count("data:image/jpeg"), 6 + 1 + 5)  # the frames, the lineup, the faces: all inside the file
         self.assertFalse(re.search(r'(src|href)="(?!data:)', page))
+
+    def test_the_pack_says_how_the_camera_moves_and_what_comes_on_the_way(self):
+        self.plan["shots"] = self.plan["shots"][:2]
+        self.plan["shots"][0].update(camera=["main", "close"], seconds=2)
+        self.plan["shots"][1].update(beats=["b2", "b3", "b4"], seconds=2)
+        self.plan["shots"][1]["shows"] = {"start": "The hand is on him."}
+        self.plan["fight"]["to"], self.plan["thumbnail"] = "s02", "s02"
+        staged.write(self.ep, episode=self.plan)
+        layout.draw(self.show, self.ep)
+        page = self.pack()
+        self.assertEqual(page.count("data:image/jpeg"), 5 + 1 + 5)
+        for words in ("s01 · 2 s · the camera moves slowly closer", "<b>Middle</b> The hero ducks under the hand.", "This picture is the thumbnail.",
+                      "<b>Start</b> The hand is on him.",
+                      "Straight on, through the same camera.", "The sun stands low behind everyone, a little to the right: every front lies in"):
+            self.assertIn(words, page)
+        self.assertEqual(page.count("This picture is the thumbnail."), 1)  # the shot's start, not its middle as well
 
     def test_the_pack_says_what_the_checks_found(self):
         self.lay["places"]["yard"]["spots"]["in front of the gate"] = [1.5, 10.6]

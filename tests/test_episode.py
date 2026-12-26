@@ -173,6 +173,13 @@ class PlantedFaults(unittest.TestCase):
     def test_missing_picture(self):
         self.expect(lambda p: p["shots"][3].update(picture=""), "needs a picture")
 
+    def test_the_thumbnail_is_one_of_the_pictures(self):
+        self.expect(lambda p: p.update(thumbnail="s99"), "the thumbnail is 's99', which is no picture of the plan")
+        for name in ("s01", "s01_end"):
+            plan = example()
+            plan["thumbnail"] = name
+            self.assertEqual(episode.problems(plan), [])
+
     def test_edit_shot_needs_no_prompts(self):
         self.assertEqual(planted(lambda p: p["shots"][4].pop("narration")), [])
 

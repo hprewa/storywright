@@ -31,6 +31,16 @@ class PlantedFaults(unittest.TestCase):
         self.assertEqual(self.found(), [])
         self.assertEqual(episode.problems(staged.fresh()[0]), [])  # and it needs no prompts of its own
 
+    def test_a_picture_of_a_part_of_the_beat_has_words_of_its_own(self):
+        plan = staged.fresh()[0]
+        shot, beat = plan["shots"][0], plan["beats"][0]
+        self.assertEqual(beats.says(shot, "start", beat), "The giant comes through the gate, and the hero sees it.")
+        shot["shows"] = {"start": "The hero hears the gate."}
+        self.assertEqual([beats.says(shot, which, beat)[:17] for which in ("start", "end")], ["The hero hears th", "The giant comes t"])
+        self.assertEqual(beats.problems(plan), [])
+        self.shot(0, "s01: 'shows' has words for 'strat', which is no picture of it", shows={"strat": "Nobody would read this."})
+        self.shot(0, "s01: 'shows' has words for 'middle', which is no picture of it", shows={"middle": "It has none."})
+
     def test_the_plan_check_reads_the_beats_too(self):
         plan, _, _ = staged.fresh()
         plan["beats"][1].pop("light")
@@ -99,6 +109,25 @@ class PlantedFaults(unittest.TestCase):
     def test_the_sound_that_comes_with_a_take_is_not_used(self):
         self.shot(0, "s01: uses its take's own sound", ambience=0.5)
 
+    def test_an_even_beat_is_found(self):
+        """Seventeen shots of one to two seconds each: every cut was right, and the whole of it looked made by a machine."""
+        def cards(*lengths):
+            return lambda plan: plan["shots"].extend({"id": f"s{n}", "seconds": s, "picture": "A card.", "made_in": "edit"}
+                                                     for n, s in enumerate(lengths, 10))
+        self.expect(cards(2, 1.5, 2, 1, 2, 1.5), "the 9 shots last 1 to 2 s, so the cuts come at an even beat, like a machine's: let one "
+                                                "of them run 3 s or more")
+        self.assertEqual(self.found(cards(2, 1.5, 4, 1, 2, 1.5)), [])
+        self.assertEqual(self.found(cards(2, 1.5)), [])  # five shots have no beat to speak of
+
+    def test_a_dark_shape_is_somebody_in_the_shot(self):
+        self.shot(2, "s03: 'dark' names child, who is not in the shot", dark=["child"])
+        self.assertEqual(self.found(lambda plan: plan["shots"][2].update(dark=["giant"])), [])
+
+    def test_a_shot_has_one_camera_or_the_two_it_moves_between(self):
+        self.assertEqual(self.found(lambda plan: plan["shots"][0].update(camera=["main", "close"])), [])
+        for wrong in (["main"], ["main", "close", "main"], ["main", ""], []):
+            self.shot(0, "s01: needs its beats and a camera", camera=wrong)
+
     def test_every_shot_names_its_beats_and_its_camera(self):
         self.shot(0, "s01: needs its beats and a camera", camera="")
         self.shot(0, "s01: needs its beats and a camera; there is no beat b9", beats=["b1", "b9"])
@@ -122,6 +151,29 @@ class Pictures(unittest.TestCase):
         self.assertEqual([f["same"] for f in beats.frames(plan)], [None, None, ("s01", "end"), None, ("s02", "end"), None])
         plan["shots"][1]["transition"] = "flash"  # after a flash it is a picture of its own
         self.assertIsNone(beats.frames(plan)[2]["same"])
+
+    def test_a_camera_that_moves_sees_the_start_and_the_end_from_two_places(self):
+        plan, _, _ = staged.fresh()
+        plan["shots"][0]["camera"] = ["main", "close"]
+        frames = beats.frames(plan)
+        self.assertEqual([f["camera"] for f in frames], ["main", "close", "close", "close", "main", "main"])
+        self.assertEqual(frames[2]["same"], ("s01", "end"))  # the next shot goes on from where the camera came to rest
+
+    def test_the_moments_on_the_way_can_be_drawn_too(self):
+        """A long shot has more moments than its two ends, and a layout can show them for nothing."""
+        plan, _, _ = staged.fresh()
+        plan["shots"][0]["beats"] = ["b1", "b2", "b3"]
+        self.assertEqual([(f["which"], f["beat"]) for f in beats.frames(plan, middle=True)[:3]],
+                         [("start", "b1"), ("middle", "b2"), ("end", "b3")])
+        self.assertEqual([(f["which"], f["beat"]) for f in beats.frames(plan)[:2]], [("start", "b1"), ("end", "b3")])  # nobody pays for them
+        plan["shots"][0]["beats"] = ["b1", "b2", "b3", "b4"]
+        self.assertEqual([f["which"] for f in beats.frames(plan, middle=True)[:4]], ["start", "middle", "middle 2", "end"])
+
+    def test_one_moment_drawn_in_two_ways_is_two_pictures(self):
+        for change in ({"dark": ["giant"]}, {"poses": {"giant": "stand"}}):
+            plan, _, _ = staged.fresh()
+            plan["shots"][1].update(camera="main", **change)
+            self.assertIsNone(beats.frames(plan)[2]["same"], change)
 
     def test_a_shot_whose_ending_does_not_matter_has_one_picture(self):
         plan, _, _ = staged.fresh()

@@ -2,8 +2,9 @@
 
     python3 tools/layout.py check SHOW_DIR EPISODE_DIR     # exit 0 if the layout holds
     python3 tools/layout.py draw SHOW_DIR EPISODE_DIR      # the lineup and one rough frame per picture, to scale
-    python3 tools/layout.py cut PICTURE LEFT TOP RIGHT BOTTOM OUT.webp    # a pose, off a sheet's plain background
+    python3 tools/layout.py cut PICTURE LEFT TOP RIGHT BOTTOM OUT.webp [X,Y ...]    # a pose, off a sheet's plain background
 
+What is seen of that background between two legs doesn't touch the edge: name a point of it, X,Y, for it to go too.
 The plan's beats (tools/beats.py) say who is where; EPISODE_DIR/layout.json says where that is, in metres:
 
     {"landmark": {"name": "the door", "tall": 1.8, "file": "cast/poses/door.webp"},
@@ -27,11 +28,18 @@ The plan's beats (tools/beats.py) say who is where; EPISODE_DIR/layout.json says
   point of the file that stands on the spot ([0.5, 1], the middle of its lower edge) and "points" names others: a "hand"
   that touches, or the "face", so that nobody asks for an expression where it is out of the picture. A
   pose that "flies" casts no shadow at its feet. Someone "with" another in the beats is part of that one's pose.
+- a pose's "props" say where its picture has what they hold or wear, {"stick": "in his hand"}, in the beats' own words; as soon as
+  one of a person's poses names a thing, all of them have to. One that "looks" "away", or has "back": true, is seen from behind, and
+  nobody asks it for a face. "front" is a part of it, by its corners, that is drawn over everyone else: the jaw in front of whom it holds.
+- a person's "glows" is a colour that stays as bright in the shade: "#ff2a1e", for red eyes. "also" lists what else the beats call
+  them, ["the monster"], or ["the children"] for each of the children: the check on the words below goes by it.
+- "sun": "from" is where it stands, in degrees to the right of y, and "up" how high. With the sun behind them, everyone's front
+  lies in shade, a bright edge runs round them, and their shadows fall along the ground, long ones if it is low.
 - a camera: its place and height, the way it looks ("heading", degrees to the right of y), its "lens" (how far away
   something as tall as the picture is, in picture heights per metre: 1.67 sees 56 degrees across a 16:9 picture),
   where the "horizon" lies (0 the top of the picture, 1 the bottom), and the "picture" of the place it took, if there
   is one ("middle", when what lies straight ahead isn't in the middle of it). A camera can be a "crop" of another: the
-  same spot, seen closer. Without a picture, the things are drawn as plain shapes.
+  same spot, seen closer. Without a picture, the things are drawn as plain shapes. A camera that moves in a shot is two of these.
 - a door with an "id" is drawn open when a beat's "state" says so: {"door": "open"}.
 - a beat's "effects" are drawn too: {"what": "the dome", "shape": "dome", "at": "hero", "size": 3, "colour": "#ffd27a"},
   shapes dome, glow, puff, bits and shade ("at" a person, a "hero.hand" or a spot; "size" in metres), and beam ("from", "to").
@@ -41,17 +49,21 @@ The plan's beats (tools/beats.py) say who is where; EPISODE_DIR/layout.json says
 
 The rough frames show what each picture must show, everyone at their true size. They are the check on the story
 before a picture is paid for, what goes to the image model so that it keeps the places and sizes, and what
-tools/scale.py measures its pictures against.
+tools/scale.py measures its pictures against. A long shot's moments on the way are drawn too, for the eye; nobody pays for those.
 
 Checked: everyone placed, in a known pose, with a face that is on their sheet; the first shot of a place shows everyone
 who is there, or the next shot's "link" says what ties the two views together; whoever is in a shot is in its picture,
 and whoever is in its picture is in its cast; who touches does touch; the threat of a fight, or something of it, is in a
 picture of every one of its shots, whatever its "threat_seen" says; the two sides of a fight keep their sides; a cut
 at the same moment changes the view enough not to look like a jump; nobody who matters is too small to see on a phone;
-whoever a shot is about stays clear of the edges, if an upright cut will be made.
+nobody far off seems to touch someone near; a pose holds what the beat says; the words of a picture name nobody of whom it shows
+nothing; whoever a shot is about stays clear of the edges, if an upright cut will be made. Someone is in a picture when their
+outline is: the empty corner under a wing is nobody.
 """
 
+import math
 import os
+import re
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -66,6 +78,7 @@ from images import Refused  # noqa: E402
 SMALL = 0.06  # of the picture's height: anyone smaller is lost on a phone
 HINT = 0.01  # of the picture: the least that must be seen of a fight's threat, or of its beam or shadow
 JUMP = 1.25  # two views of one moment from the same side must differ more than this in size
+FAR, ROOM = 1.5, 1.5  # someone so many times as far away as another seems to touch them, unless so many of that one's heights lie between
 
 
 def load(ep):
@@ -111,8 +124,9 @@ def misplaced(show, lay, plan, cast):
     for shot in plan["shots"]:
         if shot.get("beats"):
             place = next(b["place"] for b in plan["beats"] if b["id"] == shot["beats"][0])
-            if shot["camera"] not in lay.get("places", {}).get(place, {}).get("cameras", {}):
-                out.append(f"{shot['id']}: there is no camera '{shot['camera']}' in {place}")
+            for name in dict.fromkeys(beats.camera(shot, end) for end in (0, -1)):
+                if name not in lay.get("places", {}).get(place, {}).get("cameras", {}):
+                    out.append(f"{shot['id']}: there is no camera '{name}' in {place}")
     return out
 
 
@@ -121,11 +135,55 @@ def touching(a, b):
     return min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]) > 0 and min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]) > 0
 
 
+def apart(a, b):
+    """The gap between two boxes, in picture heights; 0 if they overlap."""
+    return math.hypot(max(a[0] - b[0] - b[2], b[0] - a[0] - a[2], 0) * view.ASPECT, max(a[1] - b[1] - b[3], b[1] - a[1] - a[3], 0))
+
+
+def seeming(lay, beat, people, shown):
+    """Who seems to touch someone, being much further off, in one picture: [(the one far away, the near one)]. Where their feet
+    can be seen on the ground, anyone can tell how far off they are."""
+    pairs, out = [{name.partition(".")[0] for name in pair} for pair in beat.get("contact", [])], []
+    for far in shown:
+        foot = people[far]["stands"]
+        if foot and 0 < foot[0] < 1 and 0 < foot[1] < 1:
+            continue
+        out += [(far, near) for near in shown if people[far]["away"] > FAR * people[near]["away"] and {far, near} not in pairs
+                and apart(people[far]["box"], people[near]["box"]) < ROOM * people[near]["box"][3]]
+    return out
+
+
+def holds(man, now, pose, bid):
+    """Where a pose's picture has the things someone holds or wears, against where the beat has them. As soon as one of their poses
+    says where it has a thing, every pose they are seen in must."""
+    known, says, out = {thing for p in man["poses"].values() for thing in p.get("props", {})}, man["poses"][pose].get("props", {}), []
+    for thing in sorted(known):
+        meant = now.get("props", {}).get(thing, "nowhere")
+        if thing not in says:
+            out.append(f"{man['name']}'s pose '{pose}' doesn't say where its picture has the {thing}")
+        elif says[thing] != meant:
+            out.append(f"{man['name']} has the {thing} {says[thing]} in the pose '{pose}', but {meant} in {bid}")
+    return out
+
+
+def named(show, lay, shot, frame, beat, people):
+    """The names in the words of one of the plan's pictures of whom it shows nothing. What is drawn of someone, such as their
+    shadow, may be named. A name that several share ("the children") needs one of them there."""
+    place, extra = lay["places"][beat["place"]], {"start": "still_prompt", "end": "end_prompt"}.get(frame["which"])
+    words, there, names = f"{beats.says(shot, frame['which'], beat)} {shot.get(extra, '')}", view.glimpsed(show, people), {}
+    for what in view.seen_effects(beat, place, view.camera(place, frame["camera"]), people):
+        words = re.sub(re.escape(what), "", words, flags=re.I)
+    for who, man in lay["people"].items():
+        for name in (man["name"], *man.get("also", [])):
+            names.setdefault(name.lower(), set()).add(who)
+    return sorted(name for name, whose in names.items() if not whose & set(there) and re.search(rf"\b{re.escape(name)}\b", words, re.I))
+
+
 def threat_shown(show, lay, plan, frame, threat):
     """Is the threat, or something of it (a beam, a shadow), in one of the plan's pictures?"""
     beat = next(b for b in plan["beats"] if b["id"] == frame["beat"])
     place, people = lay["places"][beat["place"]], view.figures(show, lay, plan, frame)
-    if any(p["who"] == threat and view.inside(p["box"]) >= HINT for p in people):
+    if any(p["who"] == threat and view.seen(show, p) >= HINT for p in people):
         return True
     eye = view.camera(place, frame["camera"])
     return any(threat in (e.get("of"), *(str(e.get(k)).partition(".")[0] for k in ("at", "from")))
@@ -138,18 +196,20 @@ def problems(show, lay, plan, cast):
     if out:
         return out
     shots, by_id = {s["id"]: s for s in plan["shots"]}, {b["id"]: b for b in plan["beats"]}
-    pictures = [(f, {p["who"]: p for p in view.figures(show, lay, plan, f)}) for f in beats.frames(plan)]
+    every = beats.frames(plan, middle=True)
+    pictures = [(f, {p["who"]: p for p in view.figures(show, lay, plan, f)}) for f in every]
     sides = plan.get("fight", {}).get("sides", {})
     met, before = set(), None
     for sid in episode.fought(plan):
-        both, threat = [f for f in beats.frames(plan) if f["shot"] == sid], plan["fight"]["threat"]
+        both, threat = [f for f in every if f["shot"] == sid], plan["fight"]["threat"]
         if both and not any(threat_shown(show, lay, plan, f, threat) for f in both):
             says = shots[sid].get("threat_seen")
-            out.append(f"{sid}: " + (f"it should show '{says}', but nothing" if says else "nothing") + f" of the {threat} is in either of its "
-                       f"pictures: move the camera, or draw what is seen of it as an effect (\"of\": \"{threat}\")")
+            out.append(f"{sid}: " + (f"it should show '{says}', but nothing" if says else "nothing") + f" of the {threat} is in "
+                       f"{'any' if both[2:] else 'either'} of its pictures: move the camera, or draw what is seen of it as an effect "
+                       f"(\"of\": \"{threat}\")")
     for frame, people in pictures:
         shot, name = shots[frame["shot"]], f"{frame['shot']} {frame['which']}"
-        shown = {w for w, p in people.items() if view.inside(p["box"]) >= 0.2}
+        shown = view.present(show, people.values())
         beat = by_id[frame["beat"]]
         for who in shown - set(shot.get("cast", [])):
             out.append(f"{name}: {who} is in the picture but not in the shot's cast, so their sheet won't be sent")
@@ -159,9 +219,20 @@ def problems(show, lay, plan, cast):
                 eye = view.camera(place, frame["camera"])
                 if not touching(*(view.touched(n, beat, place, eye, list(people.values())) for n in pair)):
                     out.append(f"{name}: {pair[0]} and {pair[1]} touch in {beat['id']}, but they are apart in the picture")
+        for who in sorted(w for w in people if people[w]["file"]):
+            now = beat["who"][who]
+            pose = frame["poses"].get(who) or now.get("pose", "stand")
+            out += [f"{name}: {line}" for line in holds(lay["people"][who], now, pose, beat["id"])]
         for who in sorted(shown):
             if people[who]["box"][3] < SMALL:
                 out.append(f"{name}: {who} is only {people[who]['box'][3]:.0%} of the picture's height, too small to see on a phone")
+        said = named(show, lay, shot, frame, beat, list(people.values()))
+        if said:
+            out.append(f"{name}: its words name {' and '.join(said)}, but it shows nothing of them, and a model paints whatever is named: "
+                       f"say in the shot's 'shows' what this picture does show ({{\"{frame['which']}\": \"...\"}})")
+        for far, near in seeming(lay, beat, people, sorted(shown)):
+            out.append(f"{name}: {lay['people'][far]['name']} is {people[far]['away']:.0f} m away and {lay['people'][near]['name']} "
+                       f"{people[near]['away']:.0f} m, but it seems to touch them: move one of them, or the camera, until there is room between them")
         lead = next(iter(shot.get("cast", [])), None)
         if lead in shown and lay.get("upright"):
             middle = people[lead]["box"][0] + people[lead]["box"][2] / 2
@@ -181,7 +252,7 @@ def problems(show, lay, plan, cast):
     for sid, shot in shots.items():
         if not shot.get("beats"):
             continue
-        seen = {w for f, people in pictures if f["shot"] == sid for w, p in people.items() if view.inside(p["box"]) >= 0.2}
+        seen = {w for f, people in pictures if f["shot"] == sid for w in view.present(show, people.values())}
         place = by_id[shot["beats"][0]]["place"]
         out += [f"{sid}: {who} is in its cast, but in neither of its pictures" for who in shot.get("cast", [])
                 if who in lay["people"] and who not in seen and not shot.get("no_end")]
@@ -210,7 +281,7 @@ def opened(show, ep):
 def picture(ep, frame):
     """The file of a rough frame; one that repeats the picture before it has the same file."""
     shot, which = frame["same"] or (frame["shot"], frame["which"])
-    return Path(ep) / "layout" / f"{shot}_{which}.jpg"
+    return Path(ep) / "layout" / f"{shot}_{which.replace(' ', '')}.jpg"
 
 
 def draw(show, ep):
@@ -220,7 +291,7 @@ def draw(show, ep):
     if found:
         raise Refused("; ".join(found))
     view.lineup(show, lay, Path(ep) / "layout" / "lineup.jpg")
-    wanted = [f for f in beats.frames(plan) if not f["same"]]
+    wanted = [f for f in beats.frames(plan, middle=True) if not f["same"]]
     with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
         list(pool.map(view.rough, *zip(*((show, lay, plan, f, picture(ep, f)) for f in wanted))))
     return [f"wrote {Path(ep) / 'layout'}: the lineup and {len(wanted)} rough frames"]
@@ -228,13 +299,13 @@ def draw(show, ep):
 
 def main(argv):
     try:
-        if len(argv) == 8 and argv[1] == "cut":
-            view.cut(argv[2], [int(n) for n in argv[3:7]], argv[7])
+        if len(argv) >= 8 and argv[1] == "cut":
+            view.cut(argv[2], [int(n) for n in argv[3:7]], argv[7], [tuple(map(int, at.split(","))) for at in argv[8:]])
             print(f"wrote {argv[7]}")
             return 0
         if len(argv) != 4 or argv[1] not in ("check", "draw"):
             print("usage: layout.py check|draw SHOW_DIR EPISODE_DIR\n"
-                  "       layout.py cut PICTURE LEFT TOP RIGHT BOTTOM OUT.webp")
+                  "       layout.py cut PICTURE LEFT TOP RIGHT BOTTOM OUT.webp [X,Y ...]")
             return 2
         if argv[1] == "draw":
             print("\n".join(draw(argv[2], argv[3])))

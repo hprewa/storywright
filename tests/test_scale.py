@@ -190,6 +190,15 @@ class Effects(Case):
         self.expect(scale.by_eye(self.show, self.ep, "s01"), "s01 end: the hero, the child: in the dome colours change, so judge them by eye")
         self.assertEqual(scale.by_eye(self.show, self.ep, "s03"), [])
 
+    def test_a_dark_shape_against_the_sun_is_left_to_the_eye(self):
+        plan, lay, cast = staged.fresh()
+        plan["shots"][0]["dark"] = ["giant"]
+        frame, file = staged.frame_of(plan, "s01"), self.ep / "dark.jpg"
+        view.rough(self.show, lay, plan, frame, file)
+        wrong, by_eye = scale.in_one(self.show, lay, plan, cast, frame, file.relative_to(self.show))
+        self.assertEqual(wrong, [])
+        self.expect(by_eye, "s01 start: the giant: a dark shape has no colours, so judge them by eye")
+
     def test_a_beam_in_the_heros_colour_is_no_part_of_him(self):
         plan, lay, cast = staged.fresh()
         plan["beats"][0]["effects"] = [{"what": "the beam", "shape": "beam", "from": [-1.0, 10, 1], "to": "giant", "size": 1.4, "colour": "#3f7fd8"}]

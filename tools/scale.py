@@ -23,10 +23,11 @@ those who should be in the picture are looked for. Flagged:
 
 A size is a height, and the square root of an area: a crouch changes the one and a turn the other, so only
 someone who is wrong in both is flagged. A beat's effects are left out too: a blue beam isn't a part of the blue boy, nor
-are the feathers the giant left behind the giant. Whoever stands in a dome or a shadow takes on its colour, and what is left of
-someone who burst (an effect "of" them, layout.json) still has theirs: they are listed, to be judged by eye. In a take, someone
-who runs past in front of them may make them look smaller for a moment, so that isn't flagged either. Where a size is meant to change, the shot's "size" in the plan says why
-("the light makes him grow"), and it isn't checked. Whoever shows too little of their colour is listed, to be judged by eye.
+are the feathers the giant left behind the giant. Whoever stands in a dome or a shadow takes on its colour, whoever is only a
+dark shape against the light ("dark" in the shot) has none, and what is left of someone who burst (an effect "of" them,
+layout.json) still has theirs: they are listed, to be judged by eye. In a take, someone who runs past in front of them may make
+them look smaller for a moment, so that isn't flagged either. Where a size is meant to change, the shot's "size" in the plan says
+why ("the light makes him grow"), and it isn't checked. Whoever shows too little of their colour is listed, to be judged by eye.
 """
 
 import colorsys
@@ -108,10 +109,11 @@ def coded(k):
     return bytes(255 if abs(n - k * CODE) < 3 else 0 for n in range(256))
 
 
-def planes(source, people, part=None, start=None, to=None, step=None):
+def planes(source, people, part=None, start=None, to=None, step=None, small=None):
     """For each look at a picture or a video: {who: bytes}, 255 where their colour is and 0 elsewhere.
 
-    `part` (left, top, share) looks at a crop of it; `step` is how many looks a second."""
+    `part` (left, top, share) looks at a crop of it; `step` is how many looks a second. `small` (wide, high) first makes a
+    still as small as a take, with a take's colours, so that both lose as much of a thin arm."""
     if not people:
         return
     with tempfile.TemporaryDirectory() as tmp:
@@ -120,7 +122,9 @@ def planes(source, people, part=None, start=None, to=None, step=None):
         crop = "crop=iw*{2:.5f}:ih*{2:.5f}:iw*{0:.5f}:ih*{1:.5f},".format(*part) if part and part != (0, 0, 1) else ""
         cut = [*(["-ss", f"{start:.3f}"] if start else []), *(["-to", f"{to:.3f}"] if to else [])]
         run = subprocess.run(["ffmpeg", "-v", "error", *cut, "-i", str(source), "-an", "-vf",
-                              (f"fps={step}," if step else "") + f"{crop}scale={WIDE}:{HIGH}:flags=area,format=gbrp,"
+                              (f"fps={step}," if step else "") + crop
+                              + ("scale={}:{}:flags=area,format=yuv420p,".format(*small) if small else "")
+                              + f"scale={WIDE}:{HIGH}:flags=area,format=gbrp,"
                               f"lut3d=file={cube}:interp=nearest,extractplanes=r", *([] if step else ["-frames:v", "1"]),
                               "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True)
     if run.returncode:
@@ -231,9 +235,9 @@ def magic(show, lay, plan, frame):
 
 
 def doubtful(show, lay, plan, frame, wide=320, high=180):
-    """{who: why their colour proves nothing in one of the plan's pictures}. In a dome or a shadow everyone's colours change, and
-    what is left of someone who is gone, an effect "of" them, still has theirs."""
-    beat, out = next(b for b in plan["beats"] if b["id"] == frame["beat"]), {}
+    """{who: why their colour proves nothing in one of the plan's pictures}. In a dome or a shadow everyone's colours change, a dark
+    shape against the light has none, and what is left of someone who is gone, an effect "of" them, still has theirs."""
+    beat, out = next(b for b in plan["beats"] if b["id"] == frame["beat"]), dict.fromkeys(frame["dark"], "a dark shape has no colours")
     place, figures = lay["places"][beat["place"]], view.figures(show, lay, plan, frame)
     for e in beat.get("effects", []):
         if "hidden" in beat["who"].get(e.get("of"), {}):
@@ -276,16 +280,16 @@ def measured(source, people, masks, **cut):
     return out
 
 
-def expected(show, lay, plan, frame, people, masks):
+def expected(show, lay, plan, frame, people, masks, **cut):
     """{who: their size and place} as the layout has them in one of the plan's pictures, measured like a real picture."""
     beat, out = next(b for b in plan["beats"] if b["id"] == frame["beat"]), dict.fromkeys(people)
-    shown = {f["who"] for f in view.figures(show, lay, plan, frame) if view.inside(f["box"]) > 0}
+    shown = {f["who"] for f in view.figures(show, lay, plan, frame) if view.seen(show, f) > 0}
     with tempfile.TemporaryDirectory() as tmp:
         for lead in dict.fromkeys(beat["who"][who].get("with", who) for who in people if who in shown):
             drawn = Path(tmp) / f"{lead}.jpg"
             view.alone(show, lay, plan, frame, lead, drawn)
             both = [who for who in people if who in shown and beat["who"][who].get("with", who) == lead]
-            out.update({who: found for who, found in measured(drawn, people, masks)[0].items() if who in both})
+            out.update({who: found for who, found in measured(drawn, people, masks, **cut)[0].items() if who in both})
     return out
 
 
@@ -296,7 +300,7 @@ def in_one(show, lay, plan, cast, frame, file):
     people, plate = keys(cast, set(beat["who"])), bool(view.camera(lay["places"][beat["place"]], frame["camera"])["picture"])
     masks = left_out(show, lay, plan, frame, people)
     meant, found = expected(show, lay, plan, frame, people, masks), measured(Path(show) / file, people, masks)[0]
-    shown = {f["who"] for f in view.figures(show, lay, plan, frame) if view.inside(f["box"]) > 0.2}
+    shown = view.present(show, view.figures(show, lay, plan, frame))
     for who in people:
         called, now, then = lay["people"][who]["name"], found[who], meant[who]
         if who in doubt:
@@ -336,7 +340,7 @@ def by_eye(show, ep, sid):
     for frame in frames:
         still = images.keyframe(takes, frame) or layout.picture(ep, frame).resolve().relative_to(Path(show).resolve())
         out += in_one(show, lay, plan, cast, frame, still)[1]
-    here = {f["who"] for frame in frames for f in view.figures(show, lay, plan, frame) if view.inside(f["box"]) > 0}
+    here = {f["who"] for frame in frames for f in view.figures(show, lay, plan, frame) if view.seen(show, f) > 0}
     return blind(lay, cast, here) + out
 
 
@@ -410,10 +414,11 @@ def take(show, ep, sid, file=None, used=None):
     for frame in (ends[0], ends[-1]):
         for who, mask in left_out(show, lay, plan, frame, people).items():
             masks[who] = masks.get(who, 0) | mask
+    small = view.picture_size(show / file)
     for frame in (ends[0], ends[-1]):
         still = images.keyframe(takes, frame)
-        at.append(measured(show / still, people, masks)[0] if still and (show / still).is_file()
-                  else expected(show, lay, plan, frame, people, masks))
+        at.append(measured(show / still, people, masks, small=small)[0] if still and (show / still).is_file()
+                  else expected(show, lay, plan, frame, people, masks, small=small))
     looks, out = measured(show / file, people, masks, step=STEP, start=(used or [None])[0], to=(used or [None, None])[1]), []
     doubt = {**doubtful(show, lay, plan, ends[0]), **doubtful(show, lay, plan, ends[-1])}
     for who in [w for w in people if w not in doubt]:

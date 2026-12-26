@@ -172,3 +172,31 @@ Append-only, newest at the bottom.
   soon nobody believes it.
 - 2026-12-26: The plan check refuses a smiling face in front of a fight's threat, unless the beat says why. Why: Harsh found it
   in a finished film, and it came back in the next plan, where it costs nothing to find.
+- 2026-12-26: The plan check refuses an even beat: with eight shots or more, one of them has to last at least twice as long as the
+  middle one. Why: Harsh found a steady tick of cuts in two versions of one film, and a plan shows it before anything is drawn.
+- 2026-12-26: A camera that moves is two cameras on the map, one for the start of the shot and one for its end, and the request for
+  the take says how it goes from the one to the other. Why: then both ends are measured like any other picture, and nobody has to
+  describe the move.
+- 2026-12-26: A long shot names the moments on its way, and the layout draws them, but no still is made of them. Why: a clip is held
+  by its two ends; the middle is there for the eye, and in the words of the request.
+- 2026-12-26: The rough frames are lit from the place's own sun: a front in shade, a bright edge, shadows along the ground. The
+  request says the same in words. Why: Harsh saw figures lit from the front before a low sun, and they looked pasted on. A model
+  copies the light of what it is given.
+- 2026-12-26: Someone can be only a dark shape in a shot (`dark`). Their size is then judged by eye, and no face is asked for. Why: a
+  shape against the sun has no colour to measure, and no face to see.
+- 2026-12-26: Whether someone is in a picture goes by their outline, not by the box round it. Why: a monster was counted as there by
+  the empty corner under its wing.
+- 2026-12-26: The layout check compares how far off two people are when they seem to touch. Where someone's feet can be seen on the
+  ground it says nothing, since anyone can tell there. Why: a monster far out over a river seemed to nuzzle the hero on a roof.
+- 2026-12-26: A pose says where its picture has each thing that someone holds (`props`), and once one of a person's poses does, all of
+  them must. Why: the check used to compare the beats with each other, and the cut-out showed something else. A pose that is left out
+  by mistake would let the same fault through.
+- 2026-12-26: `thumbnail` in the plan names the still that will stand for the episode. Why: it is chosen while its picture can still be
+  made for the job, and the page to approve marks it.
+- 2026-12-26: A shot can say in words of its own what one of its pictures shows (`shows`), and the layout check refuses a picture
+  whose words name someone of whom it shows nothing. The layout lists what else the beats call people (`also`). Why: a beat is the
+  whole moment, and a close view of it has only a part. Words that somebody chose are better than a tool that cuts sentences out.
+- 2026-12-26: Those words are under the seal of the beats. Why: they are what a model is told in place of the beat's own, so a change
+  to them after the approval has to be approved too.
+- 2026-12-26: `tools/keyframes.py ... --rough` prints every request with the rough frames in place of the stills to come. Why: three
+  faults of a layout could only be seen there, and the requests used to be printed one by one, when each was about to be paid for.

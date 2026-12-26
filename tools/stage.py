@@ -68,11 +68,11 @@ def content(show, ep, stage):
     plan, picks = episode.load(ep / "episode.json"), images.load_takes(ep).get("picks", {})
     shots = plan["shots"]
     if stage == "beats":
-        return [plan.get("beats"), [[s["id"], s.get("beats"), s.get("gap")] for s in shots]]
+        return [plan.get("beats"), [[s["id"], s.get("beats"), s.get("gap"), *([s["shows"]] if s.get("shows") else [])] for s in shots]]
     if stage == "layout":
         lay = {k: v for k, v in images.read(ep / "layout.json").items() if k not in ("ask", "answers")}
         faces = {who: c.get("expressions") for who, c in images.cast_of(show).items() if who in lay["people"]}
-        return [lay, faces, [[s["id"], s.get("camera"), s.get("poses")] for s in shots]]
+        return [lay, faces, [[s["id"], s.get("camera"), s.get("poses"), *([s["dark"]] if s.get("dark") else [])] for s in shots]]
     if stage == "keyframes":
         files = {f"{f['shot']} {f['which']}": images.keyframe({"picks": picks}, f) for f in beats.frames(plan)}
         return {name: [file, sum_of(show / file) if file else None] for name, file in files.items()}
@@ -129,7 +129,7 @@ def checks(show, ep, stage, file=None):
         return {"plan": episode.problems(plan) + ([] if "beats" in plan else ["the plan has no beats yet"])}
     if stage == "layout":
         lay, plan, cast = layout.opened(show, ep)
-        gone = [f"{f['shot']} {f['which']}: its rough frame isn't drawn yet (layout.py draw)" for f in beats.frames(plan)
+        gone = [f"{f['shot']} {f['which']}: its rough frame isn't drawn yet (layout.py draw)" for f in beats.frames(plan, middle=True)
                 if not layout.picture(ep, f).is_file()]
         return {"layout": layout.problems(show, lay, plan, cast) + gone}
     if stage == "keyframes":

@@ -1,6 +1,8 @@
 """Nothing is made from words alone: what goes with every picture and every clip is checked here, without sending anything."""
 
 import base64
+import contextlib
+import io
 import json
 import sys
 import unittest
@@ -8,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
+import beats  # noqa: E402
 import cards  # noqa: E402
 import images  # noqa: E402
 import keyframes  # noqa: E402
@@ -86,6 +89,14 @@ class Requests(Case):
         self.assertEqual(pictures[:2], ["episodes/01/layout/s01_end.jpg", "episodes/01/stills/s01_try1.jpg"])
         self.assertIn("picture 2 is how this shot starts, a moment earlier", prompt)
 
+    def test_an_end_still_seen_from_elsewhere_is_told_so(self):
+        """Or the painter keeps the framing of the start, which it is told to keep everything else of."""
+        plan = staged.fresh()[0]
+        plan["shots"][0]["camera"] = ["main", "close"]
+        staged.write(self.ep, episode=plan)
+        self.pick("s01")
+        self.assertIn("picture 2 is how this shot starts, a moment earlier, before the camera moved: the same place", self.request("s01_end")[0])
+
     def test_a_start_still_takes_after_the_end_of_the_shot_before(self):
         self.pick("s01", "s01_end")
         prompt, pictures = self.request("s02")
@@ -111,6 +122,35 @@ class Requests(Case):
         self.assertIn("The coloured shapes in it stand for the light and dust: paint the real thing.", prompt)
         self.assertNotIn("a far fire", prompt)  # it is out of the picture
 
+    def test_the_painter_is_told_where_the_sun_stands(self):
+        """"From behind" stood in the plan, and the figures still came back lit from the front."""
+        prompt = self.request("s01")[0]
+        self.assertIn("The light: morning sun, low, from the right. The sun stands low behind everyone, a little to the right: every front "
+                      "lies in soft shade", prompt)
+        self.assertIn("long shadows fall over the ground towards the camera", prompt)
+        plan, lay, _ = staged.fresh()
+        plan["shots"][1]["camera"], lay["places"]["yard"]["cameras"]["faces"] = "faces", {"crop": "main", "zoom": 6, "centre": [0.31, 0.71]}
+        staged.write(self.ep, episode=plan, layout=lay)
+        prompt = self.request("s02")[0]
+        self.assertIn("The sun stands low behind everyone", prompt)
+        self.assertNotIn("shadows", prompt)  # no feet, no ground: a model would tilt the camera to find some
+        lay = staged.fresh()[1]
+        del lay["places"]["yard"]["sun"]
+        staged.write(self.ep, layout=lay, episode=staged.fresh()[0])
+        prompt = self.request("s01")[0]
+        self.assertIn("soft shadows where they stand", prompt)
+        self.assertNotIn("The sun stands", prompt)
+
+    def test_a_dark_shape_is_not_asked_for_a_face(self):
+        plan = staged.fresh()[0]
+        plan["shots"][0]["dark"] = ["giant"]
+        staged.write(self.ep, episode=plan)
+        prompt, pictures = self.request("s01")
+        self.assertIn("The giant: only a dark shape against the light, with a bright edge.", prompt)
+        self.assertNotIn("angry", prompt)
+        self.assertNotIn("cast/faces/giant_angry.png", pictures)
+        self.assertIn("cast/giant.png", pictures)  # its outline still has to be right
+
     def test_whoever_left_before_is_not_named(self):
         """Three children had gone inside, and ten requests in a row still spoke of them."""
         self.pick("s02_end")
@@ -124,6 +164,32 @@ class Requests(Case):
         self.assertNotIn("angry", prompt)
         self.assertNotIn("cast/faces/giant_angry.png", pictures)
         self.assertIn("The small blue boy: scared, with exactly the face of", prompt)
+
+    def test_someone_seen_from_behind_is_not_asked_for_a_face(self):
+        """Asked for a face, a model turns them round until it shows."""
+        self.pick("s01", "s01_end")
+        self.assertIn("cast/faces/hero_scared.png", self.request("s02")[1])
+        plan, lay, _ = staged.fresh()
+        plan["shots"][1]["poses"] = {"hero": "behind"}
+        for pose in ({"looks": "away"}, {"looks": "right", "back": True}):
+            lay["people"]["hero"]["poses"]["behind"] = {"file": "cast/hero.png", **pose}
+            staged.write(self.ep, episode=plan, layout=lay)
+            prompt, pictures = self.request("s02")
+            self.assertNotIn("cast/faces/hero_scared.png", pictures)
+            self.assertIn("The small blue boy: seen from behind; the stick in his belt.", prompt)
+
+    def test_a_picture_of_a_part_of_the_beat_is_asked_for_in_its_own_words(self):
+        plan = staged.fresh()[0]
+        plan["shots"][0]["shows"] = {"start": "The hero hears the gate.", "end": "The hero feels a hand."}
+        staged.write(self.ep, episode=plan)
+        staged.picked(self.show, self.ep)
+        prompt = self.request("s01")[0]
+        self.assertIn("The moment: The small blue boy hears the gate. The light:", prompt)
+        self.assertNotIn("The giant comes through the gate", prompt)
+        self.assertIn("The moment: The small blue boy feels a hand.", self.request("s01_end")[0])
+        self.assertIn("The moment: The child is in the doorway. The giant's hand is on", self.request("s02")[0])  # the beat's own again
+        self.assertIn("It starts: The small blue boy hears the gate. It ends: The small blue boy feels a hand. Every face",
+                      shots.between(self.show, self.ep, plan, plan["shots"][0], images.load_takes(self.ep))[2].replace("The faces", "Every face"))
 
     def test_a_view_nobody_has_a_picture_of_gets_the_place_as_it_is(self):
         plan = staged.fresh()[0]
@@ -140,6 +206,22 @@ class Requests(Case):
         staged.write(self.ep, episode=plan)
         self.refuses("s02 is the picture s01_end: the shot goes on from it", self.request, "s02")
         self.refuses("the plan has no keyframe 's09'", self.request, "s09")
+
+    def test_every_request_can_be_read_before_the_first_is_paid_for(self):
+        """In a real one something was in the wrong hand, and nobody had looked."""
+        self.pick()
+        self.refuses("pick the shot's start still first", keyframes.request, self.show, self.ep, "s01_end")
+        rough = [p.name for p in keyframes.request(self.show, self.ep, "s01_end", rough=True)[1]]
+        self.assertEqual(rough[:2], ["s01_end.jpg", "s01_start.jpg"])  # the start's rough frame, in place of its still
+        plan, said = staged.fresh()[0], io.StringIO()
+        with contextlib.redirect_stdout(said):
+            self.assertEqual(keyframes.main(["keyframes.py", str(self.show), str(self.ep), "--rough"]), 0)
+        self.assertEqual([line[3:] for line in said.getvalue().splitlines() if line.startswith("== ")],
+                         [keyframes.name_of(f) for f in beats.frames(plan) if not f["same"]])
+        self.assertEqual(said.getvalue().count("prompt: One single full-frame picture"), said.getvalue().count("== "))
+        self.pick("s01")
+        kept = [p.name for p in keyframes.request(self.show, self.ep, "s01_end", rough=True)[1]]
+        self.assertNotIn("s01_start.jpg", kept)  # a still that is picked goes before a rough frame
 
     def test_a_picture_without_its_rough_frame_is_not_asked_for(self):
         (self.ep / "layout" / "s01_start.jpg").unlink()
@@ -223,8 +305,33 @@ class OnTheApiRoute(Case):
         staged.write(self.ep, episode=plan)
         staged.picked(self.show, self.ep)
         self.reach("motion")
-        self.assertIn("It starts: The giant comes through the gate, and the small blue boy sees it. Then: The hero waves the child in first. "
-                      "It ends: The child is in the doorway.", "\n".join(self.make("s01")))
+        self.assertIn("It starts: The giant comes through the gate, and the small blue boy sees it. Then: The small blue boy waves the child in "
+                      "first. It ends: The child is in the doorway.", "\n".join(self.make("s01")))  # a name goes from the start of a sentence too
+
+    def test_a_camera_that_goes_from_one_place_to_another_is_told_which_way(self):
+        staged.picked(self.show, self.ep)
+        for cameras, words in ((["main", "close"], "The camera moves slowly closer all the way through, from what the first picture shows to "
+                                                   "what the last one shows."),
+                               (["close", "main"], "The camera moves slowly back all the way"), (["main", "low"], "The camera moves slowly all the way"),
+                               (["main", "side"], "The camera moves slowly across all the way"), (["main", "main"], "The camera doesn't move.")):
+            plan, lay, _ = staged.fresh()
+            plan["shots"][0]["camera"] = cameras
+            lay["places"]["yard"]["cameras"].update(side={"crop": "main", "zoom": 1.5, "centre": [0.6, 0.62]})
+            if "side" in cameras:
+                lay["places"]["yard"]["cameras"]["main"] = {**lay["places"]["yard"]["cameras"]["main"], "crop": "all", "zoom": 1.5, "centre": [0.42, 0.62]}
+                lay["places"]["yard"]["cameras"]["all"] = staged.fresh()[1]["places"]["yard"]["cameras"]["main"]
+                lay["places"]["yard"]["cameras"]["side"]["crop"] = "all"
+            staged.write(self.ep, episode=plan, layout=lay)
+            self.assertIn(words, shots.between(self.show, self.ep, plan, plan["shots"][0], images.load_takes(self.ep))[2])
+
+    def test_a_moment_on_the_way_is_said_on_the_way(self):
+        plan, lay, _ = staged.fresh()
+        plan["shots"][0].update(beats=["b1", "b2", "b3"], video_prompt="He never looks away.")
+        staged.write(self.ep, episode=plan)
+        staged.picked(self.show, self.ep)
+        self.assertIn("It starts: The giant comes through the gate, and the small blue boy sees it. Then: The child is in the doorway. The giant's "
+                      "hand is on the small blue boy. He never looks away. It ends: The small blue boy ducks under the hand.",
+                      shots.between(self.show, self.ep, plan, plan["shots"][0], images.load_takes(self.ep))[2])
 
     def test_a_camera_that_moves_is_told_how(self):
         plan = staged.fresh()[0]

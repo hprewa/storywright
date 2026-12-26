@@ -20,7 +20,8 @@ back in every take made from it.
 ## Steps
 
 1. `python3 tools/keyframes.py SHOW_DIR EPISODE_DIR` lists every picture the plan needs. Run `tools/budget.py`, and read a
-   dry run (without `--go`) before each paid call: it shows the words and every picture that goes with them.
+   dry run (without `--go`) before each paid call: it shows the words and every picture that goes with them. With `--rough` it
+   prints every request before anything is paid for, with the rough frames in place of the stills to come.
 2. **The order.** The widest view of a place first, since the others take its light from it. Then shot by shot: the start,
    and the end, which is made from the start. The next start still gets this end still too: it is the same moment.
 3. **Look at each one enlarged before anything is made from it:** faces, hands, clothes, what everyone holds, how many
@@ -29,7 +30,7 @@ back in every take made from it.
 5. **One thing wrong:** `images.py fix`, one change at a time. **Wrong twice:** the shot asks too much. Change the pose, the
    camera or the beat, which means the layout goes back to Harsh.
 6. **The board:** `python3 tools/board.py keyframes SHOW_DIR EPISODE_DIR OUT.html`, every still in the order it will be seen.
-   Send it, and wait. His answer goes in with `tools/stage.py approve ... keyframes "his words"`.
+   Send it, and wait. The answer goes in with `tools/stage.py approve ... keyframes "Harsh's words"`.
 
 ## Rules
 
@@ -37,6 +38,8 @@ back in every take made from it.
 - A shot has an end still unless its ending doesn't matter, and then the plan says why (`no_end`). A contact, a landing or
   a change of face always has one.
 - An expression comes from its sheet, never from a word in the prompt.
+- **One light on everyone.** The request says where the sun stands for this camera. A figure lit from the front before a low sun
+  looks pasted on: send it back, however good the rest is.
 - One shot's end still and the next one's start still show the same moment, place and sizes: from another side, or straight on.
 - Put the end still well away from the start: between two poses close together, a big move comes back small.
 - **To name a thing is to ask for it.** The request leaves out whoever isn't there, a face that is out of the picture, and

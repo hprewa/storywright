@@ -12,7 +12,7 @@ This skill has two stages of an episode: the animatic, before anything is filmed
 **In:** the approved keyframes, and temporary sound: a bed, rough effects, a scratch reading of the lines. None of it is kept.
 **Made by:** `python3 tools/animatic.py SHOW_DIR EPISODE_DIR LANG OUT.mp4`. Each still gets half of its shot. What has no sound
 yet is listed, and an unrecorded line is written in the picture.
-**Approved by:** Harsh, by watching it at full speed: `tools/stage.py approve ... animatic "his words" OUT.mp4`.
+**Approved by:** Harsh, by watching it at full speed: `tools/stage.py approve ... animatic "Harsh's words" OUT.mp4`.
 
 1. Watch it once, at full speed, before looking at anything else. If the story doesn't read as stills, video won't fix it.
 2. Do the retell test here: someone who doesn't know the story watches it once, and tells it back. Whatever they miss or get

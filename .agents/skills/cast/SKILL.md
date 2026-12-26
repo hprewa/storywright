@@ -35,13 +35,16 @@ model and save the result. Either way the sheet is approved before any shot uses
 A model asked for an expression in words invents one: a menacing monster told to look surprised became a goofy cartoon bird.
 
 - **Expression sheets.** List every face the beats name (`face`), and draw each on a sheet made from the character's own: the
-  same head at the same angle, a few faces to a sheet, and nothing else changed. Say what must stay: a threat that is
-  shocked is still a threat. Cut each face out to a picture of its own, and name it under `expressions` in `cast.json`:
+  same head at the same angle, a few faces to a sheet, and nothing else changed. One person to a sheet: three children asked for
+  in one picture came back as twins. Say what must stay: a threat that is shocked is still a threat. Cut each face out to a
+  picture of its own, and name it under `expressions` in `cast.json`:
   `{"shocked": "cast/faces/giant_shocked.jpg"}`. Harsh approves them with the layout.
 - **Poses.** One picture for each pose the beats name, on a plain background, whole, in the view the camera has.
-  `tools/layout.py cut` takes it off its sheet (skill `layout`).
+  `tools/layout.py cut` takes it off its sheet (skill `layout`). Two poses to a sheet came out well; eight didn't. Say where the
+  camera stands and what they hold: a view from behind needs a drawing of its own.
 - **A key colour,** so that tools can measure them: a colour nobody and nothing near them has (`key`; the header of
-  `tools/scale.py`). Try it with `tools/scale.py measure`. If there is none, say why in `unkeyed`; then they are checked by eye.
+  `tools/scale.py`). Try it with `tools/scale.py measure`, on a rough frame too: in the shade a colour is darker. If there is
+  none, say why in `unkeyed`; then they are checked by eye.
 - **Marks:** the small things that make them who they are, such as red eyes (`marks`; the header of `tools/takes.py`).
 
 ## A second look
@@ -54,7 +57,8 @@ and add new ones:
 - One picture per entry. The four views come first. Close-ups of faces, or a pose with the wings spread, are
   a second entry that attaches the first one's picture.
 - Characters who are new to both looks attach a finished sheet in the new look, for its style and build.
-- A place that shots must match gets an entry too, with nobody in it and the light it has all episode.
+- A place that shots must match gets an entry too, with nobody in it and the light it has all episode. Another view of it is made
+  from a flat sketch, drawn from the map, and the painted wide view.
 - Check each sheet against its first-look source part by part before it is used.
 
 ## Rules

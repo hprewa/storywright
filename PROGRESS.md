@@ -13,10 +13,14 @@
 Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
 
 - [ ] S.1 The stages and their gates: `tools/stage.py`, and paid tools that refuse to run ahead of one. Built and tested
-- [ ] S.2 Beats in the plan, checked across every cut (`tools/beats.py`). Built and tested
-- [ ] S.3 The layout: skill, `tools/layout.py`, the map, the lineup, the rough frames and the pack. Built and tested; the
-      first pack was corrected and waits for Harsh
-- [ ] S.4 The keyframes: skill, `tools/keyframes.py`, the board. Built and tested; not used on a real episode yet
+- [ ] S.2 Beats in the plan, checked across every cut (`tools/beats.py`), and cuts that don't come at an even beat. Built and
+      tested
+- [ ] S.3 The layout: skill, `tools/layout.py`, the map, the lineup, the rough frames and the pack. Built and tested. Harsh
+      reviewed the first pack (2026-12-26); what the review needed is in: light from the place's own sun, cameras that move, long
+      shots with moments on the way, and checks for what seems to touch, what a pose holds and who is named. The second pack
+      waits for Harsh
+- [ ] S.4 The keyframes: skill, `tools/keyframes.py`, the board. Built and tested, and every request of a real episode read
+      before any was paid for (`--rough`); no still made yet
 - [ ] S.5 The animatic: `tools/animatic.py`. Built and tested, and tried on a real episode's rough frames
 - [ ] S.6 Motion: the shots skill rewritten, takes filmed between two stills, `tools/scale.py` and `tools/takes.py`. Built and
       tested, and tried on the takes of the test that Harsh turned down; no staged take filmed yet

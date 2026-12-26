@@ -85,6 +85,12 @@ class Stages(unittest.TestCase):
         self.change("layout", lambda lay: lay["people"]["hero"].update(tall=1.2))
         stage.need(self.show, self.ep, "keyframes")  # put back as it was, it holds again
 
+    def test_the_words_for_a_picture_are_part_of_what_is_approved(self):
+        """They stand in for the beat's own, and a model paints whatever they name."""
+        self.approve("beats", "layout")
+        self.change("episode", lambda plan: plan["shots"][0].update(shows={"start": "The hero hears a giant's step."}))
+        self.refuses("the beats changed after it was approved on 2026-01-05", stage.need, self.show, self.ep, "keyframes")
+
     def test_a_question_to_the_person_is_no_part_of_what_they_approve(self):
         self.approve("beats", "layout")
         self.change("layout", lambda lay: lay.update(ask=["Is the giant too tall?"]))

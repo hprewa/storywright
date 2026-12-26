@@ -16,14 +16,17 @@ in the show's repo under `episodes/NN-slug/`.
 
 1. Write the story as 5 to 7 beats first: the hook, the problem, two or three turns, the end, and
    what pulls the viewer to the next episode (or the game).
-2. Break each beat into shots of 8 seconds or less. One idea per shot; cut on action. In a fight or a chase,
-   keep to "Story across the cuts" in `LESSONS.md`, and name the `fight` in the plan (the header of
-   `tools/episode.py`), so that the check finds any shot the threat is missing from.
+2. Break each beat into shots of 8 seconds or less. One idea per shot; cut on action. **Vary their lengths:** cuts at an even beat
+   look machine-made. Let an arrival or a clash run for five seconds, and keep the blows short (the check finds an even beat). A
+   long shot can name the moments on its way (`"beats": ["b1", "b2", "b3"]`), and its camera can move (`"camera": ["wide",
+   "closer"]`). In a fight or a chase, keep to "Story across the cuts" in `LESSONS.md`, and name the `fight` in the plan (the header
+   of `tools/episode.py`), so that the check finds any shot the threat is missing from.
 3. **Write the beats down** (`beats` in the plan; the header of `tools/beats.py` says how). A beat is a moment a picture must
    show. For each one: where everyone is, which way they face, their pose and the face they make, what they hold and where, who
    is out of sight and where they went, who touches whom, the light, and the state of things (a door, dust, damage). Then say
    for each shot which beat it starts and ends on. Write every beat's sentence so that it stands on its own, with names: it goes
-   into the requests, and a model doesn't know who "he" is. A shot starts on the beat the last one ended on, unless something covers
+   into the requests, and a model doesn't know who "he" is. Where a close view has only a part of the beat in it, the shot says what
+   that picture shows (`shows`). A shot starts on the beat the last one ended on, unless something covers
    the change. Read the beats alone, in order: the whole story has to be there.
 4. Write the narration last, to fit: at most 2.5 words a second, read slowly. Leave some shots
    silent; music and ambience carry them.
@@ -33,8 +36,9 @@ in the show's repo under `episodes/NN-slug/`.
 6. If the episode goes out in more than one language, list them in `languages` (primary first)
    and write narration as a map of language to line. Write the primary language first;
    translate once the script is approved, so each line reads naturally and still fits its shot.
-7. Run the check and fix every line it prints. Begin the stages (`tools/stage.py start`), give Harsh the script, and record his
-   answer with `tools/stage.py approve ... beats "his words"`.
+7. Name the picture that will stand for the episode where viewers choose it (`thumbnail`), so that it is made for the job.
+8. Run the check and fix every line it prints. Begin the stages (`tools/stage.py start`), give Harsh the script, and record the
+   answer with `tools/stage.py approve ... beats "Harsh's words"`.
 
 ## Rules
 
@@ -45,6 +49,8 @@ in the show's repo under `episodes/NN-slug/`.
   tellings differ, say which one this follows.
 - **Everyone reacts to what is happening.** In a beat where someone is in danger, nobody smiles, stands idle or looks away. The
   check finds the smile (say `why`, if it is meant). For the rest, read every beat and ask what each of them is doing about it.
+- **Do it the way the real animal does,** or the real person. A heron grips its fish, lifts it, flicks it up and swallows it: four
+  pictures. A beak that just shuts round someone looks fake.
 - **A move no model can do** (a somersault, a flip, a tumble, two who grapple) is either acted out by a person for the
   model to copy (`move`), or split, so that a cut or a flash hides its middle (`split`). The check finds the words.
 - Say what each shot shows, plainly. The prompts describe pictures, not feelings ("he grins", not
