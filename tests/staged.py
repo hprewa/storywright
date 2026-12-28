@@ -80,7 +80,7 @@ BEATS = [
      "who": who(hero="by the door, right, stand, scared", child="in the doorway, left, stand, scared", giant="in front of the gate, left, bend, angry")},
     {"id": "b3", "what": "The hero ducks under the hand.", "state": {"door": "shut"},
      "who": who(hero="by the door, right, crouch, scared", child=INSIDE, giant="in front of the gate, left, bend, shocked")},
-    {"id": "b4", "what": "The giant backs away, with light on its chest.", "state": {"door": "shut"},
+    {"id": "b4", "what": "The giant backs away, with light on its chest.", "filmed": "The giant backs away and holds its chest.", "state": {"door": "shut"},
      "effects": [{"what": "the light", "shape": "glow", "at": "giant", "size": 1.2, "colour": "#ffe9a8"}],
      "who": who(hero="by the door, right, stand, calm", child=INSIDE, giant="by the gate, left, stand, shocked")}]
 HEAR = {"b1": {"music": "a low drum starts", "sounds": ["heavy steps"]}, "b2": {"music": "goes on", "sounds": ["a hand slaps the ground"]},
@@ -193,9 +193,12 @@ def frame_of(plan, name):
 
 def colour_at(path, at, seconds=0):
     """The colour of a picture, or of a film at a moment, round a point that is given in shares of its size."""
-    return tuple(subprocess.run(["ffmpeg", "-v", "error", "-ss", str(seconds), "-i", str(path), "-frames:v", "1", "-vf",
-                                 f"crop=iw/20:ih/20:iw*{at[0]}-iw/40:ih*{at[1]}-ih/40,scale=1:1:flags=area,format=rgb24", "-f", "rawvideo", "-"],
-                                capture_output=True, check=True).stdout[:3])
+    seek = ["-ss", str(seconds)] if seconds else []  # ffmpeg gives nothing of a picture that it is told to seek in, not even to its start
+    colour = tuple(subprocess.run(["ffmpeg", "-v", "error", *seek, "-i", str(path), "-frames:v", "1", "-vf",
+                                   f"crop=iw/20:ih/20:iw*{at[0]}-iw/40:ih*{at[1]}-ih/40,scale=1:1:flags=area,format=rgb24", "-f", "rawvideo", "-"],
+                                  capture_output=True, check=True).stdout[:3])
+    assert len(colour) == 3, f"no picture in {path} at {seconds} s"
+    return colour
 
 
 LOOK = "cast/dusk.cube"

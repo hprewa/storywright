@@ -14,7 +14,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 import effects  # noqa: E402
+import images  # noqa: E402
 import staged  # noqa: E402
+import view  # noqa: E402
 
 BEAM = {"kind": "beam", "from": 0.25, "to": 1.25, "start": [0.2, 0.5], "end": [0.8, 0.5], "colour": "#20e040", "wide": 0.08, "grow": 0.25}
 GLOW = {"kind": "glow", "from": 0.25, "to": 1.25, "at": [[0.25, 0.3, 0.5], [1.25, 0.7, 0.5]], "size": 0.1, "colour": "#3060ff"}
@@ -56,6 +58,27 @@ class Ways(unittest.TestCase):
         self.assertEqual(effects.drawn(plan, 15).shapes, effects.drawn(copy.deepcopy(plan), 15).shapes)
         self.assertNotEqual(effects.drawn(plan, 15).shapes, effects.drawn(plan, 16).shapes)
 
+    def test_a_point_with_a_name_stands_for_its_way(self):
+        path = [[0, 0.1, 0.1], [1, 0.5, 0.2]]
+        plan = {"points": {"the mouth": path, "the wall": [0.5, 0.6]}, "effects": [
+            {**BEAM, "start": "the mouth", "end": "the wall", "what": "the green beam"}, {**HIT, "at": 1, "centre": "the mouth"}]}
+        self.assertEqual(effects.problems(plan, 1.5), [])
+        beam, hit = effects.named(plan)["effects"]
+        self.assertEqual((beam["start"], beam["end"]), (path, [0.5, 0.6]))
+        self.assertEqual([round(c, 6) for c in hit["centre"]], [0.5, 0.2])  # a blow has one place: where the mouth is then
+        self.assertNotIn("points", effects.named(plan))
+
+    def test_a_light_can_grow_and_a_beam_get_wider_on_its_way(self):
+        self.assertEqual([effects.much(0.2, 9)] + [round(effects.much([[1, 0.1], [2, 0.3]], t), 6) for t in (0, 1, 1.5, 2, 9)],
+                         [0.2, 0.1, 0.1, 0.2, 0.3, 0.3])
+
+        def width(plan, x):
+            at = [y for _, points, _ in effects.drawn({"effects": [plan]}, 18).shapes for u, y in points if abs(u - x * 16 / 9) < 0.06]
+            return max(at) - min(at)
+        wider = {**BEAM, "wide": 0.02, "end_wide": 0.16}
+        self.assertGreater(width(wider, 0.75), 3 * width(wider, 0.25))
+        self.assertLess(width(BEAM, 0.75), 1.6 * width(BEAM, 0.25))
+
     def test_sparks_burn_out(self):
         plan = {"effects": [{**FLASH, "sparks": 30}]}
         count = [len(effects.drawn(plan, n).shapes) for n in (11, 14, 31)]
@@ -86,8 +109,12 @@ class PlantedFaults(unittest.TestCase):
                 "'colours' must be a list of its ink, and a paper": {**HIT, "colours": ["#101010"]},
                 "'frames' must be a whole number from 1 to 3, not 5": {**HIT, "frames": 5},
                 "'rays' must be a whole number from 0 to 60, not 2.5": {**GLOW, "rays": 2.5},
-                "'size' must be a number from 0 to 1, not \"big\"": {**GLOW, "size": "big"},
-                "'wide' must be a number from 0 to 0.5, not 40": {**BEAM, "wide": 40}}.items():
+                "'size' must be a number from 0 to 1, or a list of [seconds, number], not \"big\"": {**GLOW, "size": "big"},
+                "'size' must be a number from 0 to 1, or a list of [seconds, number], not [[0, 0.1], [1, 3]]": {**GLOW, "size": [[0, 0.1], [1, 3]]},
+                "'end_wide' must be a number from 0 to 0.5": {**BEAM, "end_wide": [[1, 0.1], [0, 0.2]]},
+                "'twist' must be a number from 0 to 1, not [[0, 1]]": {**BEAM, "twist": [[0, 1]]},
+                "'start' is 'mouth', and there is no such name under \"points\"": {**BEAM, "start": "mouth"},
+                "'wide' must be a number from 0 to 0.5, or a list of [seconds, number], not 40": {**BEAM, "wide": 40}}.items():
             with self.subTest(says):
                 found = self.wrong(one)
                 self.assertEqual(len(found), 1, found)
@@ -95,6 +122,8 @@ class PlantedFaults(unittest.TestCase):
         self.assertIn("'dim' must be from 0 to 0.8", self.wrong(BEAM, dim=2)[0])
         self.assertIn("it must say", effects.problems({"effects": []}, 1.5)[0])
         self.assertEqual(self.wrong("a beam"), ['effect 1: must be {...}, not "a beam"'])
+        self.assertEqual(self.wrong(BEAM, points={"mouth": [[1, 0, 0], [0, 1, 1]]}), ["the points: the times of 'mouth' must go up"])
+        self.assertEqual(self.wrong(BEAM, points=[[0, 0]]), ["'points' must be {name: a place or a way}"])
 
     def test_every_number_has_its_limit(self):
         numbers = {key for taken in effects.TAKES.values() for key in taken} - {"colour", "colours", "frames"} | {"size"}
@@ -217,6 +246,23 @@ class Film(unittest.TestCase):
                                   capture_output=True, text=True, check=True).stdout
             streams = {s["codec_type"]: s for s in json.loads(said)["streams"]}
             self.assertEqual((streams["video"]["nb_frames"], streams["video"]["pix_fmt"], "audio" in streams), ("36", "yuv420p", True))
+
+    def test_a_take_that_is_larger_stays_as_large(self):
+        staged.run("-f", "lavfi", "-i", "color=0x808080:s=1920x1080:r=24:d=0.25", "-c:v", "libx264", "-preset", "ultrafast", self.dir / "large.mp4")
+        out = effects.laid(self.dir / "large.mp4", {"effects": [{**BEAM, "from": 0, "to": 0.25, "grow": 0}]}, self.dir / "large_out.mp4")
+        self.assertEqual(view.picture_size(out), (1920, 1080))
+        self.assertGreater(min(at(points(out, 2), 0.5, 0.5)), 200)
+        self.assertEqual(view.picture_size(self.films["beam"]), (1280, 720))
+
+    def test_a_still_can_be_lit_too(self):
+        staged.run("-f", "lavfi", "-i", "color=0x808080:s=1600x900", "-frames:v", "1", "-update", "1", self.dir / "still.png")
+        out = effects.still(self.dir / "still.png", {"effects": [{**GLOW, "from": 0, "to": 2, "at": [0.3, 0.5]}]}, self.dir / "lit" / "still.jpg")
+        self.assertEqual(view.picture_size(out), (1600, 900))
+        lit = points(out, 0)
+        self.assertGreater(min(at(lit, 0.3, 0.5)), 200)
+        self.near(at(lit, 0.95, 0.05), (GREY,) * 3, 12)
+        with self.assertRaisesRegex(images.Refused, "lacks 'size'"):
+            effects.still(self.dir / "still.png", {"effects": [{k: v for k, v in GLOW.items() if k != "size"}]}, out)
 
     def test_the_command(self):
         def said(*args):

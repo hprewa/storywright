@@ -5,7 +5,8 @@
 Every shot has its true length and is joined to the others as the plan says (tools/assemble.py). In it everyone goes over the set from
 beat to beat, at their true size, and the camera makes its move (tools/moves.py). A place that has a picture is shown in it, and moves as
 the camera does; where the camera goes from one picture of it to another, the two melt into each other half-way. A place without one is
-drawn in plain shapes. Effects are drawn in code. Whoever has no sheet yet is there as a stand-in (tools/standins.py). Where the edit cuts
+drawn in plain shapes. Effects are drawn in code, and so is the light that the film will have drawn over its takes (tools/light.py): beams,
+glows, flashes, and the frames of ink and paper of an impact. Whoever has no sheet yet is there as a stand-in (tools/standins.py). Where the edit cuts
 inside a take ("cuts", tools/beats.py), so does this: every piece is there, as close as it will be.
 
 What can't be drawn yet is said in a short caption, from the shot's "does": whatever someone does without going anywhere or changing
@@ -32,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import animatic  # noqa: E402
 import assemble  # noqa: E402
 import beats  # noqa: E402
+import effects  # noqa: E402
 import episode  # noqa: E402
 import hear  # noqa: E402
 import layout  # noqa: E402
@@ -48,6 +50,7 @@ EDGE, SOFTLY = 0.2, 0.03  # so far past a painted place, in shares of it, it is 
 SHARP = 2  # at most so many times as wide as the film is a painted place kept, for a camera that goes close
 MELT = 0.35, 0.65  # of its way: where the camera goes from one picture to another
 BLINK = 4  # frames in which someone, or an effect, comes and goes
+HARSH = 8  # how much stronger light and dark differ in the frames of an impact: enough for a picture of ink and paper
 HOP, STRIDE, WALKS = 0.018, 8, 0.25  # how high someone who walks bobs, as a share of them; how many frames a step takes; and metres a second
 SHADOW = 1.5, 120  # how much wider than their feet the shadow under someone is, soft at its edge, and how dark, of 255
 SOONER, LATER = 0.5, 1.5  # seconds that a sound is written on the screen before and after its beat
@@ -123,14 +126,22 @@ def painted(source, eyes, picture):
     return chain, (wide, high), boxes, beyond
 
 
+def only(first, last):
+    """For an overlay that is there from one frame to another. It goes by the time: an overlay may have read a frame ahead, and then it counts one
+    too many."""
+    return f":enable='between(t,{(first - 0.5) / FPS:.4f},{(last + 0.5) / FPS:.4f})'"
+
+
 class Clip:
     """One shot of the rough cut, or one piece of it (`n`, from 0): what goes into ffmpeg, and how it is put together."""
 
-    def __init__(self, show, way, head, tail, tmp, n=0):
+    def __init__(self, show, way, head, tail, tmp, n=0, strikes=()):
         self.show, self.way, self.tmp, self.inputs, self.graph, self.n = Path(show), way, Path(tmp), [], [], n
         piece, part = way.pieces[n], way.part(show, n) or moves.WHOLE
         self.first, last = round(piece["at"] * FPS), round(piece["until"] * FPS)
         self.long = head + last - self.first + tail
+        # the flashes and impacts of the shot (beats.strikes), each with its first frame in this piece: below 0 if it began before that
+        self.strikes = [(e, round((t if t < 0 else beats.shown(way.shot, t)) * FPS) - self.first + head) for e, t in strikes]
         # the moment that each frame shows
         self.at = [min(piece["to"], max(piece["from"], piece["from"] - piece["at"] + (self.first + k - head) / FPS)) for k in range(self.long)]
         self.eyes = [way.eye(t, part) for t in self.at]
@@ -220,6 +231,31 @@ class Clip:
                 base = self.lay(base, name + "_on", name)
         return base
 
+    def struck(self, base):
+        """The flashes and impacts over all of it: light that fills the picture and fades, and frames of ink and paper with lines that rush at the
+        blow."""
+        steps, blows = [], []
+        for effect, first in self.strikes:
+            blow = effect["shape"] == "impact"
+            long = effect.get("frames", beats.INK) if blow else round(effect.get("seconds", 0.4) * FPS)
+            on = range(max(0, first), min(self.long, first + long))
+            if on and blow:
+                steps.append(f"eq=contrast={HARSH}:saturation=0:enable='between(n,{on[0]},{on[-1]})'")
+                blows.append((effect, on))
+            else:
+                colour = effect.get("colour", "#ffffff")[1:]
+                steps += [f"drawbox=w=iw:h=ih:color=0x{colour}@{(1 - (n - first) / long) ** 2.2:.3f}:t=fill:enable='eq(n,{n})'" for n in on]
+        for effect, on in blows:
+            seen = self.way.places[self.way.nearest(self.at[on[0]])], self.eyes[on[0]], self.people[on[0]]
+            at = view.where(effect["at"], *seen)[:2] if view.in_front(effect["at"], *seen) else (0.5, 0.5)
+            k, held = self.layers([effects.rushing({**effect, "centre": at}, n, SOFT) for n in range(len(on))], SOFT)
+            name = f"blow{k}"
+            self.graph.append(f"[{k}:v]{held},scale={WIDE}:{HIGH},format=yuva420p,setpts=PTS+{on[0]}[{name}]")
+            base = self.lay(base, f"{name}_on", name, only(on[0], on[-1]))
+        if steps:
+            self.graph.append(f"[{base}]{','.join(steps)}[struck]")
+        return "struck" if steps else base
+
     def cutout(self, run, off, shadow):
         """One person in one pose, for as long as they have it: their cut-out, with a soft shadow at their feet, laid into its box in each
         frame. Someone who walks bobs a little, or they would slide like a chess piece."""
@@ -296,7 +332,7 @@ class Clip:
             for one in stack:
                 k = used[one] = used.get(one, -1) + 1
                 over = f"{names[one]}_{k}" if many[one] > 1 else names[one]
-                base = self.lay(base, f"on{len(self.graph)}", over, f":enable='between(n,{first},{last - 1})'")
+                base = self.lay(base, f"on{len(self.graph)}", over, only(first, last - 1))
         return base
 
     def stacked(self, n, runs, stack):
@@ -319,7 +355,7 @@ class Clip:
         while True:
             self.inputs, self.graph = [], []
             base = self.effects(self.sets(off), behind=True)
-            self.words(self.effects(self.everyone(base, off, shadow), behind=False), texts)
+            self.words(self.struck(self.effects(self.everyone(base, off, shadow), behind=False)), texts)
             if len(";".join(self.graph)) < MOST:
                 break
             off *= 2
@@ -466,6 +502,7 @@ def make(show, ep, lang, out):
         jobs, chosen, spoken, pieces = [], {}, {}, {}
         shadow = Path(tmp) / "shadow.raw"
         shadow.write_bytes(shaded())
+        struck = {shot["id"]: beats.strikes(plan, shot) for shot in plan["shots"] if shot.get("beats")}
         for n, shot in enumerate(plan["shots"]):
             sid, words = shot["id"], episode.narration(shot, lang, primary).strip()
             voice = picks.get("voices", {}).get(lang, {}).get(sid) or (
@@ -487,7 +524,7 @@ def make(show, ep, lang, out):
             if shot.get("beats"):
                 way = moves.Way(lay, plan, {**shot, "camera": beats.camera(shot, 0)} if beats.look(shot) else shot)  # the edit turns that light
                 head, tail = melts(plan, n)
-                clips = [Clip(show, way, 0 if k else head, 0 if k + 1 < len(way.pieces) else tail, tmp, k) for k in range(len(way.pieces))]
+                clips = [Clip(show, way, 0 if k else head, 0 if k + 1 < len(way.pieces) else tail, tmp, k, struck[sid]) for k in range(len(way.pieces))]
                 new = sorted({f["who"] for clip in clips for people in clip.people for f in people if f["file"] and f["waits"]} - met)
                 met |= set(new)
                 written = texts(show, way, head, sum(clip.long for clip in clips), line,
@@ -519,7 +556,7 @@ def made_of(show, plan, lay):
     another one that is added changes nothing."""
     out, frames, first = [], beats.frames(plan, middle=True), episode.languages(plan)[0]
     music = hear.turns(plan)
-    written = {b["id"]: [music[b["id"]], b.get("hear", {}).get("sounds", [])] for b in plan["beats"]}
+    written = {b["id"]: [music[b["id"]], b.get("hear", {}).get("sounds", []), *beats.lights(b, beats.STRIKES)] for b in plan["beats"]}
     for shot in plan["shots"]:
         pictures = [layout.drawn_from(show, lay, plan, f) for f in frames if f["shot"] == shot["id"]]
         plays = {k: v for k, v in shot.items() if k not in UNSEEN} | {"narration": episode.narration(shot, first, first)}

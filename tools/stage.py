@@ -163,7 +163,10 @@ def content(show, ep, stage, left=(), unpainted=None):
     if stage == "motion":
         return {sid: [file, sum_of(show / file)] for sid, file in picks.get("shots", {}).items()}
     if stage == "edit":
-        return [[timing(show, s) for s in shots], picks.get("trims", {}), *([picks["cuts"]] if picks.get("cuts") else [])]
+        import light  # here, because it needs this file
+        drawn = {sid: images.read(spec) for sid, file in picks.get("shots", {}).items() for spec in [light.home(ep, file)[0]] if spec.is_file()}
+        return [[timing(show, s) for s in shots], picks.get("trims", {}), *([picks["cuts"]] if picks.get("cuts") else []),
+                *([{"light": drawn}] if drawn else [])]
     said, voices = spoken(plan, picks.get("voices"))
     heard = [[[*(s.get(k) for k in HEARD), said.get(s["id"])] for s in shots], plan.get("music_mix"), plan.get("beds"), picks.get("music"), voices]
     return heard if stage == "sound" else [content(show, ep, "edit"), heard]
@@ -242,6 +245,7 @@ def checks(show, ep, stage, file=None):
     import cuts
     import hear
     import layout
+    import light
     import moves
     import roughcut
     import scale
@@ -252,7 +256,8 @@ def checks(show, ep, stage, file=None):
         raise Refused(f"the {stage} is judged by watching it: give the file" + (f"; there is no {file}" if file else ""))
     if stage == "beats":
         found = episode.problems(plan) + ([] if "beats" in plan else ["the plan has no beats yet"])
-        return {"plan": found, "hear": [] if found else hear.unheard(plan), "rhythm": [] if found else beats.rhythm(plan)}
+        return {"plan": found, "hear": [] if found else hear.unheard(plan), "rhythm": [] if found else beats.rhythm(plan),
+                "light": [] if found else beats.stray(plan)}
     if stage == "layout":
         lay, plan, cast = layout.opened(show, ep)
         gone = [f"{f['shot']} {f['which']}: its rough frame isn't drawn yet (layout.py draw)" for f in layout.drawn(plan)
@@ -261,7 +266,7 @@ def checks(show, ep, stage, file=None):
         return {"layout": found + list(dict.fromkeys(gone or ([] if found else layout.outdated(show, ep, lay, plan))))}
     if stage == ROUGH:
         lay, plan, _ = layout.opened(show, ep)
-        return {**moves.checks(show, lay, plan), "rhythm": beats.rhythm(plan), "film": roughcut.problems(show, ep, file)}
+        return {**moves.checks(show, lay, plan), "rhythm": beats.rhythm(plan), "light": beats.stray(plan), "film": roughcut.problems(show, ep, file)}
     if stage == "keyframes":
         return {"scale": scale.stills(show, ep), "colour": takes.colours_of_stills(show, ep)}
     if stage == "animatic":
@@ -270,7 +275,7 @@ def checks(show, ep, stage, file=None):
         return takes.picked(show, ep)
     found = cuts.checks(file, plan)
     if stage == "edit":
-        return {k: found[k] for k in ("cuts", "settle")}
+        return {**{k: found[k] for k in ("cuts", "settle")}, "light": light.problems(show, ep) if "beats" in plan else []}
     like = next((show / f for f in images.load_takes(ep).get("picks", {}).get("shots", {}).values()), None)
     cut = assemble.cutting_list(show, plan, images.load_takes(ep), images.cast_of(show), episode.languages(plan)[0], True, ep)
     whole = {"file": assemble.faults(file, cut, like)}

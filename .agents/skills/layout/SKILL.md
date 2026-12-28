@@ -66,6 +66,9 @@ shot. Here it is decided once, in metres. Every picture is then made from it, an
 - **Nobody far off seems to touch someone near.** Leave room between the two, or show the far one's feet on the ground.
 - **The threat is in every picture of a fight:** itself, or a shadow, a beam or feathers of it, which say whose they are (`of`).
   The check looks for it in the rough pictures, not in the plan's words.
+- **A light that the edit draws is an effect here** (`beam`, `glow`, `flash`, `impact`), from and to a point of somebody's pose ("giant.mouth"), so
+  that it goes along with them. The pack and the rough cut show it. The stills are painted without it, over a rough frame of their own
+  (`s08_end_filmed.jpg`), once the beat says what is `filmed`.
 - **A cut at one moment changes the view clearly:** closer, wider, or round to another side.
 - **If a Short will be cut from it, set `upright` before the first camera is placed.** Whoever a shot is about stays in the middle
   third, and two who face each other stand one in front of the other: the camera low behind the hero, the giant over him. The check

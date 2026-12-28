@@ -75,6 +75,14 @@ class Stages(unittest.TestCase):
         logged = fingerprints.read(self.ep)
         self.assertEqual([(f["stage"], f["check"], f["shot"]) for f in logged], [("beats", "plan", "b3")])
 
+    def test_light_that_somebody_would_paint_is_found_at_the_beats_and_at_the_rough_cut(self):
+        self.assertEqual(stage.checks(self.show, self.ep, "beats")["light"], [])
+        self.change("episode", lambda plan: plan["beats"][3].pop("filmed"))
+        self.refuses("b4: the edit draws the light over the take", self.approve, "beats")
+        self.assertEqual(self.entry()["approved"], {})
+        film = staged.rough(self.show, self.ep)
+        self.assertEqual(stage.checks(self.show, self.ep, "roughcut", film)["light"], stage.checks(self.show, self.ep, "beats")["light"])
+
     def test_no_still_is_made_before_the_rough_cut_is_approved(self):
         def ask(**kw):
             return images.make("still", self.show, self.ep, "s01", transport=lambda *a: self.fail("it was sent"), **kw)

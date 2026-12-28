@@ -30,7 +30,11 @@ description: "Turn the approved start and end stills into moving shots, by hand 
    (`cuts` in the picks; the header of `tools/assemble.py`). Look at the take frame by frame, one second at a time
    (`ffmpeg -ss 2 -t 1 -i TAKE -vf "scale=320:-1,tile=6x4" -frames:v 1 OUT.png`), find the frame where each blow lands, and let a piece end
    just after it. A closer piece needs the face in it: a real take has it somewhere else than the plan, so give it its `centre`.
-5. `tools/takes.py picked` checks all the picks. Send Harsh the shots in order, and record the answer with `tools/stage.py`.
+5. **Lay the light over the picks** that the plan has any for: `tools/light.py SHOW_DIR EPISODE_DIR` lists them, and with a shot's id it writes a
+   draft and draws it. Nobody in a take stands quite where they were drawn, so look at the sheet (`--look`), put the points right in the
+   file that it names, and draw it again. It costs nothing, so do it until the light sits on the hand or in the mouth in every picture.
+6. `tools/takes.py picked` checks all the picks. Send Harsh the shots in order, with their light on, and record the answer with
+   `tools/stage.py`.
 
 ## Motion rules
 
@@ -42,13 +46,16 @@ description: "Turn the approved start and end stills into moving shots, by hand 
 - **An exchange of a fight is one take.** Ask for all of it in order, from the one blow to the next, and never for a cut. The two stills are
   the two blows, because only there does the model put a contact where it is wanted. A piece that is seen much closer has fewer points: half
   again as close is fine for a second, and a face that is held longer wants a take in 1080p, which costs half as much again.
-- **Hide a hard turn of the camera.** The place melts in the middle of it. Let something pass close to the lens, or let a burst of light
-  fill the picture, and have the new view behind it.
+- **Take every shot without its light.** A model draws a beam, a glow or a flash when and where it likes, and another one in every take. The
+  edit draws them, at the very frame, and alike in every shot (`tools/light.py`). So the request says what is there without it: the mouth
+  opens wide, the hands shake with the strain, the dust flies. A request that still speaks of light is refused.
+- **Hide a hard turn of the camera.** The place melts in the middle of it. Let something pass close to the lens, or split the shot there, so
+  that a cut in the edit's own flash hides it (`split`), with the new view behind it.
 - **Say how long the camera stands still, and when it moves:** "the camera stands still for three seconds, then glides to the left",
   with who goes where. That keeps the sizes, and nobody turns up twice. `camera_times` in the plan puts it into the request.
 - **What the model can't do,** it isn't asked to: somersaults, flips, tumbling through the air, two who grapple. Either a
-  person acts it out on video (the shot's `move`, `tools/cards.py --moves`), or the shot is split so that a cut or a flash
-  hides the impossible middle (`split`): a burst of light, then the landing. The plan check finds these words.
+  person acts it out on video (the shot's `move`, `tools/cards.py --moves`), or the shot is split so that a cut or the edit's flash
+  hides the impossible middle (`split`), and then comes the landing. The plan check finds these words.
 - **A take keeps one light.** A model that is to turn it changes the place along with it, so the edit does (the shot's `grade`). Say
   nothing of it in `video_prompt`.
 - **Faces come from the expression sheets.** A face changes only from the one in the start still to the one in the end still.

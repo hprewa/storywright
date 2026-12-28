@@ -258,16 +258,34 @@ class Requests(Case):
 
     def test_the_rough_shapes_are_explained(self):
         """A white ball beside a beak is anybody's guess."""
+        plan = staged.fresh()[0]
+        plan["beats"][3]["effects"][0]["painted"] = "it shines through its fingers"
+        staged.write(self.ep, episode=plan)
         self.pick("s03")
         self.assertIn("The coloured shapes in the picture stand for the light: paint the real thing.", self.request("s03_end")[0])
         self.assertNotIn("coloured shapes", self.request("s01")[0])
-        plan = staged.fresh()[0]
         plan["beats"][3]["effects"] += [{"what": "dust", "shape": "puff", "at": [1.5, 9], "size": 1, "colour": "#c9b28f"},
                                         {"what": "a far fire", "shape": "glow", "at": [90, 9], "size": 1, "colour": "#ff8800"}]
         staged.write(self.ep, episode=plan)
         prompt = self.request("s03_end")[0]
         self.assertIn("The coloured shapes in the picture stand for the light and dust: paint the real thing.", prompt)
         self.assertNotIn("a far fire", prompt)  # it is out of the picture
+
+    def test_light_that_the_edit_draws_is_not_asked_for(self):
+        """A painter gets the picture without it, and hears what is there without it."""
+        self.pick("s03")
+        prompt, pictures = self.request("s03_end")
+        self.assertEqual(pictures[0], "episodes/01/layout/s03_end_filmed.jpg")
+        self.assertIn("The giant backs away and holds its chest.", prompt)
+        for words in ("light on its chest", "coloured shapes"):
+            self.assertNotIn(words, prompt)
+        plan, lay, _ = staged.fresh()
+        left, top, wide, tall = next(f for f in view.figures(self.show, lay, plan, staged.frame_of(plan, "s03_end")) if f["who"] == "giant")["box"]
+        lit, bare = (min(staged.colour_at(self.ep / "layout" / f"s03_end{name}.jpg", (left + wide / 2, top + tall / 2))) for name in ("", "_filmed"))
+        self.assertGreater(lit, bare + 60)
+        plan["shots"][2]["does"]["giant"] = "fires a beam at him"
+        staged.write(self.ep, episode=plan)
+        self.refuses("what giant does in s03 says 'beam', and whatever is named gets painted or filmed", keyframes.request, self.show, self.ep, "s03_end")
 
     def test_the_painter_is_told_where_the_sun_stands(self):
         """"From behind" stood in the plan, and the figures still came back lit from the front."""
@@ -461,6 +479,20 @@ class OnTheApiRoute(Case):
                       "the small blue boy goes from calm to scared", "For about the first second", "over about a second before the end",
                       "natural motion blur", "feet step and grip the ground and never slide", "The camera doesn't move."):
             self.assertIn(words, data)
+
+    def test_a_clip_is_filmed_without_the_light_that_the_edit_draws(self):
+        staged.picked(self.show, self.ep)
+        self.reach("motion")
+        self.make("s03", go=True)
+        data = json.dumps(self.sent[0])
+        self.assertIn("It ends: The giant backs away and holds its chest.", data)
+        self.assertNotIn("light on its chest", data)
+        plan = staged.fresh()[0]
+        plan["shots"][2]["video_prompt"] = "Sparks fly off its chest."
+        staged.write(self.ep, episode=plan)
+        self.reach("motion")
+        self.refuses("s03's \"video_prompt\" says 'sparks'", self.make, "s03", go=True)
+        self.assertEqual(self.sent, [])  # and nothing was paid for
 
     def test_a_clip_is_told_who_leaves_and_who_comes(self):
         """"Nobody disappears" was asked of the very shot in which somebody goes inside."""

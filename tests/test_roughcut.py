@@ -97,6 +97,9 @@ class TheFilm(Case):
         self.assertEqual(roughcut.problems(self.show, self.ep, self.out),
                          ["it was made before s03 changed: make it again", "it is 4.0 s long; the plan says 5 s"])
         self.assertIn("has no other.mp4.json beside it", roughcut.problems(self.show, self.ep, self.ep / "other.mp4")[0])
+        self.shots[2]["seconds"], self.plan["beats"][1]["effects"] = 1, [{"what": "the hit", "shape": "impact", "at": "hero"}]
+        staged.write(self.ep, episode=self.plan)
+        self.assertEqual(roughcut.problems(self.show, self.ep, self.out)[0], "it was made before s01, s02 changed: make it again")
 
     def test_another_language_leaves_it_as_it_is(self):
         film = staged.rough(self.show, self.ep)
@@ -117,6 +120,26 @@ class TheFilm(Case):
         self.make()
         self.assertPurple(self.at(0, "giant", 0.05, down=0.5))
         self.assertGreater(min(self.at(2, "giant", 0.95, down=0.5)[:2]), 190)  # the light on its chest
+
+    def sky(self, n):
+        """The points of the sky on the right, from 0 to 255, in the n-th frame of the film."""
+        run = subprocess.run(["ffmpeg", "-v", "error", "-i", str(self.out), "-frames:v", "1", "-vf",
+                              f"select='eq(n,{n})',crop=iw*0.2:ih*0.4:iw*0.8:ih*0.05,scale=96:54:flags=area,format=gray", "-f", "rawvideo", "-"],
+                             capture_output=True, check=True)
+        self.assertEqual(len(run.stdout), 96 * 54)
+        return run.stdout
+
+    def test_a_blow_is_ink_and_paper_and_its_flash_goes_on_after_the_cut(self):
+        self.silent()
+        self.plan["beats"][1]["effects"] = [{"what": "the hit", "shape": "impact", "at": "hero"},
+                                            {"what": "the burst", "shape": "flash", "at": "hero", "seconds": 0.5, "colour": "#ffffff"}]
+        self.assertEqual(self.make()[0], [])
+        dark = [sum(point < 60 for point in self.sky(n)) for n in range(33, 37)]
+        self.assertEqual((dark[0], dark[3]), (0, 0))
+        self.assertTrue(min(dark[1:3]) > 300, dark)  # both frames have the lines that rush at it, the last one of the shot too
+        first, later, gone = (sum(self.sky(n)) / 96 / 54 for n in (36, 40, 50))
+        self.assertGreater(first, 250)
+        self.assertTrue(first > later + 8 > gone + 16, (first, later, gone))
 
     def test_whoever_comes_nearer_passes_in_front(self):
         self.shots[0].update(beats=["b1", "b2"], beat_times=[0.3, 1.2])

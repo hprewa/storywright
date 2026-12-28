@@ -9,7 +9,8 @@ shape. A flash or a dip counts as a cut only when the outlines after it are othe
 the camera, or a light that flickers, changes the outlines on every frame: a cut is one change that stands out from those next to it.
 
 - cuts: every cut the plan has is seen, and there are no others. A cut nobody can see looks like a stutter, and one the
-  plan doesn't have was made by the video model, inside its take.
+  plan doesn't have was made by the video model, inside its take. A flash or an impact that the edit draws where the plan has it is no cut,
+  and may hide one.
   A join the plan marks as "continuous" (tools/beats.py) is the other way round: there a cut that shows is the fault. One that
   lies in the dark or in a flash doesn't show. A shot made of two takes that meet in a flash says what it is in "joined".
 - settle: just before a cut the picture still moves. A generated take slows down at its end; a cut there makes the film
@@ -38,6 +39,7 @@ SAME, FADE = 0.7, 0.8  # what two frames of one shot share of their outlines, at
 OUT = 2.5  # how many times more of the outlines a cut changes than the frames on either side of it do
 FEW = 0.4  # a frame with less than this share of the outlines round it is washed out: a flash, a dip
 NEAR = 3  # frames: how far a cut may be from where the plan has it
+BLOW = 8  # frames: how far from its planned moment a drawn impact may change the picture
 BLOCKS = 32, 18  # the parts of the picture whose movement is measured
 SLOW, STILL, LAST = 0.5, 8, 4  # the share of a shot's own movement, and the least at all (of 255), in its last frames
 JUMP, WINDOW, RATE = 3, 0.5, 16000  # dB; seconds on either side of a cut; samples a second
@@ -175,20 +177,31 @@ def planned(plan):
             for shot, at, goes_on in beats.cut_up(plan)]
 
 
-def misplaced(seen, shots, pale=()):
-    """Cuts the plan has and the film doesn't show, and the other way round, as lines of text. `pale`: its washed-out frames."""
-    out, known = [], set()
+def struck(plan):
+    """The frames of the film at which the plan has a flash or an impact (beats.strikes): the picture changes there, and it is no cut."""
+    out, at = [], 0.0
+    for shot in plan["shots"]:
+        out += [(at + (moment if moment < 0 else beats.shown(shot, moment))) * FPS for _, moment in (beats.strikes(plan, shot) if shot.get("beats") else [])]
+        at += shot["seconds"]
+    return out
+
+
+def misplaced(seen, shots, pale=(), blows=()):
+    """Cuts the plan has and the film doesn't show, and the other way round, as lines of text. `pale`: its washed-out frames. `blows`: where the
+    edit draws a flash or an impact; the real take has its blow a little sooner or later."""
+    out, drawn = [], {c for c in seen for at in blows if c[0] - BLOW <= at <= c[1] + BLOW}
+    known = set(drawn)
     for shot, first, _, how in shots:
         half = round(episode.transition(shot)[1] / 2 * FPS)
         near = [c for c in seen if c[0] - NEAR - half <= first <= c[1] + NEAR + half]
         known.update(near)
-        shows = [a for a, b in near if a == b]
+        shows = [a for a, b in near if a == b and (a, b) not in drawn]
         if shot.get("continuous") and shows:
             out.append(f"{shot['id']}: the join to it is meant to be continuous, but a cut shows at {shows[0] / FPS:.2f} s")
         gone = any(a - NEAR - half <= first <= b + NEAR + half for a, b in pale)  # white, or black, right there
         if how == "flash" and not near and not gone:
             out.append(f"{shot['id']}: the flash that brings it in, at {first / FPS:.2f} s, isn't there")
-        if how == "cut" and not near and not gone:
+        if how == "cut" and not near and not gone and not any(abs(at - first) <= BLOW for at in blows):
             out.append(f"{shot['id']}: the picture hardly changes at the cut to it, at {first / FPS:.2f} s, so it looks like a stutter: "
                        "run the two as one shot, or change the view more")
     for c in seen:
@@ -232,7 +245,8 @@ def jumps(samples, shots):
 def checks(path, plan):
     """{"cuts": [...], "settle": [...], "jump": [...]}: what is wrong at the cuts of a film, as lines of text."""
     shots, shapes = planned(plan), outlines(path)
-    return {"cuts": misplaced(found(shapes), shots, washed(shapes)), "settle": stops(movement(path), shots), "jump": jumps(sound(path), shots)}
+    return {"cuts": misplaced(found(shapes), shots, washed(shapes), struck(plan) if "beats" in plan else ()), "settle": stops(movement(path), shots),
+            "jump": jumps(sound(path), shots)}
 
 
 def alone(path):

@@ -367,3 +367,17 @@ Append-only, newest at the bottom.
   goes from dark to light and back is a flash more, and children watch.
 - 2026-12-28: More than three flashes in a second are refused. Why: that is the limit that the web's guidelines give for people whom flashes can
   bring a fit on (WCAG 2.3.1).
+- 2026-12-28: Drawn light is the rule: beams, glows, flashes and impact frames are drawn over the takes, and no model is asked for them. Why: Harsh saw
+  the trial and said "drawn effects be one the rule as it's cheap to test".
+- 2026-12-28: A beat says in `filmed` what the camera sees without its light, and that marks a beat that goes by the rule. Why: a model paints whatever
+  is named, also after "no", so the sentence with the light in it can't go out. And an episode that was painted with its light stays as it is.
+- 2026-12-28: Words such as "beam", "lightning" and "sparks" are refused in a request, and "glow" and "shine" aren't. Why: eyes glow and wet stones
+  shine, and that is painted. An effect says `painted` and why, if a model is to paint it after all.
+- 2026-12-28: The plan's light is drafted for a take from the layout, and put right by eye in a file of points. Why: nobody in a take stands quite where
+  they were drawn, and a tool that follows a mouth by itself would have to be checked by eye all the same.
+- 2026-12-28: What is drawn over a take is named after the take and not after its shot. Why: two shots that go on in one take have one light, and
+  another pick has none until somebody has looked at it.
+- 2026-12-28: The approval of the edit holds the light too, by what is in its files. Why: a beam that moves is another picture, and it was the cut that
+  was approved. Without any light the seal is what it was, so that the approvals of finished episodes hold.
+- 2026-12-28: A flash or an impact belongs to the first shot that reaches its beat, and a flash goes on after the cut. Why: a blow is seen once, and a
+  light that stops dead at a cut shows the cut.

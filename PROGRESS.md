@@ -24,24 +24,25 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
       and the ending (2026-12-26). In now: a check of the upright cut on the layout, the stills and the takes, every picture shown cut
       that way, a light of its own for a camera, no jump of light at a cut, and poses with a sheet of their own. The fourth pack is
       approved but for one picture (2026-12-26), and an approval can now say so (`--open`)
-- [ ] S.3b The rough cut, before anything is paid for: skill, `tools/roughcut.py`, `tools/moves.py`, stand-ins for whoever has no sheet
-      yet (`tools/standins.py`), and a page with four plain questions. Built and tested, and tried on the layout of a finished episode
-      (2026-12-28); waiting for Harsh
-- [ ] S.3c What we hear, in every beat: `tools/hear.py`. The lines are few and short, the shots, the rough cut and the music's request follow
-      the beats, nobody speaks while we see their face, and every key sound needs its effect in the sound stage. Built and tested (2026-12-28);
-      waiting for Harsh
-- [ ] S.3d Fights that are cut fast: an exchange is one take, and the edit cuts it into short pieces (`cuts`), in the rough cut, the animatic and
-      the film alike. The approval of the beats asks for the rhythm. Built and tested, and tried on one take of a finished fight (2026-12-28);
-      waiting for Harsh
+- [x] S.3b The rough cut, before anything is paid for: skill, `tools/roughcut.py`, `tools/moves.py`, stand-ins for whoever has no sheet
+      yet (`tools/standins.py`), and a page with four plain questions. Built and tested, and tried on the layout of a finished episode;
+      merged by Harsh (2026-12-28)
+- [x] S.3c What we hear, in every beat: `tools/hear.py`. The lines are few and short, the shots, the rough cut and the music's request follow
+      the beats, nobody speaks while we see their face, and every key sound needs its effect in the sound stage. Built and tested; merged by
+      Harsh (2026-12-28)
+- [x] S.3d Fights that are cut fast: an exchange is one take, and the edit cuts it into short pieces (`cuts`), in the rough cut, the animatic and
+      the film alike. The approval of the beats asks for the rhythm. Built and tested, and tried on one take of a finished fight; merged by
+      Harsh (2026-12-28)
 - [ ] S.4 The keyframes: skill, `tools/keyframes.py`, the board. Built and tested. A real episode's stills are made (2026-12-26),
       each as an edit of its rough frame, but for three that wait for the approval of one picture. What that needed is in too: requests
       that say what stays before what changes, and a size check that looks at outlines where the light changes the colours
 - [ ] S.5 The animatic: `tools/animatic.py`. Built and tested, and tried on a real episode's rough frames
 - [ ] S.6 Motion: the shots skill rewritten, takes filmed between two stills, `tools/scale.py` and `tools/takes.py`. Built and
       tested, and tried on the takes of the test that Harsh turned down; no staged take filmed yet
-- [ ] S.6b Light that is drawn in code over a take: beams, glows, flashes and impact frames (`tools/effects.py`). **A trial:** built and tested, and
-      tried on one shot of a finished fight (2026-12-28). No skill and no stage asks for it until Harsh has seen that shot and said yes. Then: the
-      shots skill has takes filmed without any light, the plan says which light a shot has, and the edit draws it
+- [ ] S.6b Light that is drawn in code over a take: beams, glows, flashes and impact frames (`tools/effects.py`). Tried on one shot of a finished
+      fight, and Harsh made it the rule (2026-12-28). In now: a beat says what is `filmed` without its light, the rough cut shows the light, stills and
+      takes are asked for without it and refused if they aren't, `tools/light.py` drafts it for each picked take from the plan and draws it, and
+      the edit stops where some is missing. Built and tested, and tried on a take of that fight; no shot filmed without its light yet
 - [ ] S.7 Edit and sound: `tools/cuts.py`, the flash, one bed under every cut. Built and tested, and tried on three real films. New: a
       look that turns the light of a shot (`tools/grade.py`, 2026-12-26), asked for in the review of the fourth layout pack
 - [ ] S.8 Failed checks are logged, and what keeps coming back is named: `tools/fingerprints.py`. Built and tested

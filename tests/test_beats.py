@@ -183,6 +183,84 @@ class PlantedFaults(unittest.TestCase):
         self.shot(2, "b4: no shot starts or ends on it", beats=["b3"])
 
 
+class Light(unittest.TestCase):
+    """Beams, glows, flashes and impacts are drawn by the edit, so nobody may be asked to paint or to film them."""
+
+    def setUp(self):
+        self.plan, _, _ = staged.fresh()
+        self.beat, self.shot = ({one["id"]: one for one in self.plan[key]} for key in ("beats", "shots"))
+        self.ray = {"what": "the green beam from its hand", "shape": "beam", "from": "giant.hand", "to": "hero", "size": 0.3, "colour": "#30e050"}
+        self.hit, self.burst = ({"what": f"the {shape}", "shape": shape, "at": "hero"} for shape in ("impact", "flash"))
+
+    def test_light_that_would_be_painted_or_filmed_is_found(self):
+        self.assertEqual(beats.stray(self.plan), [])
+        b4, s03 = self.beat["b4"], self.shot["s03"]
+        for where, key, value, says in (
+                (b4, "filmed", None, 'b4: the edit draws the light over the take, for nothing (tools/light.py), so say in "filmed" what'),
+                (b4, "filmed", "The giant holds the light.", "b4's \"filmed\" says 'light', and whatever is named gets painted or filmed: the edit draws it"),
+                (b4, "state", {"sparks": "all round it"}, "b4's \"state\" says 'sparks'"),
+                (s03, "video_prompt", "A burst of light fills the picture.", "s03's \"video_prompt\" says 'burst of light'"),
+                (s03, "shows", {"end": "Lightning strikes."}, "s03's \"shows\" says 'lightning', and whatever is named gets painted or filmed: make it"),
+                (s03, "reacts_to", "the laser", "s03's \"reacts_to\" says 'laser'"),
+                (s03, "does", {"giant": "fires a beam at him"}, "what giant does in s03 says 'beam'")):
+            with self.subTest(says):
+                before = dict(where)
+                where[key] = value
+                found = beats.stray(self.plan)
+                where.clear()
+                where.update(before)
+                self.assertEqual(len(found), 1, found)
+                self.assertIn(says, found[0])
+
+    def test_what_may_be_painted_is_let_be(self):
+        self.beat["b4"].update(light="morning light, low, from the right", state={"sparks": "none"})  # how the place is lit; and what isn't there
+        self.shot["s03"]["does"]["giant"] = "its eyes glow, and wet stones shine"
+        self.assertEqual(beats.stray(self.plan), [])
+        self.beat["b4"].update(filmed=None, effects=[{**self.ray, "painted": "he walks through it"}])
+        self.shot["s03"]["does"]["giant"] = "fires a beam at him"
+        self.assertEqual(beats.stray(self.plan), [])
+        self.beat["b4"].update(effects=[{**self.ray, "behind": True}])  # nothing can be drawn behind someone in a take
+        self.assertEqual(beats.stray(self.plan), [])
+
+    def test_an_episode_from_before_the_rule_is_painted_as_it_was(self):
+        self.beat["b4"]["filmed"] = None
+        self.shot["s03"]["does"]["giant"] = "fires a beam at him"
+        self.assertEqual(beats.stray(self.plan, "s03"), [])  # what is asked right before something is paid for
+        self.assertEqual({f["lit"] for f in beats.frames(self.plan)}, {False})
+        self.beat["b4"]["filmed"] = "The giant holds its chest."
+        self.assertEqual(len(beats.stray(self.plan, "s03")), 1)
+        self.assertEqual(beats.stray(self.plan, "s01"), [])
+
+    def test_a_picture_with_light_on_it_is_painted_without(self):
+        end = beats.frames(self.plan)[-1]
+        self.assertEqual((end["beat"], end["lit"], end["bare"]), ("b4", True, False))
+        self.assertEqual([(f["lit"], f["bare"]) for f in beats.frames(self.plan, filmed=True)], [(False, False)] * 5 + [(False, True)])
+        self.assertEqual(beats.says(self.shot["s03"], "end", self.beat["b4"]), "The giant backs away, with light on its chest.")
+        self.assertEqual(beats.says(self.shot["s03"], "end", self.beat["b4"], filmed=True), "The giant backs away and holds its chest.")
+        # a blow is over in a moment: no picture is painted for it
+        self.beat["b2"]["effects"] = [self.hit]
+        self.assertEqual({f["beat"] for f in beats.frames(self.plan) if f["lit"]}, {"b4"})
+
+    def when(self, sid):
+        return [(e["shape"], round(at, 3)) for e, at in beats.strikes(self.plan, self.shot[sid])]
+
+    def test_a_blow_is_seen_once_and_its_flash_goes_on_after_the_cut(self):
+        self.beat["b2"]["effects"] = [self.burst, self.hit]
+        self.assertEqual([self.when(s) for s in self.shot], [[("flash", 1.5), ("impact", 1.417)][1:], [("flash", 0)], []])
+        self.shot["s02"]["transition"] = "dip"  # nothing goes on through that
+        self.assertEqual([self.when(s) for s in self.shot], [[("impact", 1.417)], [], []])
+        del self.shot["s02"]["transition"]
+        self.shot["s01"].update(beats=["b1", "b2", "b3"], beat_times=[0, 0.5, 1.5])  # in the middle of a shot, both are over in it
+        self.shot["s02"]["beats"] = ["b3", "b4"]
+        self.assertEqual([self.when(s) for s in self.shot][:2], [[("flash", 0.583), ("impact", 0.5)], []])
+        self.beat["b2"]["effects"][1]["frames"] = 3
+        self.assertEqual(self.when("s01"), [("flash", 0.625), ("impact", 0.5)])
+
+    def test_a_blow_on_the_first_picture_of_all_comes_at_its_start(self):
+        self.beat["b1"]["effects"] = [self.hit]
+        self.assertEqual([self.when(s) for s in self.shot], [[("impact", 0)], [], []])
+
+
 class Pictures(unittest.TestCase):
     """Which stills a plan needs, and which contacts are heard."""
 
@@ -209,7 +287,8 @@ class Pictures(unittest.TestCase):
 
     def test_a_shot_whose_light_the_edit_turns_is_filmed_in_the_light_it_starts_in(self):
         plan = staged.fresh()[0]
-        self.assertEqual(beats.stills(plan, filmed=True), beats.stills(plan))  # without a grade it is one and the same
+        del plan["beats"][3]["filmed"]
+        self.assertEqual(beats.stills(plan, filmed=True), beats.stills(plan))  # without a grade, and without drawn light, it is one and the same
         plan["shots"][0].update(camera=["main", "dusk"], grade={"look": "dusk.cube", "from": 0.5, "to": 1})
         plan["shots"][1]["camera"] = "dusk"
         seen, made = beats.frames(plan), beats.frames(plan, filmed=True)

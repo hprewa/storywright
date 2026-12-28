@@ -15,7 +15,8 @@ description: "Prepare an episode or Short for posting (title, description, thumb
 - **Title:** under 60 characters, the hook first.
 - **Description:** two lines on the story, then the links (the next episode, the game's store
   page), then credits: narrator, music, and the tools used.
-- **Thumbnail:** one face, one clear feeling, readable at phone size. Made from a still.
+- **Thumbnail:** one face, one clear feeling, readable at phone size. Made from a still. If the plan has light in it, that is drawn on last:
+  `tools/light.py SHOW_DIR EPISODE_DIR thumbnail` says where the finished picture is.
 - **Audience:** say whether the video is made for kids. If it is, the platform turns off comments
   and personalised ads; that is the rule, so set it truthfully.
 - **AI label:** the platform asks whether a video has realistic altered or synthetic content.

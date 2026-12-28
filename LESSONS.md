@@ -27,6 +27,10 @@ Watch every cut at full speed, not just each shot on its own.
   most pieces last two seconds at the most, and one is held for three or more. The approval of the beats asks for it. (28 Dec)
 - **Film an exchange as one take, and cut it in the edit.** A take costs at least three seconds, and each has a second more at both ends.
   Five pieces of a second each are 15 seconds of video when they are filmed one by one, and 7 as one exchange. (28 Dec)
+- **Draw the light of a fight in the edit, and film the fight without it.** Beams that a video model made were others in every take, changed
+  their shape within a shot, and hit a moment too late. Drawn in code they cost nothing, come at the very frame, and are alike on both sides
+  of a cut. Harsh saw one shot of a fight made this way and made it the rule. The rest of the picture has to answer the light: it gets a
+  little darker, and whoever is near takes on its colour. (28 Dec)
 - **Someone who is grabbed or swallowed is either fully hidden or fully visible, never half in.** But don't hide the bite in
   the cut: in the second test that looked as if he had vanished. Show it in a quick close-up of its own, which starts with him
   whole between the open jaws and ends with them shut.
@@ -43,7 +47,7 @@ how one shot ended and the next began. SPEC.md ("Stages") is the cure, and these
 - **Fix sizes in metres, not in words.** The hero changed size from shot to shot, and after one cut he was as big as a hut.
 - **Show the moment they touch.** He vanished in a puff of dust, and nobody saw the bite. Dust or a cut may hide what comes
   after the contact, never the contact.
-- **A somersault in the air looked unreal.** Split such a move: a burst of light, a cut inside the flash, and then he lands.
+- **A somersault in the air looked unreal.** Split such a move: a flash that the edit draws, a cut inside it, and then he lands.
   The eye fills in the rest. (Still to be proved in a finished film.)
 - **A face asked for in words is made up.** "Surprised" turned a menacing monster into a comic bird, halfway through a shot.
   Draw every face on a sheet first, and say what must not change: the shape of the head, the colour of the eyes.

@@ -27,7 +27,8 @@ motion rules (skills/shots). What happens on the way goes between them: the beat
 "camera_move". The clip runs a second longer than the shot at each end, because the last second, in which a take slows down, is never
 used. At a "continuous" join (tools/beats.py) there is no such second: one clip ends on the picture that the next one starts from.
 If the clip before it is better cut short, the picture it is cut at goes under picks, joins ({"s03": "episodes/01-name/joins/s03.png"}):
-the next clip then starts from that one instead of the still.
+the next clip then starts from that one instead of the still. Light is drawn over the picked take afterwards, for nothing (tools/light.py):
+the clip is told what the beats have "filmed", and one whose words ask for a beam or for sparks isn't made.
 
 Takes are saved as EPISODE_DIR/takes/s01_take1.mp4 and recorded with their resolution and length.
 
@@ -150,6 +151,8 @@ def between(show, ep, plan, shot, takes):
     """(start still, end still, words) of a staged shot. Refused if one is missing: nothing is made from words alone."""
     import keyframes  # here, because only a staged episode has a layout
     lay, cast = layout.load(ep), images.cast_of(show)
+    if beats.stray(plan, shot["id"]):
+        raise Refused("; ".join(beats.stray(plan, shot["id"])))
     # what a video model hears instead of a name that makes it draw somebody else ("called" in cast.json, or in the layout)
     lay = {**lay, "people": {who: {**man, **({"called": cast[who]["called"]} if cast.get(who, {}).get("called") else {})}
                              for who, man in lay["people"].items()}}
@@ -180,7 +183,7 @@ def between(show, ep, plan, shot, takes):
     moved = [f"{keyframes.listed(keyframes.called(lay, w) for w in them)} {'is' if len(them) == 1 else 'are'} {way}" for way, them in ways.items()]
     before, after = beats.spare(plan, shot["id"])
     timed = [f"{f'After about {before + t:g} seconds: ' if 'beat_times' in shot else ''}" for t in beats.times(shot)[1:-1]]
-    way = " ".join(filter(None, [when + beats.says(shot, beats.on_the_way(n), b) for n, (when, b) in enumerate(zip(timed, middle), 1)]
+    way = " ".join(filter(None, [when + beats.says(shot, beats.on_the_way(n), b, filmed=True) for n, (when, b) in enumerate(zip(timed, middle), 1)]
                           + [shot.get("video_prompt", "").strip()]))
     unnamed = [who for who in lay["people"] if who in veiled or who not in {*start, *end}]  # to name somebody is to ask for them
 
@@ -200,8 +203,8 @@ def between(show, ep, plan, shot, takes):
     why = told(shot.get("reacts_to", ""))
     words = " ".join(filter(None, [
         "For about the first second they only go on with what they are doing in the first picture." if before else "",
-        keyframes.renamed(f"It starts: {beats.says(shot, 'start', first)} " + (f"Then: {way} " if way else "")
-                          + f"It ends: {beats.says(shot, 'end', last)}", lay),
+        keyframes.renamed(f"It starts: {beats.says(shot, 'start', first, filmed=True)} " + (f"Then: {way} " if way else "")
+                          + f"It ends: {beats.says(shot, 'end', last, filmed=True)}", lay),
         f"What each one does: {'; '.join(keyframes.renamed(line, lay) for line in acts)}." if acts else "",
         f"The faces change only as in the two pictures: {'; '.join(turns)}." if turns else "Every face keeps the expression it has.",
         "They are already moving in the first moment. " + (

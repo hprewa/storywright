@@ -25,6 +25,7 @@ import beats  # noqa: E402
 import episode  # noqa: E402
 import images  # noqa: E402
 import layout  # noqa: E402
+import light  # noqa: E402
 import moves  # noqa: E402
 import stage  # noqa: E402
 from images import Refused  # noqa: E402
@@ -32,12 +33,15 @@ from images import Refused  # noqa: E402
 
 def slides(show, ep, plan, takes, rough=False):
     """({shot: [its start still, its end still]}, the pictures that are missing)."""
-    out, missing = {}, []
-    for frame in beats.frames(plan, filmed=True):  # the edit puts the look on them
+    out, missing, lay = {}, [], layout.load(ep) if beats.lit(plan) else None
+    for seen, frame in zip(beats.frames(plan), beats.frames(plan, filmed=True)):  # the edit puts the look on them; the light is on them here
         file = images.keyframe(takes, frame)
         path = Path(show) / file if file else None
-        if not (path and path.is_file()):
-            path = layout.picture(ep, frame) if rough and layout.picture(ep, frame).is_file() else None
+        if path and path.is_file():
+            path = light.still(show, ep, lay, plan, {**frame, "lit": seen["lit"]}, file)
+        else:
+            path = layout.picture(ep, frame if seen["look"] else seen) if rough else None
+            path = path if path and path.is_file() else None
         if not path:
             missing.append(f"{frame['shot']} {frame['which']}")
         out.setdefault(frame["shot"], []).append(path)

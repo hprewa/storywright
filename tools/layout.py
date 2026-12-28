@@ -61,6 +61,11 @@ The plan's beats (tools/beats.py) say who is where; EPISODE_DIR/layout.json says
   A soft "shade" only makes a picture darker. A shadow that must be seen has a shape, "as": "giant.wings" (a pose; "turn" turns it, in
   degrees), and falls on something: "on": ["the hut", "hero"], things of the place and people. "behind": true draws an effect behind
   everyone, such as smoke in front of which somebody stands. "bits" are "many" flakes, "each" as long as that, in metres.
+- the light among them is drawn over the take by the edit (tools/light.py), and isn't painted or filmed: every beam and every glow in front of
+  everyone, once its beat says what is "filmed" without it (tools/beats.py), and two more shapes, which have no "size", because they are over in
+  a moment: "flash", light that fills the whole picture, and "impact", two frames of ink and paper for a blow. Both come when their beat does,
+  from the place they are "at". A picture that has such light is drawn twice: as the film shows it, and bare, as it is painted. What
+  tools/effects.py knows of a light may stand here too: "twist", "rays", "sparks", "grow", "fade", "cast", "seconds", "frames", "colours", "jolt".
 - "dark": ["giant"] in a shot, a dark shape against the light. Right in front of the sun someone can be that alone, in a place that is
   lit as usual, and then a little of their own colour is left.
 - "upright": 0.25, if an upright cut (a Short) will be made from the middle of it: how far from the edges the middle of whoever a picture
@@ -125,6 +130,8 @@ def drawn_from(show, lay, plan, frame):
     """A short sum of all that one rough frame is drawn from: where another one comes out, the frame is out of date."""
     beat = next(b for b in plan["beats"] if b["id"] == frame["beat"])
     place, there = lay["places"][beat["place"]], {}
+    gone = beats.lights(beat) if frame["bare"] else beats.lights(beat, beats.STRIKES)
+    effects = [e for e in beat["effects"] if e not in gone] if beat.get("effects") else beat.get("effects")
     eye = view.camera(place, frame["camera"])
     for who, now in beat["who"].items():
         if "at" in now:
@@ -135,8 +142,8 @@ def drawn_from(show, lay, plan, frame):
                           None if pose.get("waits") else stage.sum_of(Path(show) / pose["file"]), view.spot(place, now["at"]),
                           {k: v for k, v in now.items() if k not in ("face", "props", "why")}]
     return summed([there, {k: place.get(k) for k in ("things", "sun", "colours")}, {k: v for k, v in eye.items() if k not in ("from", "has")},
-                   eye["picture"] and stage.sum_of(Path(show) / eye["picture"]), beat.get("state"), beat.get("effects"),
-                   place["spots"] if beat.get("effects") else None, frame["dark"]])
+                   eye["picture"] and stage.sum_of(Path(show) / eye["picture"]), beat.get("state"), effects,
+                   place["spots"] if effects else None, frame["dark"]])
 
 
 def misplaced(show, lay, plan, cast):
@@ -185,6 +192,17 @@ def misplaced(show, lay, plan, cast):
             whose, _, pose = effect.get("as", "").partition(".")
             if "as" in effect and pose not in lay.get("people", {}).get(whose, {}).get("poses", {}):
                 out.append(f"{bid}: {effect['what']} has the shape of '{effect['as']}', but there is no such pose")
+        for light in beats.lights(beat):
+            needs = ("from", "to", "size", "colour") if light["shape"] == "beam" else ("at", "size", "colour") if light["shape"] == "glow" else ("at",)
+            out += [f"{bid}: {light['what']} is {'an' if light['shape'] == 'impact' else 'a'} {light['shape']}, so it needs '{key}'"
+                    for key in needs if key not in light]
+            for key in ("at", "from", "to"):
+                name, _, point = (light[key] if isinstance(light.get(key), str) else "").partition(".")
+                now = beat["who"].get(name, {})
+                poses = lay.get("people", {}).get(name, {}).get("poses", {})
+                if name and light[key] not in place["spots"] and ("at" not in now or point and point not in poses.get(
+                        now.get("pose", "stand"), {}).get("points", {})):
+                    out.append(f"{bid}: {light['what']} is {key} '{light[key]}', but there is no such spot, and nobody there with such a point in their pose")
     for shot in filter(None, [*plan["shots"], beats.poster(plan)]):
         if shot.get("beats"):
             where = {b["id"]: b["place"] for b in plan["beats"]}  # a shot can begin in one place and end in another
@@ -239,8 +257,8 @@ def named(show, lay, shot, frame, beat, people):
     """The names in the words of one of the plan's pictures of whom it shows nothing. What is drawn of someone, such as their
     shadow, may be named. A name that several share ("the children") needs one of them there."""
     place, extra = lay["places"][beat["place"]], {"start": "still_prompt", "end": "end_prompt"}.get(frame["which"])
-    words, there, names = f"{beats.says(shot, frame['which'], beat)} {shot.get(extra, '')}", view.glimpsed(show, people), {}
-    for what in view.seen_effects(view.effects(show, lay, beat), place, view.camera(place, frame["camera"]), people):
+    words, there, names = f"{beats.says(shot, frame['which'], beat, filmed=True)} {shot.get(extra, '')}", view.glimpsed(show, people), {}
+    for what in view.seen_effects(view.effects(show, lay, beat, bare=True), place, view.camera(place, frame["camera"]), people):
         words = re.sub(re.escape(what), "", words, flags=re.I)
     for who, man in lay["people"].items():
         for name in (man["name"], *man.get("also", [])):
@@ -460,15 +478,15 @@ def opened(show, ep):
 
 
 def picture(ep, frame):
-    """The file of a rough frame; one that repeats the picture before it has the same file, and one in the light it is filmed in,
-    before the edit turns that, has its own."""
+    """The file of a rough frame; one that repeats the picture before it has the same file, and one as it is filmed, before the edit turns its
+    light or draws some over it, has its own."""
     shot, which = frame["same"] or (frame["shot"], frame["which"])
-    return Path(ep) / "layout" / f"{shot}_{which.replace(' ', '')}{'_filmed' if frame['filmed'] and not frame['look'] else ''}.jpg"
+    return Path(ep) / "layout" / f"{shot}_{which.replace(' ', '')}{'_filmed' if frame['bare'] or frame['filmed'] and not frame['look'] else ''}.jpg"
 
 
 def drawn(plan):
-    """Every rough frame that is needed: the film's, and the end of a shot whose light the edit turns as it is filmed too."""
-    return beats.stills(plan, middle=True) + [beats.as_filmed(f) for f in beats.stills(plan) if f["look"]]
+    """Every rough frame that is needed: the film's, and once more as it is filmed each still whose light the edit turns, or draws."""
+    return beats.stills(plan, middle=True) + [beats.as_filmed(f) for f in beats.stills(plan) if f["look"] or f["lit"]]
 
 
 def outdated(show, ep, lay, plan):

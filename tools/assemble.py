@@ -16,7 +16,8 @@ turn, a dip through black, or a flash of white. Each is centred on the cut, so e
 dissolve or a page turn shows both shots at once, and a take is seldom longer than its shot, so a take is
 slowed a little to cover it, never below 80% of its speed. The scenes' own sounds overlap by a second at
 every cut, whatever the picture does; where a take has no more sound, its last moment plays back.
-A shot's "grade" turns its light with a look, from one moment of it to another (tools/grade.py).
+A shot's "grade" turns its light with a look, from one moment of it to another (tools/grade.py). A take with light drawn over it comes from
+EPISODE_DIR/light (tools/light.py); if the plan has light that isn't drawn yet, no film is made, except with --review.
 
 A shot with "cuts" (tools/beats.py) is one take that is cut into short pieces: an exchange of a fight, from blow to blow. Each piece is
 shown as close as the plan says. In a real take a blow never lands at the very moment that was planned, so picks.cuts says where each of its
@@ -114,7 +115,7 @@ def in_pieces(show, ep, plan, takes, shot, item):
 
 def cutting_list(show, plan, takes, cast, lang, review=False, ep=None):
     """One entry per shot, or per piece of a shot that is cut: what to show, what is heard, and when. Refused if anything is missing. The
-    layout in the episode's folder, `ep`, knows how close a piece is."""
+    episode's folder, `ep`, has the layout, which knows how close a piece is, and the light that is drawn over the takes (tools/light.py)."""
     picks, primary = takes.get("picks", {}), episode.languages(plan)[0]
     out, missing, t = [], [], 0.0
     for shot in plan["shots"]:
@@ -164,8 +165,13 @@ def cutting_list(show, plan, takes, cast, lang, review=False, ep=None):
                 item["voice_at"] = round(item["start"] + lead, 3)
             who = shot.get("speaker", "narrator")
             item["effect"] = cast.get(who, {}).get("effect")
-        cut = shot.get("cuts") and item["take"] and (show / item["take"]).is_file()
-        out += in_pieces(show, ep, plan, takes, shot, item) if cut else [item]
+        there = item["take"] and (show / item["take"]).is_file()
+        mine = in_pieces(show, ep, plan, takes, shot, item) if shot.get("cuts") and there else [item]
+        if ep and there:
+            import light  # here, because it needs this file first
+            for one in mine:
+                one["take"] = light.lit(show, ep, plan, shot, item["take"], review)
+        out += mine
     if missing:
         raise Refused("; ".join(missing))
     for a, b in zip(out, out[1:]):  # what each pair shares: picture (tail, head), dark (sink, rise), sound

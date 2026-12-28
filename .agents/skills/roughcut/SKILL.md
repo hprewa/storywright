@@ -42,6 +42,8 @@ under it. Whoever has no sheet yet is drawn in plain shapes (`tools/standins.py`
 - **The captions say what can't be seen in it.** If a shot reads only by its caption, ask whether it will read as a film.
 - **What can't be heard yet is written at the top right:** the turns of the music, and the key sounds as they come (`hear` in the beats).
   Changing one costs nothing, and takes back no approval of a picture.
+- **The light of a fight is in it:** beams, glows, flashes and impact frames, where the edit will draw them over the takes. Judge them here
+  too: is a blow felt, does the light come from where it should, is there one flash too many?
 - **"Watches" is not something to do.** Say what moves in them: a step back, a turn of the head, hands over the mouth.
 - **The stills and the takes follow it.** A still is painted over a rough frame that this film went through, and a take is asked for what it
   showed: who does what, when, and what the camera answers. So don't change that in a prompt. Change the plan, and show it again.
