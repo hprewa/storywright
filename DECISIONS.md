@@ -303,3 +303,6 @@ Append-only, newest at the bottom.
   reached 3.5. The line is at 2.5, so that a real cut in the middle of a fast move is still found: a rare flicker may still be named.
 - 2026-12-28: A `continuous` join that lies in the dark or in a flash is no fault, and a shot made of two takes that meet in a flash says so in
   `joined`. A straight cut to black, before a title, is a cut like any other. Why: the check called all three faults.
+- 2026-12-28: An approval of the sound or the final film seals the lines and voices of the first language only. Why: the other languages follow once the
+  episode is locked, and each one that was added made the finished film look changed, though not a frame or a sound of it was. A warning that is
+  wrong every time stops being read. The others have no seal of their own: each is approved by listening to its film, noted in `episode.md`.
