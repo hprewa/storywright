@@ -16,7 +16,7 @@ import view  # noqa: E402
 
 FAR = 25  # metres: a spot further off than this doesn't stretch the map
 INK, SUN = "#3a2f28", "#c98a12"
-ORDER = {"flat": 0, "box": 1, "house": 2, "door": 3, "tree": 4}
+ORDER = {"flat": 0, "box": 1, "house": 2, "door": 3, "tree": 4, "palm": 4}
 ROUND = ((0, 2.1), (0, -1.3), (1.5, 0.4), (-1.5, 0.4), (1.2, 1.8), (-1.2, 1.8), (1.2, -1.1), (-1.2, -1.1), (0, 3.3), (0, -2.5),
          (2.6, 1.2), (-2.6, 1.2), (2.4, -0.8), (-2.4, -0.8))  # where a label may go round its dot, the best place first
 
@@ -115,7 +115,7 @@ class Map:
     def thing(self, thing):
         """Draw one thing of the place. Returns the middle of the part of it that shows."""
         kind = thing["kind"]
-        if kind == "tree":
+        if kind in view.GROWS:
             x, y = self.at(thing["at"])
             self.out.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{thing["crown"] / 2:g}" fill="#6f8f4e" fill-opacity=".38" '
                             f'stroke="#4f6b35" stroke-width=".08"/>'

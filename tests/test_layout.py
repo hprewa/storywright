@@ -395,6 +395,20 @@ class Drawing(Case):
         at = self.draw("s01")
         self.assertTrue(at(0.95, 0.02)[2] > at(0.95, 0.95)[2])  # sky above, ground below
 
+    def test_a_palm_has_a_bare_trunk_and_its_leaves_at_the_top(self):
+        eye = {"at": [0, 0, 1.5], "heading": 0, "lens": 1, "horizon": 0.8, "middle": 0.5}
+
+        def leaves(kind, high):  # the colour of the leaves at that height, a metre to the side of the trunk
+            thing = {"kind": kind, "at": [0, 15], "trunk": 0.4, "tall": 10, "crown": 4, "colour": "#00ff00"}
+            layer = view.backdrop(eye, {"things": [thing]}, (320, 180))
+            x, y, _ = view.in_picture(eye, view.seen_from(eye, [1, 15, high]))
+            return bytes(layer.data[(round(y * 180) * 320 + round(x * 320)) * 4:][:3]) == bytes((0, 255, 0))
+        self.assertEqual([leaves(kind, high) for kind in ("tree", "palm") for high in (5, 8.4)], [True, True, False, True])
+        dark = {"kind": "palm", "at": [0, 15], "trunk": 0.6, "tall": 10, "crown": 4, "bark": "#101820"}  # by night
+        self.assertEqual(bytes(view.backdrop(eye, {"things": [dark]}, (320, 180)).data[(120 * 320 + 160) * 4:][:3]), bytes((16, 24, 32)))
+        self.yard["things"].append({"kind": "palm", "name": "the tall palm", "at": [1, 14], "trunk": 0.4, "tall": 10, "crown": 4})
+        self.assertIn("the tall palm", setmap.svg(self.lay, self.plan, "yard"))
+
     def test_a_grip_goes_round_whoever_it_holds(self):
         """The hero stands nearer than the giant, so he was drawn over the very hand that holds him."""
         x, y = next(f["points"]["hand"] for f in view.figures(self.show, self.lay, self.plan, staged.frame_of(self.plan, "s01_end"))

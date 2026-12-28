@@ -21,7 +21,9 @@ The plan's beats (tools/beats.py) say who is where; EPISODE_DIR/layout.json says
                      "close": {"crop": "main", "zoom": 1.6, "centre": [0.45, 0.6]}}}}}
 
 - x runs right and y away from the main camera; a spot's third number is its height above the ground. Its name is
-  written into the map and the continuity sheet, so make it words anyone can read.
+  written into the map and the continuity sheet, so make it words anyone can read. In a fight, where every step is another spot, a beat can say
+  "at": [2.1, 9.6] instead: that is called after the nearest spot that has a name.
+- a "palm" is written like a tree. Its trunk is bare, and all its leaves stand at the top. Both can have a "bark" of their own colour, for a night.
 - "map" and "close" are the parts the set map shows (tools/setmap.py): [left, near, right, far].
 - "tall": a character's standing height in metres; a pose's is its share of that (1 if not given).
 - a pose's "looks" is the way it faces in its file: it is turned round when a beat faces the other way. "foot" is the

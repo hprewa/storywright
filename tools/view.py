@@ -31,7 +31,8 @@ INKY, ENOUGH = 70, 0.6  # of 255: as dark as a shape against the sun; and how mu
 GLIMPSE, SPECK = 0.02, 0.0005  # how much of someone must be in a picture to be named in its words; and how much of it a beam or a glow must fill
 PUFF = ((0, 0, 0.9, 110), (-0.35, -0.12, 0.6, 120), (0.3, -0.2, 0.65, 120), (0.1, 0.3, 0.6, 130), (-0.25, 0.28, 0.5, 130),
         (0.42, 0.16, 0.45, 110), (0, -0.38, 0.5, 100))
-COLOURS = {"house": "#b98f63", "door": "#6b4a2e", "tree": "#4f6b35", "flat": "#a9c7cf", "box": "#a59a86",
+GROWS, FRONDS = ("tree", "palm"), 11  # what stands on one spot, with a trunk and a crown; and how many leaves a palm shows
+COLOURS = {"house": "#b98f63", "door": "#6b4a2e", "tree": "#4f6b35", "palm": "#5f7d38", "flat": "#a9c7cf", "box": "#a59a86",
            "ground": "#b08d62", "sky": "#bcd3e2", "haze": "#f3dfb8", "roof": "#a88a50", "trunk": "#6e553c"}
 
 
@@ -339,6 +340,21 @@ def faces(thing):
                   ([up(a, low), up(d, low), up(r1, top)], thatch, 0.75), ([up(b, low), up(c, low), up(r2, top)], thatch, 0.9)]
 
 
+def grown(thing, x, y, per, shaded):
+    """A tree or a palm as flat shapes, the trunk before the crown. The leaves of a tree begin low down, those of a palm all stand at its top."""
+    tall, crown, trunk = (thing[k] * per for k in ("tall", "crown", "trunk"))
+    bark, leaf = shade(thing.get("bark", COLOURS["trunk"]), shaded), shade(thing.get("colour", COLOURS[thing["kind"]]), shaded)
+    if thing["kind"] == "tree":
+        return [("shape", [(x - trunk / 2 / ASPECT, y), (x + trunk / 2 / ASPECT, y), (x + trunk / 2 / ASPECT, y - tall * 0.6),
+                           (x - trunk / 2 / ASPECT, y - tall * 0.6)], bark), ("oval", x, y - tall * 0.68, crown / ASPECT, tall * 0.64, leaf)]
+    top, star = y - tall + crown * 0.4, []
+    for k in range(2 * FRONDS):
+        turn, out = math.pi * (k / FRONDS - 0.5), crown / 2 * (0.38 if k % 2 else 1)
+        star.append((x + out * math.cos(turn) / ASPECT, top + out * (0.8 * math.sin(turn) + 0.3 * abs(math.cos(turn)))))  # their tips hang down
+    return [("shape", [(x - trunk / 2 / ASPECT, y), (x + trunk / 2 / ASPECT, y), (x + trunk * 0.3 / ASPECT, top), (x - trunk * 0.3 / ASPECT, top)],
+             bark), ("shape", star, leaf)]
+
+
 def backdrop(view, place, size=SIZE):
     """The place in plain shapes, for a camera that has no picture of it."""
     layer, line, shaded = Layer(size), view["horizon"], DARK if view.get("against") else 1
@@ -355,16 +371,10 @@ def backdrop(view, place, size=SIZE):
         layer.oval(*sun, broad, broad * ASPECT, "#fff6d8")
     drawn = []
     for thing in place.get("things", []):
-        if thing["kind"] == "tree":
+        if thing["kind"] in GROWS:
             seen = seen_from(view, thing["at"])
-            if seen[1] < NEAR:
-                continue
-            x, y, per = in_picture(view, seen)
-            tall, crown, trunk = (thing[k] * per for k in ("tall", "crown", "trunk"))
-            drawn.append((seen[1], [("shape", [(x - trunk / 2 / ASPECT, y), (x + trunk / 2 / ASPECT, y),
-                                               (x + trunk / 2 / ASPECT, y - tall * 0.6), (x - trunk / 2 / ASPECT, y - tall * 0.6)],
-                                     shade(COLOURS["trunk"], shaded)),
-                                    ("oval", x, y - tall * 0.68, crown / ASPECT, tall * 0.64, shade(thing.get("colour", COLOURS["tree"]), shaded))]))
+            if seen[1] >= NEAR:
+                drawn.append((seen[1], grown(thing, *in_picture(view, seen), shaded)))
             continue
         for points, colour, light in faces(thing):
             flat = solid(view, points)
@@ -429,7 +439,7 @@ def cast_on(layer, names, place, view, people):
     """Leave of a layer only what falls on these things of the place, and on these people."""
     on, white = Layer(layer.size), "#ffffff"
     for thing in place.get("things", []):
-        for points, _, _ in faces(thing) if thing["kind"] != "tree" and thing.get("name") in names else []:
+        for points, _, _ in faces(thing) if thing["kind"] not in GROWS and thing.get("name") in names else []:
             on.shape(solid(view, points) or [(0, 0)], white)
     for f in people:
         if f["who"] in names and f["file"]:
