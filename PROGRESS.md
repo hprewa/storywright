@@ -24,6 +24,9 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
       and the ending (2026-12-26). In now: a check of the upright cut on the layout, the stills and the takes, every picture shown cut
       that way, a light of its own for a camera, no jump of light at a cut, and poses with a sheet of their own. The fourth pack is
       approved but for one picture (2026-12-26), and an approval can now say so (`--open`)
+- [ ] S.3b The rough cut, before anything is paid for: skill, `tools/roughcut.py`, `tools/moves.py`, stand-ins for whoever has no sheet
+      yet (`tools/standins.py`), and a page with four plain questions. Built and tested, and tried on the layout of a finished episode
+      (2026-12-28); waiting for Harsh
 - [ ] S.4 The keyframes: skill, `tools/keyframes.py`, the board. Built and tested. A real episode's stills are made (2026-12-26),
       each as an edit of its rough frame, but for three that wait for the approval of one picture. What that needed is in too: requests
       that say what stays before what changes, and a size check that looks at outlines where the light changes the colours
@@ -34,7 +37,7 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
       look that turns the light of a shot (`tools/grade.py`, 2026-12-26), asked for in the review of the fourth layout pack
 - [ ] S.8 Failed checks are logged, and what keeps coming back is named: `tools/fingerprints.py`. Built and tested
 - [ ] S.9 The craft checks (rule 12), the retell test and the reference profile: waiting for the file from Harsh
-- [ ] S.10 A first film made through all eight stages, approved by Harsh
+- [ ] S.10 A first film made through all nine stages, approved by Harsh
 
 ## Part 1: story
 - [x] 1.1 Story skill used on a first episode of a real show (2026-12-24; script waits for approval)

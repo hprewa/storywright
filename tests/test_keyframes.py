@@ -345,8 +345,8 @@ class Requests(Case):
         self.assertNotIn("The giant comes through the gate", prompt)
         self.assertIn("The moment: The small blue boy feels a hand.", self.request("s01_end")[0])
         self.assertIn("The moment: The child is in the doorway. The giant's hand is on", self.request("s02")[0])  # the beat's own again
-        self.assertIn("It starts: The small blue boy hears the gate. It ends: The small blue boy feels a hand. Every face",
-                      shots.between(self.show, self.ep, plan, plan["shots"][0], images.load_takes(self.ep))[2].replace("The faces", "Every face"))
+        self.assertIn("It starts: The small blue boy hears the gate. It ends: The small blue boy feels a hand. What each one does: ",
+                      shots.between(self.show, self.ep, plan, plan["shots"][0], images.load_takes(self.ep))[2])
 
     def test_a_view_nobody_has_a_picture_of_gets_the_place_as_it_is(self):
         plan = staged.fresh()[0]
@@ -579,6 +579,33 @@ class OnTheApiRoute(Case):
                       "hand is on the small blue boy. He never looks away. It ends: The small blue boy ducks under the hand.",
                       shots.between(self.show, self.ep, plan, plan["shots"][0], images.load_takes(self.ep))[2])
 
+    def test_a_clip_does_what_the_rough_cut_showed(self):
+        plan = staged.fresh()[0]
+        plan["shots"][0].update(beats=["b1", "b2", "b3"], beat_times=[0, 0.9, 1.4], camera=["main", "close"], camera_times=[0.5, 1.2],
+                                reacts_to="the hand coming down", does={"hero": ["lifts his stick", "ducks"], "giant": "grabs at the hero"})
+        staged.write(self.ep, episode=plan)
+        staged.picked(self.show, self.ep)
+        words = shots.between(self.show, self.ep, plan, plan["shots"][0], images.load_takes(self.ep))[2]
+        for says in ("Then: After about 1.9 seconds: The child is in the doorway.",  # the clip starts a second before the shot does
+                     "What each one does: the small blue boy lifts his stick, then ducks; the giant grabs at the small blue boy.",
+                     "The camera stands still for the first 1.5 seconds, then moves slowly closer, from what the first picture shows to what "
+                     "the last one shows, and is there after 2.2 seconds. It reacts to the hand coming down."):
+            self.assertIn(says, words)
+
+    def test_what_they_do_never_names_someone_who_is_not_to_be_seen(self):
+        plan, _, cast = staged.fresh()
+        cast["giant"]["disguise"] = {"stand": "the hill", "bend": "the hill"}
+        staged.write(self.show, cast={"cast": list(cast.values())})
+        plan["shots"][0].update(camera=["main", "close"], reacts_to="the giant waking up", video_prompt="Dust falls.", shows={
+            "start": "The hero stands by the door.", "end": "The hero feels a hand."},
+            does={"hero": "looks for the giant", "child": "runs for the doorway", "giant": "opens one eye"})
+        staged.write(self.ep, episode=plan)
+        staged.picked(self.show, self.ep)
+        words = shots.between(self.show, self.ep, plan, plan["shots"][0], images.load_takes(self.ep))[2]
+        self.assertIn("What each one does: the child runs for the doorway. ", words)
+        self.assertNotIn("giant", words)
+        self.assertNotIn("one eye", words)
+
     def test_a_camera_that_moves_is_told_how(self):
         plan = staged.fresh()[0]
         plan["shots"][0]["camera_move"] = "pushes in slowly"
@@ -604,8 +631,9 @@ class OnTheHandRoute(Case):
 
     def test_a_picture_left_open_gets_no_card(self):
         self.pick("s02")
-        for s in ("beats", "layout"):
-            stage.approve(self.show, self.ep, s, "Yes to all but the end of s02.", leave=["s02_end"])
+        for s in ("beats", "layout", "roughcut"):
+            stage.approve(self.show, self.ep, s, "Yes to all but the end of s02.", staged.rough(self.show, self.ep) if s == "roughcut" else None,
+                          leave=["s02_end"])
         text = self.cards("keyframes")
         self.assertIn("Save as `s01_try1.png`.", text)
         self.assertNotIn("Save as `s02_end_try1.png`.", text)

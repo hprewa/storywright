@@ -33,6 +33,15 @@ the edit turns it, with a "grade" (tools/grade.py): the shot is painted and film
 A join that nobody should see is marked on the shot it leads into, with what hides it: "continuous": "dust rolls across the lens". That
 shot goes on from the end still of the one before, so the two share one still, one beat and one camera, and the film must show no cut there.
 
+What happens between its beats a shot says itself, for the rough cut, the take and whoever looks at the plan (tools/moves.py):
+
+    "does": {"hero": "ducks under the hand", "giant": "swings down and misses"}, "reacts_to": "the hand coming down"
+
+"does" is what everyone in it does, in ten words at most, because the rough cut puts them on the screen; a shot with more than two beats
+can give a list, one text for each step from beat to beat. "reacts_to" is what a camera that moves answers. "beat_times": [0, 1.2, 4] says
+when each beat is reached, in seconds from the cut (evenly spread, if it isn't said): the first one holds until its time, and the last from
+its time on. "camera_times": [3, 6] says from when to when the camera moves; without it, it moves all through the shot.
+
 The picture that people will choose the film by may be a still of its own, which is in no shot: "thumbnail": {"beat": "b3",
 "camera": "poster", "cast": ["hero", "giant"], "poses": {"hero": "turned"}, "shows": "The hero stands up to the giant."}. It is drawn,
 checked, asked for and approved like the stills of a shot. Checked:
@@ -57,6 +66,7 @@ COVERS = "transition", "gap"
 HEARD = 0.35  # seconds: how far from a contact its sound may be
 MANY, LONG = 8, 2  # from so many shots on, one of them lasts so many times as long as the middle one
 THUMBNAIL = "thumbnail"  # what its picture is called, among those of the shots
+SHORT = 10  # words, for what someone does in a shot: it goes on the screen
 HARD = re.compile(r"\b(somersault\w*|cartwheel\w*|back-?flip\w*|flips?|flipping|tumbl\w+|grappl\w+|wrestl\w+)\b", re.I)
 
 
@@ -87,6 +97,20 @@ def seen_through(shot):
 def poses(shot, end):
     """The drawings a shot uses in place of the beat's own ({person: pose}), at its start (0) or its end (-1)."""
     return {who: pose if isinstance(pose, str) else pose[end] for who, pose in shot.get("poses", {}).items()}
+
+
+def times(shot):
+    """When a shot reaches each of its beats, in seconds from the cut."""
+    named = shot["beats"]
+    return shot.get("beat_times") or [shot["seconds"] * n / max(1, len(named) - 1) for n in range(len(named))]
+
+
+def does(shot, who, step=None):
+    """What someone does in a shot, in words, or in one step of it, from beat to beat; "" if the plan doesn't say."""
+    says = shot.get("does", {}).get(who, "")
+    if isinstance(says, list):
+        return ", then ".join(says) if step is None else says[step] if step < len(says) else ""
+    return says
 
 
 def on_the_way(n):
@@ -222,6 +246,35 @@ def silent(plan):
             for beat, when in moments.items() if not any(abs(h - w) <= HEARD for h in heard for w in when)]
 
 
+def written(shot):
+    """What is wrong with how a shot writes down what happens in it, as lines of text. Whether all of it is there is for tools/moves.py."""
+    sid, says, out = shot.get("id"), shot.get("does", {}), []
+    steps, secs = max(1, len(shot["beats"]) - 1), shot.get("seconds")
+    if not isinstance(says, dict):
+        return [f"{sid}: 'does' must say who does what: {{\"hero\": \"ducks under the hand\"}}"]
+    for who, what in says.items():
+        texts = what if isinstance(what, list) else [what]
+        if who not in shot.get("cast", []):
+            out.append(f"{sid}: 'does' names {who}, who is not in the shot")
+        if isinstance(what, list) and len(what) != steps:
+            out.append(f"{sid}: 'does' has {len(what)} texts for {who}, and the shot has {steps} step{'s' if steps > 1 else ''} from beat to beat")
+        if not all(isinstance(text, str) and text.strip() for text in texts) or not texts:
+            out.append(f"{sid}: 'does' must say what {who} does")
+        else:
+            out += [f"{sid}: 'does' has {len(text.split())} words for {who}; at most {SHORT}, because they go on the screen"
+                    for text in texts if len(text.split()) > SHORT]
+    out += [f"{sid}: '{key}' must say something, or not be there" for key in ("reacts_to", "again") if key in shot
+            and not (isinstance(shot[key], str) and shot[key].strip())]
+    for key, many, of in (("beat_times", len(shot["beats"]), "beats"), ("camera_times", 2, "moments")):
+        at = shot.get(key)
+        if at is not None and (not isinstance(at, list) or len(at) != many or not all(isinstance(t, (int, float)) for t in at)
+                               or any(b <= a for a, b in zip(at, at[1:])) or not 0 <= at[0] <= at[-1] <= (secs or 0)):
+            out.append(f"{sid}: '{key}' must be {many} {of if many > 1 else of[:-1]}, one after the other, within its {secs:g} s")
+    if "camera_times" in shot and camera(shot, 0) == camera(shot, -1):
+        out.append(f"{sid}: has 'camera_times', but its camera stays where it is: give it the two cameras it moves between")
+    return out
+
+
 def even(plan):
     """Do the cuts come at an even beat? One line of text, or none."""
     lengths = []
@@ -300,6 +353,7 @@ def problems(plan):
                        "in 'gap' what happened in between")
         if last and not covered:
             out += [f"{sid}: {what} at the cut, where nobody sees it happen" for what in changed(by_id[last], by_id[first])]
+        out += written(shot)
         last = final
     used = {b for shot in plan["shots"] for b in shot.get("beats", [])}
     out += [f"{b}: no shot starts or ends on it" for b in by_id if b not in used]

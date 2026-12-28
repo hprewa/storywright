@@ -29,8 +29,8 @@ the next unchecked item.
     route, or raise a budget, without Harsh saying so.
 11. No one speaks on screen. Voices come from the audio step, off screen; no lip-sync.
 12. (Kept for the craft checks that the staged production builds on. They aren't in this repo yet.)
-13. An episode is made in stages, stills first (SPEC.md, "Stages"). Nothing is made ahead of its gate, an approval is only
-    ever recorded in Harsh's own words, and no picture or clip is made from words alone.
+13. An episode is made in stages, stills first (SPEC.md, "Stages"). Nothing is made ahead of its gate, nothing is paid for before
+    the rough cut is approved, an approval is only ever recorded in Harsh's own words, and no picture or clip is made from words alone.
 
 ## Skills
 
@@ -42,6 +42,7 @@ reaches them through symlinks in `.claude/skills/`, and as a plugin through `.cl
 - `.agents/skills/story/SKILL.md`: the script and the checked plan, beat by beat
 - `.agents/skills/cast/SKILL.md`: reference sheets for the characters, their faces and poses, in each look a show has
 - `.agents/skills/layout/SKILL.md`: the map, everyone's size, every shot in rough, and the continuity sheet
+- `.agents/skills/roughcut/SKILL.md`: the layout as a moving film, for free, and the yes that lets the first picture be paid for
 - `.agents/skills/keyframes/SKILL.md`: the start and end still of every shot, by hand or by API
 - `.agents/skills/shots/SKILL.md`: the motion between approved stills, by hand or by API
 - `.agents/skills/intake/SKILL.md`: check what came back and pick the takes

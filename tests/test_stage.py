@@ -1,5 +1,7 @@
 """Nothing may be made ahead of its gate, and no approval may outlive what it approved: each way round is tried here."""
 
+import contextlib
+import io
 import json
 import sys
 import unittest
@@ -8,6 +10,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
+import cards  # noqa: E402
 import cuts  # noqa: E402
 import fingerprints  # noqa: E402
 import images  # noqa: E402
@@ -31,7 +34,7 @@ class Stages(unittest.TestCase):
 
     def approve(self, *stages, said="Fine."):
         for s in stages:
-            stage.approve(self.show, self.ep, s, said, today=DAY)
+            stage.approve(self.show, self.ep, s, said, staged.rough(self.show, self.ep) if s == "roughcut" else None, today=DAY)
 
     def change(self, name, change):
         path = self.ep / f"{name}.json"
@@ -72,23 +75,87 @@ class Stages(unittest.TestCase):
         logged = fingerprints.read(self.ep)
         self.assertEqual([(f["stage"], f["check"], f["shot"]) for f in logged], [("beats", "plan", "b3")])
 
-    def test_no_still_is_made_before_the_layout_is_approved(self):
+    def test_no_still_is_made_before_the_rough_cut_is_approved(self):
         def ask(**kw):
             return images.make("still", self.show, self.ep, "s01", transport=lambda *a: self.fail("it was sent"), **kw)
         self.refuses("the keyframes stage comes after beats, which isn't approved yet", ask, go=True)
         self.approve("beats")
         self.refuses("the keyframes stage comes after layout", ask, go=True)
         self.approve("layout")
+        self.refuses("the keyframes stage comes after roughcut", ask, go=True)
+        self.approve("roughcut")
         self.assertIn("not made: add --go to make it", ask()[-1])
+
+    def test_nothing_is_paid_for_before_the_rough_cut_is_approved(self):
+        """A sheet has no gate of its own, and a voice or a song could be bought at any time: they all go through one door."""
+        def buy(step, go=lambda: {}):
+            return images.paid_call(self.show, self.ep, step, "hero", "model", 0.01, 15, self.ep / step / "hero", "try", go,
+                                    lambda reply: ("image/png", b"bytes"))
+        for s in ("beats", "layout", "roughcut"):
+            for step in ("cast", "stills", "shots", "narration", "music"):
+                self.refuses(f"nothing is paid for before the rough cut is approved, and this episode is at '{s}'", buy, step,
+                             lambda: self.fail("it was sent"))
+            self.approve(s)
+        self.assertEqual(images.load_takes(self.ep)["calls"], [])
+        self.assertIn("hero_try1.png", buy("cast"))
+
+    def test_a_sheet_is_printed_but_not_made_before_the_rough_cut(self):
+        def sheet(**kw):
+            return images.make("sheet", self.show, self.ep, "hero", transport=lambda *a: self.fail("it was sent"), **kw)
+        self.assertIn("not made: add --go to make it", sheet()[-1])
+        self.refuses("nothing is paid for before the rough cut is approved", sheet, go=True)
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(cards.main(["cards.py", "--sheets", str(self.show), str(self.ep)]), 1)
+        self.assertIn("nothing is paid for before the rough cut", said.getvalue())
+
+    def test_the_rough_cut_is_approved_on_a_film_whose_moves_are_planned(self):
+        self.approve("beats", "layout")
+        self.refuses("the roughcut is judged by watching it: give the file", stage.approve, self.show, self.ep, "roughcut", "It reads.")
+        self.change("episode", lambda plan: plan["shots"][2].pop("does"))
+        self.refuses("s03: the giant and the hero are in the picture with nothing to do", self.approve, "roughcut")
+        self.change("episode", lambda plan: plan["shots"][2].update(does={"hero": "gets up and grins", "giant": "stumbles back"}))
+        old = staged.rough(self.show, self.ep)
+        self.change("episode", lambda plan: plan["shots"][0].update(seconds=1.7))
+        self.refuses("it was made before s01 changed: make it again", stage.approve, self.show, self.ep, "roughcut", "It reads.", old)
+        self.approve("roughcut", said="It reads.")
+        self.assertEqual((self.entry()["at"], self.entry()["approved"]["roughcut"]["file"]), ("keyframes", "rough.mp4"))
+
+    def test_the_stills_follow_the_rough_cut(self):
+        """Who does what, and the cameras, are settled by it. How long a shot lasts is locked with the animatic."""
+        self.approve("beats", "layout", "roughcut")
+        self.change("episode", lambda plan: plan["shots"][0].update(seconds=1.8))
+        stage.need(self.show, self.ep, "keyframes")
+        for change in (lambda plan: plan["shots"][1]["does"].update(giant="only looks surprised"),
+                       lambda plan: plan["shots"][1].update(continuous="dust")):
+            before = (self.ep / "episode.json").read_text()
+            self.change("episode", change)
+            self.refuses("the roughcut changed after it was approved on 2026-01-05", stage.need, self.show, self.ep, "keyframes")
+            (self.ep / "episode.json").write_text(before)
+
+    def test_an_episode_past_the_rough_cut_before_there_was_one_goes_on(self):
+        staged.picked(self.show, self.ep)
+        self.approve("beats", "layout", "roughcut", "keyframes")
+        entry = self.entry()
+        del entry["approved"]["roughcut"]
+        stage.write(self.show, self.ep, entry)
+        stage.need(self.show, self.ep, "animatic")
+        stage.paid(self.show, self.ep)
+        self.assertIn("roughcut  none: this episode was past it before there was one", "\n".join(stage.told(self.show, self.ep)))
+        stage.back(self.show, self.ep, "keyframes", "One still is wrong.")
+        stage.need(self.show, self.ep, "keyframes")
+        stage.back(self.show, self.ep, "layout", "The hero is too small.")  # from here on it is made like any other
+        self.approve("layout")
+        self.refuses("the keyframes stage comes after roughcut", stage.need, self.show, self.ep, "keyframes")
+        self.refuses("nothing is paid for before the rough cut", stage.paid, self.show, self.ep)
 
     def test_no_take_is_made_before_the_animatic_is_approved(self):
         staged.picked(self.show, self.ep)
-        self.approve("beats", "layout", "keyframes")
+        self.approve("beats", "layout", "roughcut", "keyframes")
         self.refuses("the motion stage comes after animatic, which isn't approved yet",
                      shots.make, self.show, self.ep, "s01", go=True, transport=lambda *a: self.fail("it was sent"))
 
     def test_an_approval_ends_when_its_work_changes(self):
-        self.approve("beats", "layout")
+        self.approve("beats", "layout", "roughcut")
         self.assertEqual(stage.changed(self.show, self.ep, self.entry()), [])
         self.change("layout", lambda lay: lay["people"]["hero"].update(tall=2.4))
         self.refuses("the layout changed after it was approved on 2026-01-05", stage.need, self.show, self.ep, "keyframes")
@@ -98,18 +165,18 @@ class Stages(unittest.TestCase):
 
     def test_the_words_for_a_picture_are_part_of_what_is_approved(self):
         """They stand in for the beat's own, and a model paints whatever they name."""
-        self.approve("beats", "layout")
+        self.approve("beats", "layout", "roughcut")
         self.change("episode", lambda plan: plan["shots"][0].update(shows={"start": "The hero hears a giant's step."}))
         self.refuses("the beats changed after it was approved on 2026-01-05", stage.need, self.show, self.ep, "keyframes")
 
     def test_a_question_to_the_person_is_no_part_of_what_they_approve(self):
-        self.approve("beats", "layout")
+        self.approve("beats", "layout", "roughcut")
         self.change("layout", lambda lay: lay.update(ask=["Is the giant too tall?"]))
         stage.need(self.show, self.ep, "keyframes")
 
     def test_a_picture_changed_under_its_name_ends_its_approval(self):
         staged.picked(self.show, self.ep)
-        self.approve("beats", "layout", "keyframes")
+        self.approve("beats", "layout", "roughcut", "keyframes")
         (self.ep / "stills" / "s02_try1.jpg").write_bytes(b"another picture")
         self.refuses("the keyframes changed after it was approved", stage.need, self.show, self.ep, "animatic")
 
@@ -170,8 +237,9 @@ class Stages(unittest.TestCase):
             self.assertEqual({s for s, seal in seals().items() if seal != before[s]}, {"sound", "final"})
 
     def leave_open(self, *names):
-        for s in ("beats", "layout"):
-            stage.approve(self.show, self.ep, s, "Yes to all but the end of s02.", leave=names, today=DAY)
+        for s in ("beats", "layout", "roughcut"):
+            stage.approve(self.show, self.ep, s, "Yes to all but the end of s02.", staged.rough(self.show, self.ep) if s == "roughcut" else None,
+                          leave=names, today=DAY)
 
     def test_an_approval_may_leave_a_picture_open(self):
         """"Yes to everything but this one" lets the others be made, and nothing that shows the same moment."""
@@ -205,11 +273,14 @@ class Stages(unittest.TestCase):
         self.leave_open("s02_end")
         staged.picked(self.show, self.ep)
         self.refuses("s02_end isn't approved yet", self.approve, "keyframes")
-        self.refuses("needs the person's own words", stage.approve, self.show, self.ep, "s02_end", " ")
+        film = staged.rough(self.show, self.ep)
+        self.refuses("needs the person's own words", stage.approve, self.show, self.ep, "s02_end", " ", film)
         self.change("layout", lambda lay: lay["people"]["hero"]["poses"]["crouch"].update(tall=0.03))
-        self.refuses("the automatic checks come first: s02 end: hero is only 1%", stage.approve, self.show, self.ep, "s02_end", "Now it's right.")
+        self.refuses("the automatic checks come first: s02 end: hero is only 1%", stage.approve, self.show, self.ep, "s02_end",
+                     "Now it's right.", film)
         self.change("layout", lambda lay: lay["people"]["hero"]["poses"]["crouch"].update(tall=0.6))
-        stage.approve(self.show, self.ep, "s02_end", "Now it's right.", today="2026-01-06")
+        self.refuses("the roughcut is judged by watching it: give the file", stage.approve, self.show, self.ep, "s02_end", "Now it's right.")
+        stage.approve(self.show, self.ep, "s02_end", "Now it's right.", film, today="2026-01-06")
         done = self.entry()["approved"]["layout"]
         self.assertNotIn("open", done)
         self.assertEqual(done["said"], "Yes to all but the end of s02.")
@@ -222,17 +293,19 @@ class Stages(unittest.TestCase):
     def test_a_picture_is_only_left_open_by_name_and_before_it_is_made(self):
         self.refuses("the plan has no picture 's09'", stage.approve, self.show, self.ep, "beats", "All but one.", leave=["s09"])
         self.refuses("there is no open picture 's02_end'", stage.approve, self.show, self.ep, "s02_end", "Fine.")
-        self.approve("beats", "layout")
+        self.approve("beats", "layout", "roughcut")
         staged.picked(self.show, self.ep)
-        self.refuses("only the beats and the layout", stage.approve, self.show, self.ep, "keyframes", "All but one.", leave=["s02_end"])
+        self.refuses("only the beats, the layout and the roughcut", stage.approve, self.show, self.ep, "keyframes", "All but one.", leave=["s02_end"])
 
     def test_the_command_leaves_a_picture_open_and_approves_it_later(self):
         def run(*args):
             return stage.main(["stage.py", "approve", str(self.show), str(self.ep), *args])
-        self.assertEqual([run("beats", "All but one.", "--open=s02_end"), run("layout", "All but one.", "--open=s02_end")], [0, 0])
-        self.assertEqual(run("s02_end", "Now it's right."), 0)
+        film = str(staged.rough(self.show, self.ep))
+        self.assertEqual([run("beats", "All but one.", "--open=s02_end"), run("layout", "All but one.", "--open=s02_end"),
+                          run("roughcut", "All but one.", film, "--open=s02_end")], [0, 0, 0])
+        self.assertEqual(run("s02_end", "Now it's right.", film), 0)
         self.assertEqual(self.entry()["at"], "keyframes")
-        self.assertEqual([d.get("open") for d in self.entry()["approved"].values()], [None, None])
+        self.assertEqual([d.get("open") for d in self.entry()["approved"].values()], [None, None, None])
         self.assertEqual(run("s02_end", "Again."), 2)
 
     def test_an_episode_made_before_there_were_stages_works_as_it_did(self):

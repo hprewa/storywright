@@ -27,7 +27,8 @@ in the show's repo under `episodes/NN-slug/`.
    for each shot which beat it starts and ends on. Write every beat's sentence so that it stands on its own, with names: it goes
    into the requests, and a model doesn't know who "he" is. Where a close view has only a part of the beat in it, the shot says what
    that picture shows (`shows`). A shot starts on the beat the last one ended on, unless something covers
-   the change. Read the beats alone, in order: the whole story has to be there.
+   the change. Read the beats alone, in order: the whole story has to be there. Say too what everyone does from one beat to the next
+   (`does`), and what a camera that moves answers (`reacts_to`): the rough cut shows it, and the takes are asked for it.
 4. Write the narration last, to fit: at most 2.5 words a second, read slowly. Leave some shots
    silent; music and ambience carry them.
 5. Fill `episode.json`: for each shot its picture, cast, beats, camera and narration, and

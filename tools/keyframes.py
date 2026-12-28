@@ -128,6 +128,10 @@ def request(show, ep, name, rough=False):
         return pictures.index(path) + 1
 
     shown, before, earlier = in_sight(show, lay, plan, frame), frames[at - 1] if at else None, {}
+    waits = [called(lay, who) for who in sorted(shown) if shown[who]["waits"]]
+    if waits and not rough:
+        raise Refused(f"{name}: {listed(waits)} {'is' if len(waits) == 1 else 'are'} only a stand-in in it: have the sheet made, cut the pose out of "
+                      "it (layout.py cut), put its 'file' into the layout, and draw that again")
     if not film:
         before = next((f for f in frames[:-1] if f["beat"] == frame["beat"]), None)
 
@@ -221,6 +225,9 @@ def request(show, ep, name, rough=False):
         + (f". Out of sight, so not in the picture at all: {listed(hidden)}." if hidden else "."),
         f"The other pictures: {'; '.join(notes)}. They only show how things look: never copy their background or their layout." if notes else "",
         plan["style"].strip()]))
+    gone = [p.relative_to(show).as_posix() for p in pictures if not p.is_file()]
+    if gone and not rough:
+        raise Refused(f"{name}: not made yet, and it is sent along: {', '.join(gone)}")
     return prompt, pictures
 
 

@@ -16,6 +16,9 @@ The `cast` route in `production.json`: by hand, give the person the sheet prompt
 reference to run on their subscription; by API, send the same prompt and attachment to the image
 model and save the result. Either way the sheet is approved before any shot uses it.
 
+In an episode made in stages a new sheet is paid for only once the rough cut is approved (skill `roughcut`). Until then whoever is new
+stands in the layout in plain shapes, at their true size, so the story can still change without a sheet going to waste.
+
 ## Steps
 
 1. Write each character's look in one line: age, build, face, hair, clothes and colours, one
@@ -38,7 +41,7 @@ A model asked for an expression in words invents one: a menacing monster told to
   same head at the same angle, a few faces to a sheet, and nothing else changed. One person to a sheet: three children asked for
   in one picture came back as twins. Say what must stay: a threat that is shocked is still a threat. Cut each face out to a
   picture of its own, and name it under `expressions` in `cast.json`:
-  `{"shocked": "cast/faces/giant_shocked.jpg"}`. Harsh approves them with the layout.
+  `{"shocked": "cast/faces/giant_shocked.jpg"}`. Harsh approves them like any other sheet.
 - **Poses.** One picture for each pose the beats name, on a plain background, whole, in the view the camera has.
   `tools/layout.py cut` takes it off its sheet (skill `layout`). Two poses to a sheet came out well; eight didn't. Say where the
   camera stands and what they hold: a view from behind needs a drawing of its own.

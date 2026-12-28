@@ -34,8 +34,8 @@ class Animatic(unittest.TestCase):
     def test_an_animatic_plays_the_plan_and_opens_the_gate_to_the_takes(self):
         self.plan(self.with_sound)
         staged.picked(self.show, self.ep)
-        for name in ("beats", "layout", "keyframes"):
-            stage.approve(self.show, self.ep, name, "Fine.")
+        for name in ("beats", "layout", "roughcut", "keyframes"):
+            stage.approve(self.show, self.ep, name, "Fine.", staged.rough(self.show, self.ep) if name == "roughcut" else None)
         wrong, later = animatic.make(self.show, self.ep, "en", self.out)
         self.assertEqual(wrong, [])
         self.assertEqual(later, ["s02: no sound file yet: thud.wav", "s03: its line isn't recorded yet, so it is written in the picture",

@@ -136,6 +136,15 @@ From Harsh's fourth review of that layout (26 Dec), which approved all of it but
 - **Try a look on faces and skin, not only on the sky.** A look that makes a pale sky amber did the same to pale blue skin. Leave out what
   is clearly blue, and hold the graded picture beside the first one of the next shot.
 
+## The rough cut
+
+From playing the layout of a finished episode as a film, in code (28 Dec).
+
+- **Write down what everyone does, and why the camera moves, before anything is painted.** The plan of that episode had no place for either,
+  in any of its fifteen shots. Played as a film, a shot shows at once who only stands there, which its stills never did.
+- **A camera that goes past the edge of the painted place shows at once.** It did in four of the fifteen shots. A video model makes that part
+  of the place up, so move the camera less, or have a wider picture made.
+
 ## Checking pictures by script
 
 - **Compare shapes, not colours, to find a cut.** Two shots of one place share their colours, and a white flash changes every

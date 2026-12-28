@@ -15,6 +15,7 @@ With --from it starts from another picture in SHOW_DIR instead, such as a frame 
 Without --go it only prints the prompt, the attachments and the cost. With --go it makes one
 image, and never retries by itself. It refuses to start when:
 - the step's route in production.json is not "api";
+- the episode is made in stages, and its rough cut isn't approved yet: until then nothing at all is paid for (tools/stage.py);
 - it is a still of an episode made in stages, and the stage before, or this one picture, isn't approved (tools/stage.py);
 - this call would take the episode's recorded spend over budget_per_episode;
 - an attachment is missing.
@@ -248,6 +249,8 @@ def paid_call(show, ep, step, who, model, cost, limit, stem, word, ask, find, pr
     """Record one paid call, make it with `ask`, and save the file `find` takes from the reply.
 
     `price`, if given, works out the real cost from the reply, in place of the estimate."""
+    import stage  # here, because it needs this file first
+    stage.paid(show, ep)
     with locked(ep) as takes:  # recorded before sending, so a crash can't hide a paid call
         afford(takes, cost, limit)
         n = 1 + sum(1 for c in takes["calls"] if c["step"] == step and c["id"] == who)

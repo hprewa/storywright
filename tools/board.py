@@ -1,11 +1,14 @@
 """Put a stage's work on one page to approve: one file that opens on a phone, with every picture inside it.
 
-    python3 tools/board.py layout SHOW_DIR EPISODE_DIR OUT.html       # the layout pack
-    python3 tools/board.py keyframes SHOW_DIR EPISODE_DIR OUT.html    # every start and end still, in order
+    python3 tools/board.py layout SHOW_DIR EPISODE_DIR OUT.html                # the layout pack
+    python3 tools/board.py roughcut SHOW_DIR EPISODE_DIR FILM.mp4 OUT.html     # the rough cut, to watch and answer
+    python3 tools/board.py keyframes SHOW_DIR EPISODE_DIR OUT.html             # every start and end still, in order
 
 The layout pack holds the set map, the scale lineup, a rough picture of the start and end of every shot (and of the moments
 on the way through a long one), the continuity sheet (who is where in each beat, what they hold, their face, the light and
-the state of things) and every face the story needs. Draw its pictures first (tools/layout.py draw). The keyframe board shows
+the state of things) and every face the story needs. Draw its pictures first (tools/layout.py draw). The page of the rough cut has the film in it
+(tools/roughcut.py), smaller, with a few plain questions about the story, a bar of how long every shot is, and for each one who does what,
+what its camera reacts to and what is said; tap a shot to play it. The keyframe board shows
 the picked stills (takes.json, under picks, stills and ends) in the order the viewer sees them, in the light the film shows them
 in, and says how each shot joins the one before.
 
@@ -18,11 +21,14 @@ an upright cut will be made ("upright"), both pages show what it keeps of every 
 import base64
 import subprocess
 import sys
+import tempfile
 from html import escape
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import assemble  # noqa: E402
 import beats  # noqa: E402
+import episode  # noqa: E402
 import grade  # noqa: E402
 import images  # noqa: E402
 import keyframes  # noqa: E402
@@ -30,6 +36,7 @@ import layout  # noqa: E402
 import scale  # noqa: E402
 import setmap  # noqa: E402
 import stage  # noqa: E402
+import standins  # noqa: E402
 import takes  # noqa: E402
 import view  # noqa: E402
 from images import Refused  # noqa: E402
@@ -57,6 +64,16 @@ dl{margin:.4em 0 0;font-size:.95rem}dt{font-weight:600;margin-top:.45em}dd{margi
 .faces figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
 .cuts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 8px}.cuts figure{margin:0}.cuts figcaption{font-size:.8rem;color:var(--soft)}
 .good{color:#2f6b34}.bad{color:#a3271d}
+.film{position:sticky;top:0;z-index:2;background:var(--paper);padding:6px 0 8px;margin:0 -4px}
+video{display:block;width:100%;max-height:46vh;border-radius:8px;background:#000}
+button{font:inherit;font-size:.95rem;color:var(--mark);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 12px;
+cursor:pointer}
+.bar{display:flex;gap:2px;margin-top:6px}.bar button{flex:1 1 0;min-width:0;padding:6px 0;font-size:.72rem;border-radius:4px;overflow:hidden}
+.bar .now{background:var(--mark);color:#fff}.shot[data-from]{scroll-margin-top:48vh}.shot.now{border-color:var(--mark)}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+td,th{text-align:left;vertical-align:top;padding:7px 10px 7px 0;border-top:1px solid var(--line)}
 @media(min-width:720px){.cuts{grid-template-columns:repeat(6,1fr)}.pair.two{grid-template-columns:1fr 1fr}.beat{grid-template-columns:320px 1fr}}
 """
 
@@ -75,18 +92,27 @@ def first_up(words):
     return words[:1].upper() + words[1:]
 
 
+def joined(shot, same):
+    """How a shot joins the one before it, in words. `same` is whether it starts on that one's last picture."""
+    kind = shot.get("transition")
+    return ({"flash": "A white flash hides the change."}.get(kind) or (first_up(kind) + "." if kind else None)
+            or ("In between: " + shot["gap"] if shot.get("gap") else None)
+            or ("Straight on, through the same camera." if same else "Cut: the same moment, seen another way."))
+
+
+def travels(lay, plan, shot):
+    """How a shot's camera moves, in words, or "" if it stays where it is."""
+    first, last = (lay["places"][next(b for b in plan["beats"] if b["id"] == shot["beats"][end])["place"]] for end in (0, -1))
+    return shot.get("camera_move") or view.travel(first, beats.camera(shot, 0), beats.camera(shot, -1), into=last)
+
+
 def shot_cards(lay, plan, frames, file_of, waits=()):
     """The board: each shot with its pictures, how its camera moves, and how it joins the one before. Those that wait are rough still."""
     by_id, out, last = {b["id"]: b for b in plan["beats"]}, [], None
     for n, shot in enumerate([s for s in plan["shots"] if s.get("beats")], 1):
         mine = [f for f in frames if f["shot"] == shot["id"]]
-        kind = shot.get("transition")
         if last:
-            out.append('<p class="join">' + (
-                {"flash": "A white flash hides the change."}.get(kind) or (first_up(kind) + "." if kind else None)
-                or ("In between: " + escape(shot["gap"]) if shot.get("gap") else None)
-                or ("Straight on, through the same camera." if mine[0]["same"] else "Cut: the same moment, seen another way."))
-                + "</p>")
+            out.append(f'<p class="join">{escape(joined(shot, mine[0]["same"]))}</p>')
         figures = []
         for f in mine:
             what = beats.says(shot, f["which"], by_id[f["beat"]])
@@ -94,8 +120,7 @@ def shot_cards(lay, plan, frames, file_of, waits=()):
             rough = "<b>Not painted yet: this is its rough frame.</b> " if (f["shot"], f["which"]) in waits else ""
             figures.append(f'<figure>{picture(file_of(f), alt=what)}<figcaption><b>{first_up(f["which"])}</b> '
                            f'{rough}{escape(what)}{star}</figcaption></figure>')
-        moves = shot.get("camera_move") or view.travel(*(lay["places"][by_id[mine[0]["beat"]]["place"]], mine[0]["camera"], mine[-1]["camera"]),
-                                                          into=lay["places"][by_id[mine[-1]["beat"]]["place"]])
+        moves = travels(lay, plan, shot)
         out.append(f'<section class="shot"><h3>{n}. {escape(shot["picture"])}</h3><div class="soft">{escape(shot["id"])} · '
                    f'{shot["seconds"]:g} s{" · the camera " + escape(moves) if moves else ""}</div>'
                    f'<div class="pair{" two" if len(mine) > 1 else ""}">{"".join(figures)}</div></section>')
@@ -253,6 +278,9 @@ def layout_pack(show, ep):
     title = f"{plan['title']}: the layout"
     body = [f"<h1>{escape(title)}</h1>", '<p class="soft">Where everyone is, how big they are and what each camera sees, before '
             "any picture is painted. The pictures here are rough on purpose: cut-outs pasted in place, to scale.</p>", *asked(lay),
+            *(['<p class="soft">Whoever has no sheet yet is a stand-in in plain shapes: judge where they are and how big, not how they look. '
+               "Sheets are made once the rough cut is approved.</p>"] if any(map(standins.waits, [
+                   pose for man in images.read(ep / "layout.json")["people"].values() for pose in man["poses"].values()])) else []),
             verdict(layout.problems(show, lay, plan, cast), "The automatic checks pass: everyone is placed, in shot, on their own side, "
                     "the same size on every camera, and nobody vanishes.", lay)]
     where = {b["id"]: b["place"] for b in plan["beats"]}
@@ -313,17 +341,125 @@ def keyframe_board(show, ep):
     return page(title, body)
 
 
+QUESTIONS = ("Does the story read?", "Does everyone do something in every shot?", "Is anything too long, too short or in the wrong place?")
+BOTH_WAYS = "Does the fight go both ways?"
+PLAY = """<script>
+const film = document.getElementById("film"), text = document.getElementById("data").textContent;
+film.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(text), c => c.charCodeAt(0))], {type: "video/mp4"}));
+document.querySelectorAll("[data-at]").forEach(b => b.onclick = () => { film.currentTime = +b.dataset.at + 0.02; film.play(); });
+film.ontimeupdate = () => document.querySelectorAll("[data-from]").forEach(
+  e => e.classList.toggle("now", film.currentTime >= +e.dataset.from && film.currentTime < +e.dataset.to));
+</script>"""
+
+
+def player(path, moments):
+    """(a film that plays in the page, small enough for a phone; the pictures in it at some moments, in seconds, one after the other). The page
+    makes a file of the film first: a phone doesn't play one out of a text."""
+    wanted = [round(at * assemble.FPS) for at in moments]
+    with tempfile.TemporaryDirectory() as tmp:
+        small = Path(tmp) / "small.mp4"
+        chosen = "+".join(f"eq(n,{n})" for n in sorted(set(wanted)))
+        assemble.ffmpeg("-i", str(path), "-vf", "scale='min(854,iw)':-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
+                        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(small),
+                        "-vf", f"select='{chosen}',scale=480:-2:flags=area", "-fps_mode", "passthrough", "-q:v", "5", str(Path(tmp) / "%04d.jpg"))
+        data = base64.b64encode(small.read_bytes()).decode()
+        stills = {n: base64.b64encode(file.read_bytes()).decode() for n, file in zip(sorted(set(wanted)), sorted(Path(tmp).glob("*.jpg")))}
+    shown = [f'<img alt="" src="data:image/jpeg;base64,{stills[n]}">' if n in stills else "" for n in wanted]
+    return f'<video id="film" controls playsinline preload="auto"></video><script type="text/plain" id="data">{data}</script>', shown
+
+
+def unpainted(show, ep, plan, cast):
+    """What is still drawn in plain shapes, or not at all, in words, one line for each kind."""
+    lay = images.read(ep / "layout.json")
+    waits = standins.waiting(show, lay, cast)
+    names = {who: man["name"] for who, man in lay["people"].items()}
+    out = []
+    if waits.get("poses"):
+        every = {who for who, man in lay["people"].items() if all(map(standins.waits, man["poses"].values()))}
+        out += [f"{first_up(names[who])}: no sheet yet, so a stand-in." for who in lay["people"] if who in every]
+        out += [f"{first_up(names[who])}, '{pose}': a stand-in." for who, pose in waits["poses"] if who not in every]
+    where = {b["id"]: b["place"] for b in plan["beats"]}
+    used = {(where[f["beat"]], view.camera(lay["places"][where[f["beat"]]], f["camera"])["from"]) for f in beats.frames(plan, middle=True)}
+    out += [f"{first_up(lay['places'][place].get('name', place))}, seen from '{one}': plain shapes." for place, one in waits.get("cameras", [])
+            if (place, one) in used]
+    faces = [f"{names[who]} {face}" for who, face in waits.get("faces", [])]
+    return out + ([f"Faces that are on no sheet yet: {', '.join(faces)}."] if faces else [])
+
+
+def exchange(lay, plan):
+    """What each side does in every shot of the fight, side by side."""
+    fight, rows = plan.get("fight"), []
+    if not fight:
+        return []
+    threat, shots = fight["threat"], [beats.shot_of(plan, sid) for sid in episode.fought(plan)]
+    other = next((who for shot in shots for who in shot.get("cast", []) if who != threat), threat)
+    sides = list(dict.fromkeys(fight.get("sides", {}).get(at, who) for at, who in (("left", other), ("right", threat))))
+    for shot in shots:
+        does = [beats.does(shot, who) or (shot.get("threat_seen", "") if who == threat else "") or "–" for who in sides]
+        rows.append(f"<tr><td>{escape(shot['id'])}</td>{''.join(f'<td>{escape(what)}</td>' for what in does)}</tr>")
+    heads = "".join(f"<th>{escape(first_up(lay['people'].get(who, {}).get('name', who)))}</th>" for who in sides)
+    return ["<h2>The fight, both ways</h2>", '<p class="soft">What each side does, shot by shot. Neither should only stand there and take it.</p>',
+            f"<table><tr><th></th>{heads}</tr>{''.join(rows)}</table>"]
+
+
+def rough_page(show, ep, film):
+    """The rough cut, to watch and answer: the film, the questions, and what every shot of it is meant to do."""
+    show, ep = Path(show), Path(ep)
+    lay, plan, cast = layout.opened(show, ep)
+    if not Path(film).is_file():
+        raise Refused(f"make the film first (tools/roughcut.py): {film}")
+    found = [line for lines in stage.checks(show, ep, stage.ROUGH, film).values() for line in lines]
+    shots, primary, starts = plan["shots"], episode.languages(plan)[0], [0]
+    for shot in shots:
+        starts.append(starts[-1] + shot["seconds"])
+    plays, stills = player(film, [at + share * shot["seconds"] for shot, at in zip(shots, starts) for share in (0.08, 0.5, 0.92)])
+    same, cards = {f["shot"] for f in beats.frames(plan) if f["which"] == "start" and f["same"]}, []
+    for n, (shot, at) in enumerate(zip(shots, starts)):
+        if n:
+            cards.append(f'<p class="join">{escape(joined(shot, shot["id"] in same))}</p>')
+        acts, moves, line = {}, shot.get("beats") and travels(lay, plan, shot), episode.narration(shot, primary, primary).strip()
+        for who in shot.get("does", {}):
+            acts.setdefault(beats.does(shot, who), []).append(lay["people"][who]["name"] if who in lay["people"] else who)
+        says = [(first_up(listed(them)), what) for what, them in acts.items()]
+        says += [("The camera", moves + (f"; it reacts to {shot['reacts_to']}" if shot.get("reacts_to") else ""))] if moves else []
+        says += [("The line", f"“{line}”")] if line else []
+        cards.append(f'<section class="shot" data-from="{at:g}" data-to="{at + shot["seconds"]:g}"><h3>{n + 1}. {escape(shot["picture"])}</h3>'
+                     f'<div class="head"><button data-at="{at:g}">Play it</button>'
+                     f'<span class="soft">{escape(shot["id"])} · {shot["seconds"]:g} s</span></div>'
+                     f'<div class="three">{"".join(stills[3 * n:3 * n + 3])}</div><dl>'
+                     + "".join(f"<dt>{escape(who)}</dt><dd>{escape(what)}</dd>" for who, what in says) + "</dl></section>")
+    bar = "".join(f'<button style="flex-grow:{shot["seconds"]:g}" data-at="{at:g}" data-from="{at:g}" data-to="{at + shot["seconds"]:g}" '
+                  f'title="{escape(shot["id"])}, {shot["seconds"]:g} s">{n}</button>' for n, (shot, at) in enumerate(zip(shots, starts), 1))
+    long, short = (pick(shots, key=lambda s: s["seconds"]) for pick in (max, min))
+    waits, limit = unpainted(show, ep, plan, cast), images.read(show / "production.json")["budget_per_episode"]
+    title, questions = f"{plan['title']}: the rough cut", (*QUESTIONS, *([BOTH_WAYS] if plan.get("fight") else []))
+    body = [f"<h1>{escape(title)}</h1>", '<p class="soft">The whole episode, moving, at its true length, before anything is paid for. It is rough on '
+            "purpose: cut-outs that slide over the set, and a temporary voice. Judge the story, the lengths and the moves, not the looks.</p>",
+            f'<div class="film">{plays}<div class="bar">{bar}</div></div>',
+            f'<p class="soft">{len(shots)} shots, {starts[-1]:g} s. The bar shows how long each one is: tap one to play it. The shortest is '
+            f'{escape(short["id"])}, {short["seconds"]:g} s; the longest {escape(long["id"])}, {long["seconds"]:g} s.</p>',
+            f'<div class="ask"><h3>What you decide</h3><ol>{"".join(f"<li>{escape(q)}</li>" for q in questions)}</ol>'
+            "<p>Your yes lets the first paid picture be made, and the stills and takes will follow this cut. Spent so far: "
+            f"${images.spent(images.load_takes(ep)):.2f} of ${limit:.2f}.</p></div>", *asked(lay),
+            verdict(found, "The automatic checks pass: nobody is in a picture twice, no action is shown twice, sizes hold at every cut, "
+                    "everyone in a picture has something to do, and every camera that moves says why.", {}),
+            *(["<h2>Not painted yet</h2>", '<p class="soft">Whatever has no picture is drawn in plain shapes. This is what gets painted first.</p>',
+               "<ul>" + "".join(f"<li>{escape(line)}</li>" for line in waits) + "</ul>"] if waits else []),
+            *exchange(lay, plan), "<h2>Shot by shot</h2>", *cards, PLAY]
+    return page(title, body)
+
+
 def main(argv):
-    if len(argv) != 5 or argv[1] not in ("layout", "keyframes"):
-        print("usage: board.py layout|keyframes SHOW_DIR EPISODE_DIR OUT.html")
+    if argv[1:2] not in (["layout"], ["keyframes"], ["roughcut"]) or len(argv) != 5 + (argv[1] == "roughcut"):
+        print("usage: board.py layout|keyframes SHOW_DIR EPISODE_DIR OUT.html | roughcut SHOW_DIR EPISODE_DIR FILM.mp4 OUT.html")
         return 2
     try:
-        text = (layout_pack if argv[1] == "layout" else keyframe_board)(argv[2], argv[3])
+        text = {"layout": layout_pack, "roughcut": rough_page, "keyframes": keyframe_board}[argv[1]](*argv[2:-1])
     except (Refused, OSError, ValueError, KeyError) as e:
         print(f"refused: {e}")
         return 1
-    Path(argv[4]).write_text(text, encoding="utf-8")
-    print(f"wrote {argv[4]} ({len(text) // 1024} KB)")
+    Path(argv[-1]).write_text(text, encoding="utf-8")
+    print(f"wrote {argv[-1]} ({len(text) // 1024} KB)")
     return 0
 
 
