@@ -340,6 +340,15 @@ class Requests(Case):
         self.assertNotIn("cast/faces/giant_angry.png", pictures)
         self.assertIn("The small blue boy: scared, with exactly the face of", prompt)
 
+    def test_a_thing_is_not_asked_for_a_face(self):
+        plan, _, _ = staged.fresh()
+        for beat in plan["beats"]:
+            beat["who"]["giant"]["face"] = "none"
+        staged.write(self.ep, episode=plan)
+        prompt, pictures = self.request("s01")
+        self.assertIn("cast/giant.png", pictures)
+        self.assertNotIn("The giant:", prompt)
+
     def test_someone_seen_from_behind_is_not_asked_for_a_face(self):
         """Asked for a face, a model turns them round until it shows."""
         self.pick("s01", "s01_end")

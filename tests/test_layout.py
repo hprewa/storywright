@@ -121,6 +121,16 @@ class PlantedFaults(Case):
         self.assertEqual(layout.problems(self.show, self.lay, self.plan, self.cast), [])
         self.assertIn("not made yet", board.layout_pack(self.show, self.ep))
 
+    def test_a_thing_has_no_face(self):
+        """A tree that falls is in the cast, to be moved like everyone else: its face stood on the list of those to be drawn."""
+        for beat in self.plan["beats"]:
+            beat["who"]["giant"]["face"] = "none"
+        self.assertEqual(layout.problems(self.show, self.lay, self.plan, self.cast), [])
+        staged.write(self.ep, episode=self.plan)
+        page = board.layout_pack(self.show, self.ep)
+        self.assertNotIn("face: none", page)
+        self.assertNotIn("<b>None</b>", page)
+
     def test_everyone_has_a_height_and_a_picture(self):
         del self.lay["people"]["hero"]["tall"]
         self.expect("hero: needs a height")

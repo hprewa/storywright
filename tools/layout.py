@@ -172,7 +172,7 @@ def misplaced(show, lay, plan, cast):
             if "with" in now and "at" not in beat["who"].get(now["with"], {}):
                 out.append(f"{bid}: {who} is drawn with {now['with']}, who isn't there")
             sheet = cast.get(who, {}).get("expressions", {}).get(now.get("face"))
-            if "hidden" not in now and not sheet:
+            if "hidden" not in now and not sheet and now["face"] != beats.FACELESS:
                 out.append(f"{bid}: {who}'s face '{now['face']}' is on no sheet: draw it first ('expressions' in cast.json)")
             if "at" not in now:
                 continue

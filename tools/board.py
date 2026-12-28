@@ -244,7 +244,7 @@ def faces(show, lay, plan, cast):
     used = {}
     for beat in plan["beats"]:
         for who, now in beat["who"].items():
-            if "hidden" not in now:
+            if "hidden" not in now and now["face"] != beats.FACELESS:
                 used.setdefault((who, now["face"]), []).append(beat["id"].lstrip("b"))
     out = []
     for (who, face), where in sorted(used.items(), key=lambda u: list(lay["people"]).index(u[0][0])):
