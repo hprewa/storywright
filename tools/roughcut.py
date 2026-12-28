@@ -478,11 +478,13 @@ def record(out):
 
 
 def made_of(show, plan, lay):
-    """What a rough cut is made of: each shot, with a sum of all that is seen and heard in it."""
-    out, frames = [], beats.frames(plan, middle=True)
+    """What a rough cut is made of: each shot, with a sum of all that is seen and heard in it. A line counts in the first language only:
+    another one that is added changes nothing."""
+    out, frames, first = [], beats.frames(plan, middle=True), episode.languages(plan)[0]
     for shot in plan["shots"]:
-        drawn_ = [layout.drawn_from(show, lay, plan, f) for f in frames if f["shot"] == shot["id"]]
-        out.append([shot["id"], layout.summed([{k: v for k, v in shot.items() if k not in UNSEEN}, drawn_])])
+        pictures = [layout.drawn_from(show, lay, plan, f) for f in frames if f["shot"] == shot["id"]]
+        plays = {k: v for k, v in shot.items() if k not in UNSEEN} | {"narration": episode.narration(shot, first, first)}
+        out.append([shot["id"], layout.summed([plays, pictures])])
     return out
 
 

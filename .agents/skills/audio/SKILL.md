@@ -75,4 +75,6 @@ A game takes the first two as they are and plays them together: `tools/gamefiles
   language costs a translation, a narration track and captions, not new shots.
 - Translations are written, not machine-pasted: each must read naturally aloud and fit its
   shot (the episode check counts words per language, at that language's pace).
-- The primary language is made and approved first; others follow once the episode is locked.
+- The primary language is made and approved first; others follow once the episode is locked. Adding one leaves
+  that approval as it is. No gate watches the others, so each is approved by listening to its own film, and
+  Harsh's words go into `episode.md`.

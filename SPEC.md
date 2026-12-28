@@ -39,8 +39,9 @@ as a rough film that is drawn in code: what is too long, who has nothing to do a
 
 Every stage ends at a gate: its automatic checks pass, then Harsh approves. `tools/stage.py` keeps the order, runs the checks,
 and records each approval with its date, Harsh's own words, and a seal of what was approved. If that changes later, the approval no
-longer holds. The tools that spend money refuse to run ahead of a gate. The beats, the layout and the rough cut can also be approved but for one
-picture: the stills of the others are made meanwhile, and that one, with whatever shows the same moment, waits for its own approval.
+longer holds. The lines and voices of the first language are sealed, not those that follow in others. The tools that spend money
+refuse to run ahead of a gate. The beats, the layout and the rough cut can also be approved but for one picture: the stills of the
+others are made meanwhile, and that one, with whatever shows the same moment, waits for its own approval.
 
 | Stage | What is made | Checked by | Approved on |
 | --- | --- | --- | --- |

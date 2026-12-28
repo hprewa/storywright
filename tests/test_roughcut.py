@@ -93,6 +93,13 @@ class TheFilm(Case):
                          ["it was made before s03 changed: make it again", "it is 4.0 s long; the plan says 5 s"])
         self.assertIn("has no other.mp4.json beside it", roughcut.problems(self.show, self.ep, self.ep / "other.mp4")[0])
 
+    def test_another_language_leaves_it_as_it_is(self):
+        film = staged.rough(self.show, self.ep)
+        for line, wrong in (({"en": "He ducked."}, ["it was made before s02 changed: make it again"]), ({"en": "", "hi": "वह झुक गया।"}, [])):
+            self.plan["languages"], self.shots[1]["narration"] = ["en", "hi"], line
+            staged.write(self.ep, episode=self.plan)
+            self.assertEqual(roughcut.problems(self.show, self.ep, film), wrong)
+
     def test_shots_melt_into_each_other_as_planned(self):
         self.shots[1].update(transition="dissolve", transition_seconds=0.5)
         self.shots[2].update(transition="dip", transition_seconds=0.5)

@@ -15,10 +15,11 @@ its path. production.json holds where each episode is, and every approval with i
         "beats": {"on": "2026-01-05", "said": "The beats are fine.", "seal": "3f2a9c01d4e7"}}}}
 
 A stage is approved only when its automatic checks pass, and only with the person's words: never write any they didn't
-say. The seal is a short sum of what was approved. If that changes afterwards the approval no longer holds, and
-images.py and shots.py refuse to make the next thing until it is given again. They also refuse anything that runs ahead
-of its gate: a still before the rough cut is approved, a take before the animatic is. An episode made before there were stages has no
-entry, and works as it did.
+say. The seal is a short sum of what was approved, with the lines and voices of the first language only: the others follow
+once the episode is locked. If that changes afterwards the approval no longer holds, and images.py and shots.py refuse
+to make the next thing until it is given again. They also refuse anything that runs ahead of its gate: a still before the
+rough cut is approved, a take before the animatic is. An episode made before there were stages has no entry, and works
+as it did.
 
 Nothing is paid for before the rough cut is approved: no sheet, no still, no voice and no music, by API or by hand. Until then whoever has
 no sheet is a stand-in (tools/standins.py). The layout is approved with those, and the approval lists them ("unpainted"). Once they are
@@ -59,7 +60,7 @@ TIMING = "id", "seconds", "transition", "transition_seconds"
 INSIDE = "beat_times", "camera_times"  # when things happen within a shot, if its plan says so
 PIECEMEAL = "beats", "layout", ROUGH  # what comes after these is made picture by picture, so they can be approved with one left open
 PLAYED = "id", "beats", "camera", "does", "reacts_to", "camera_move", "continuous"  # what the stills and the takes follow a rough cut in
-HEARD = "id", "sounds", "ambience", "voice_at", "voice_volume", "music_volume", "narration"
+HEARD = "id", "sounds", "ambience", "voice_at", "voice_volume", "music_volume"  # and the line itself
 
 
 def name_of(show, ep):
@@ -121,6 +122,13 @@ def kept(plan, lay, frames):
     return {**lay, "people": people, "places": places}
 
 
+def spoken(plan, voices):
+    """Every shot's line, and the voices picked, in the first language only: the others follow once the episode is locked."""
+    first = episode.languages(plan)[0]
+    lines = {s["id"]: episode.narration(s, first, first) for s in plan["shots"]}
+    return {sid: {first: text} for sid, text in lines.items() if text}, voices and {k: v for k, v in voices.items() if k == first}
+
+
 def content(show, ep, stage, left=(), unpainted=None):
     """What an approval of a stage is an approval of, but for what belongs to the pictures `left` open alone, and for what was still
     `unpainted` then (standins.waiting)."""
@@ -154,7 +162,8 @@ def content(show, ep, stage, left=(), unpainted=None):
         return {sid: [file, sum_of(show / file)] for sid, file in picks.get("shots", {}).items()}
     if stage == "edit":
         return [[timing(show, s) for s in shots], picks.get("trims", {})]
-    heard = [[[s.get(k) for k in HEARD] for s in shots], plan.get("music_mix"), plan.get("beds"), picks.get("music"), picks.get("voices")]
+    said, voices = spoken(plan, picks.get("voices"))
+    heard = [[[*(s.get(k) for k in HEARD), said.get(s["id"])] for s in shots], plan.get("music_mix"), plan.get("beds"), picks.get("music"), voices]
     return heard if stage == "sound" else [content(show, ep, "edit"), heard]
 
 
