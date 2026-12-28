@@ -37,6 +37,13 @@ def spot_of(place, now):
     return (place["spots"][at] if isinstance(at, str) else at)[:2]
 
 
+def called(place, at):
+    """What a spot is called. One that is only numbers is called after the nearest spot that has a name."""
+    if isinstance(at, str):
+        return at
+    return min(place["spots"], key=lambda name: math.dist([*place["spots"][name], 0][:3], [*at, 0][:3]), default="")
+
+
 def standing(place, beat):
     """{who: (x, y)} for everyone who can be seen in a beat; those drawn together stand side by side."""
     out, by = {}, {}
@@ -68,15 +75,15 @@ def numbers(first, last):
     return first.lstrip("b") + ("" if first == last else "–" + last.lstrip("b"))
 
 
-def stops(plan, name, who):
-    """Where someone is through the beats of a place: [{"at": (x, y) or None, "where": words, "first": beat, "last": beat}]."""
+def stops(place, plan, name, who):
+    """Where someone is through the beats of a place: [{"where": words, "beat": the first one, "first": its id, "last": id, "seen": or hidden}]."""
     out = []
     for beat in plan["beats"]:
         now = beat["who"].get(who)
         if beat["place"] != name or not now:
             continue
         host = beat["who"].get(now.get("with"), now)
-        where = now.get("hidden") or (host["at"] if isinstance(host.get("at"), str) else "")
+        where = now.get("hidden") or (called(place, host["at"]) if "at" in host else "")
         if out and out[-1]["where"] == where:
             out[-1]["last"] = beat["id"]
         else:
@@ -164,7 +171,7 @@ class Map:
         marks = []
         for who in sorted(lay["people"], key=lambda w: -lay["people"][w]["tall"]):
             man, line, before = lay["people"][who], [], None
-            for stop in stops(plan, name, who):
+            for stop in stops(self.place, plan, name, who):
                 if stop["seen"]:
                     p = standing(self.place, stop["beat"])[who]
                     x, y = self.at(p)

@@ -10,6 +10,7 @@ import sys
 import unittest
 import xml.etree.ElementTree as xml
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
@@ -1098,6 +1099,33 @@ class Pages(Case):
         self.plan["beats"][2]["who"]["hero"]["at"], self.plan["beats"][3]["who"]["hero"]["at"] = "a step on", "far from the door"
         words = [x.text for x in xml.fromstring(setmap.svg(self.lay, self.plan, "yard")).iter("{http://www.w3.org/2000/svg}text")]
         self.assertTrue({"1–3", "4"} <= set(words), words)
+
+    def test_a_place_in_numbers_is_called_after_the_nearest_spot_that_has_a_name(self):
+        """Somebody whose places in a fight were all numbers stood on the map once, at the first of them, and no page said where they were."""
+        door, hero = self.yard["spots"]["by the door"], [beat["who"]["hero"] for beat in self.plan["beats"]]
+        self.yard["spots"]["far from the door"] = [door[0] + 4, door[1] - 4]
+        for now, step in zip(hero[1:], ((0.3, 0.2), (3.9, -3.8), (4.2, -4.1))):
+            now["at"] = [door[0] + step[0], door[1] + step[1]]
+        words = [x.text for x in xml.fromstring(setmap.svg(self.lay, self.plan, "yard")).iter("{http://www.w3.org/2000/svg}text")]
+        self.assertTrue({"1–2", "3–4"} <= set(words), words)
+        self.assertIn("by the door (1–2); far from the door (3–4)", "".join(board.journeys(self.lay, self.plan, "yard")))
+        self.assertEqual("".join(board.continuity(self.lay, self.plan)).count("far from the door; faces"), 2)
+
+    def test_a_long_fight_has_a_map_for_every_few_shots(self):
+        """Sixty beats of a fight in one place were one heap of numbers on its map."""
+        ids, first = [f"b{n}" for n in range(1, 32)], self.plan["beats"][0]
+        fight = {**self.plan, "beats": [{**first, "id": one} for one in ids],
+                 "shots": [{"id": f"s{n}", "beats": ids[2 * n - 2:2 * n + 1]} for n in range(1, 16)]}
+        parts = board.stretches(fight, "yard")
+        self.assertEqual([(part["beats"][0]["id"], part["beats"][-1]["id"]) for part in parts], [("b1", "b11"), ("b11", "b21"), ("b21", "b31")])
+        self.assertEqual([[shot["id"] for shot in part["shots"]][::4] for part in parts], [["s1", "s5"], ["s6", "s10"], ["s11", "s15"]])
+        few = self.pack()
+        with mock.patch.object(board, "ON_A_MAP", 2):
+            many = self.pack()
+        self.assertEqual(many.count("<svg"), few.count("<svg") + 1)
+        self.assertNotIn("Shots 1 to 2", few)
+        for words in ("Shots 1 to 2, beats 1–3", "Shot 3, beats 3–4"):
+            self.assertIn(words, many)
 
     def test_someone_far_off_is_drawn_at_the_edge(self):
         self.yard["spots"]["by the gate"] = [60, 90]
