@@ -1,6 +1,10 @@
 """The beats hold a story together across its cuts, so each way they can come apart is planted here and must be found."""
 
+import contextlib
+import io
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -230,6 +234,16 @@ class Light(unittest.TestCase):
         self.beat["b4"]["filmed"] = "The giant holds its chest."
         self.assertEqual(len(beats.stray(self.plan, "s03")), 1)
         self.assertEqual(beats.stray(self.plan, "s01"), [])
+
+    def test_the_check_of_a_plan_finds_it_before_anyone_is_asked_to_approve_the_beats(self):
+        del self.beat["b4"]["filmed"]
+        self.assertEqual(episode.problems(self.plan), [])
+        self.assertEqual({check for check, lines in episode.asked(self.plan).items() if lines}, {"light"})
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()) as said:
+            file = Path(tmp) / "episode.json"
+            file.write_text(json.dumps(self.plan))
+            self.assertEqual(episode.main(["episode.py", "check", str(file)]), 1)
+        self.assertIn("b4: the edit draws the light over the take", said.getvalue())
 
     def test_a_picture_with_light_on_it_is_painted_without(self):
         end = beats.frames(self.plan)[-1]

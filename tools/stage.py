@@ -256,8 +256,7 @@ def checks(show, ep, stage, file=None):
         raise Refused(f"the {stage} is judged by watching it: give the file" + (f"; there is no {file}" if file else ""))
     if stage == "beats":
         found = episode.problems(plan) + ([] if "beats" in plan else ["the plan has no beats yet"])
-        return {"plan": found, "hear": [] if found else hear.unheard(plan), "rhythm": [] if found else beats.rhythm(plan),
-                "light": [] if found else beats.stray(plan)}
+        return {"plan": found, **({} if found else episode.asked(plan))}
     if stage == "layout":
         lay, plan, cast = layout.opened(show, ep)
         gone = [f"{f['shot']} {f['which']}: its rough frame isn't drawn yet (layout.py draw)" for f in layout.drawn(plan)
