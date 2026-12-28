@@ -61,6 +61,8 @@ TAKES = {"beam": ("wide", "twist", "grow", "fade", "cast"), "glow": ("rays", "sp
          "flash": ("seconds", "colour", "sparks"), "impact": ("frames", "colours", "jolt")}
 INKS = "#141a3c", "#f4fff6", "#8fe6ff"  # an impact's ink, and the paper of its first frame and its second
 FLASHES, LONGEST = 3, 3  # in any one second; and frames that an impact lasts at the most
+MOST = {"size": 1, "wide": 0.5, "twist": 1, "grow": 5, "fade": 5, "cast": 3, "seconds": 2, "jolt": 0.1, "rays": 60, "sparks": 400}  # and 0 at least
+WHOLE = "rays", "sparks", "frames"  # these are counted, not measured
 
 
 def way(points, t):
@@ -259,7 +261,7 @@ def drawn(plan, n):
         elif one["kind"] == "flash":
             age, colour, at = (n - round(one["at"] * FPS)) / FPS, view.rgb(one.get("colour", "#ffffff")), tall(one["centre"])
             if age >= 0:
-                left = max(0, 1 - age / one.get("seconds", 0.4))
+                left = max(0, 1 - age / max(0.01, one.get("seconds", 0.4)))
                 if left:
                     frame.flood.append((at, colour, left ** 2.2))
                 for k in range(one.get("sparks", 0)):
@@ -321,6 +323,9 @@ def problems(plan, seconds):
     if not isinstance(plan.get("dim", 0), number) or not 0 <= plan.get("dim", 0) <= 0.8:
         out.append("'dim' must be from 0 to 0.8")
     for n, one in enumerate(plan["effects"], 1):
+        if not isinstance(one, dict):
+            out.append(f"effect {n}: must be {{...}}, not {json.dumps(one)}")
+            continue
         kind = one.get("kind")
         if kind not in NEEDS:
             out.append(f"effect {n}: its 'kind' must be one of {', '.join(NEEDS)}, not {json.dumps(kind)}")
@@ -348,13 +353,15 @@ def problems(plan, seconds):
         times = [one["at"]] if kind in ("flash", "impact") else [one["from"], one["to"]]
         if not all(isinstance(t, number) and 0 <= t <= seconds + 0.05 for t in times) or times != sorted(set(times)):
             out.append(f"{name}: comes at {' to '.join(map(str, times))} s, and the take lasts {seconds:.2f}")
-        for colour in ([one["colour"]] if "colour" in one else []) + list(one.get("colours", [])):
+        for colour in ([one["colour"]] if "colour" in one else []) + (one["colours"] if isinstance(one.get("colours"), list) else []):
             if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(colour)):
                 out.append(f"{name}: '{colour}' is no colour such as #2bff4e")
-        if kind == "impact" and not 1 <= one.get("frames", 2) <= LONGEST:
-            out.append(f"{name}: lasts {one['frames']} frames; an impact is over after {LONGEST} at the most")
-        if len(one.get("colours", INKS)) < 2:
-            out.append(f"{name}: 'colours' must be its ink, and a paper or more")
+        for key in one:
+            low, most = (1, LONGEST) if key == "frames" else (0, MOST.get(key))
+            if most and (type(one[key]) not in ((int,) if key in WHOLE else number) or not low <= one[key] <= most):
+                out.append(f"{name}: '{key}' must be a {'whole ' if key in WHOLE else ''}number from {low} to {most}, not {json.dumps(one[key])}")
+        if not isinstance(one.get("colours", []), list) or len(one.get("colours", INKS)) < 2:
+            out.append(f"{name}: 'colours' must be a list of its ink, and a paper or more")
     if not out:
         bright = sorted(one["at"] for one in plan["effects"] if one["kind"] in ("flash", "impact"))
         out += [f"{FLASHES + 1} flashes in one second, from {a:g} to {b:g} s: that can bring on a fit in somebody. {FLASHES} at the most"

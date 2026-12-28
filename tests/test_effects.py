@@ -83,14 +83,22 @@ class PlantedFaults(unittest.TestCase):
                 "comes at 1.25 to 0.25 s": {**BEAM, "from": 1.25, "to": 0.25},
                 "comes at 1.7 s, and the take lasts 1.50": {**FLASH, "at": 1.7},
                 "'green' is no colour": {**BEAM, "colour": "green"},
-                "'colours' must be its ink, and a paper": {**HIT, "colours": ["#101010"]},
-                "lasts 5 frames": {**HIT, "frames": 5}}.items():
+                "'colours' must be a list of its ink, and a paper": {**HIT, "colours": ["#101010"]},
+                "'frames' must be a whole number from 1 to 3, not 5": {**HIT, "frames": 5},
+                "'rays' must be a whole number from 0 to 60, not 2.5": {**GLOW, "rays": 2.5},
+                "'size' must be a number from 0 to 1, not \"big\"": {**GLOW, "size": "big"},
+                "'wide' must be a number from 0 to 0.5, not 40": {**BEAM, "wide": 40}}.items():
             with self.subTest(says):
                 found = self.wrong(one)
                 self.assertEqual(len(found), 1, found)
                 self.assertIn(says, found[0])
         self.assertIn("'dim' must be from 0 to 0.8", self.wrong(BEAM, dim=2)[0])
         self.assertIn("it must say", effects.problems({"effects": []}, 1.5)[0])
+        self.assertEqual(self.wrong("a beam"), ['effect 1: must be {...}, not "a beam"'])
+
+    def test_every_number_has_its_limit(self):
+        numbers = {key for taken in effects.TAKES.values() for key in taken} - {"colour", "colours", "frames"} | {"size"}
+        self.assertEqual(set(effects.MOST), numbers)
 
     def test_more_than_three_flashes_in_a_second_are_refused(self):
         def at_times(*times):
