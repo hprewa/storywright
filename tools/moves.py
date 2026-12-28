@@ -16,7 +16,9 @@ Checked, before the rough cut can be approved:
 - sizes: at a cut that stays in the same moment, two drawings of someone put their face at the same height above the ground, so nobody
   grows or shrinks at a join. Where time passes ("gap"), whoever has another size after it is named there;
 - does: everyone who is seen in a shot does something in it ("does"), and more than stand there and watch;
-- camera: a camera that moves says what it reacts to ("reacts_to"), and moves between two views, so that the rough cut can show it.
+- camera: a camera that moves says what it reacts to ("reacts_to"), and moves between two views, so that the rough cut can show it;
+- voice: nobody says a line while we can see their mouth, because no lips move in a take. It comes from the narrator, or from somebody who
+  is out of the picture, far off, or seen from behind.
 """
 
 import bisect
@@ -26,6 +28,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import assemble  # noqa: E402
 import beats  # noqa: E402
 import episode  # noqa: E402
 import images  # noqa: E402
@@ -33,6 +36,7 @@ import layout  # noqa: E402
 import view  # noqa: E402
 
 LOOKS = 9  # moments of a shot at which its picture is looked at
+LIPS = 0.2  # of the picture's height: we can see the mouth of whoever is at least as tall as this in it
 SAME = 1.2  # so many times as high, at the most, may one drawing of someone have their face as another of the same moment
 IDLE = re.compile(r"\W*(just |only )?(stand|wait|watch|look|sit|stay|listen)(e?s|ing)?"
                   r"( still| there| on| by| and (wait|watch|look|listen)(e?s)?)*\W*", re.I)
@@ -74,7 +78,7 @@ class Way:
 
     def __init__(self, lay, plan, shot):
         by_id = {b["id"]: b for b in plan["beats"]}
-        self.lay, self.shot, self.secs = lay, shot, shot["seconds"]
+        self.lay, self.plan, self.shot, self.secs = lay, plan, shot, shot["seconds"]
         self.beats, self.times = [by_id[b] for b in shot["beats"]], beats.times(shot)
         self.places = [lay["places"][b["place"]] for b in self.beats]
         self.views = [view.camera(self.places[end], beats.camera(shot, end)) for end in (0, -1)]
@@ -312,10 +316,26 @@ def reasons(lay, plan):
     return out
 
 
+def voices(show, lay, plan):
+    """Whoever says a line while we can see their mouth, as lines of text."""
+    out, first = [], episode.languages(plan)[0]
+    rate = episode.rate({**episode.DEFAULTS, **plan.get("rules", {})}, first)
+    for way in ways(lay, plan):
+        shot, who, words = way.shot, way.shot.get("speaker", "narrator"), episode.words(episode.narration(way.shot, first, first))
+        since = shot.get("voice_at", assemble.LEAD)
+        for t in [min(way.secs, since + words / rate * k / 4) for k in range(5)] if words and who != "narrator" else ():
+            if any(f["who"] == who and f["box"][3] >= LIPS and view.face_shows(f) and not f["dark"]
+                   for f in view.glimpsed(show, way.people(show, t)).values()):
+                out.append(f"{shot['id']}: we see {called(lay, who)}'s face while they say the line, and no lips move in a take: let the voice come "
+                           "from out of the picture, turn them away, or give the line to the narrator")
+                break
+    return out
+
+
 def checks(show, lay, plan):
     """{check: [what is wrong, as lines of text]} for all of the above."""
     return {"twice": twice(show, lay, plan), "again": again(lay, plan), "sizes": sizes(show, lay, plan), "does": idle(show, lay, plan),
-            "camera": reasons(lay, plan)}
+            "camera": reasons(lay, plan), "voice": voices(show, lay, plan)}
 
 
 def main(argv):

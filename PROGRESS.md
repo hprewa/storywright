@@ -27,6 +27,9 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
 - [ ] S.3b The rough cut, before anything is paid for: skill, `tools/roughcut.py`, `tools/moves.py`, stand-ins for whoever has no sheet
       yet (`tools/standins.py`), and a page with four plain questions. Built and tested, and tried on the layout of a finished episode
       (2026-12-28); waiting for Harsh
+- [ ] S.3c What we hear, in every beat: `tools/hear.py`. The lines are few and short, the shots, the rough cut and the music's request follow
+      the beats, nobody speaks while we see their face, and every key sound needs its effect in the sound stage. Built and tested (2026-12-28);
+      waiting for Harsh
 - [ ] S.4 The keyframes: skill, `tools/keyframes.py`, the board. Built and tested. A real episode's stills are made (2026-12-26),
       each as an edit of its rough frame, but for three that wait for the approval of one picture. What that needed is in too: requests
       that say what stays before what changes, and a size check that looks at outlines where the light changes the colours

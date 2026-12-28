@@ -18,6 +18,7 @@
 - "contact" names the pairs that touch in this beat: a grab, a bite, a blow. Each is a person, a point of their pose
   ("giant.fist", from layout.json) or an effect of this beat ("the shield").
 - "state" is whatever must not change by itself: a door, dust in the air, damage.
+- "hear" is what we hear from this beat on: a line, the music, the key sounds. tools/hear.py says how, and checks it.
 
 A shot says which beats it runs from and to, and through which camera: "beats": ["b1", "b2"], "camera": "main".
 The first is its start still and the last its end still, so the end still of one shot and the start still of

@@ -35,7 +35,8 @@ shot and what is wrong. Rules (SPEC.md, Part 1):
 - "thumbnail" names the picture that will stand for the episode where viewers choose: a shot's still ("s08"), or the
   still of its end ("s08_end"). In an episode made in stages it can be a still of its own (tools/beats.py says how);
 - an episode made in stages has "beats", and they hold (tools/beats.py). Its shots need no prompts: stills and
-  takes are made from the beats, and a "video_prompt" only adds what happens on the way from one to the next.
+  takes are made from the beats, and a "video_prompt" only adds what happens on the way from one to the next. Every beat
+  also says what we hear, in few words (tools/hear.py).
 """
 
 import json
@@ -273,7 +274,8 @@ def problems(plan):
                 fits = int(rate(rules, lang) * secs)
                 tag = f" ({lang})" if len(langs) > 1 else ""
                 out.append(f"{sid}: {n} words of narration{tag} in {secs} s; at most {fits} fit")
-    out += transition_problems(shots) + fight_problems(plan, cast) + beats.problems(plan)
+    import hear  # here, because it needs this file first
+    out += transition_problems(shots) + fight_problems(plan, cast) + beats.problems(plan) + hear.problems(plan)
     if isinstance(plan.get("thumbnail"), dict) and "beats" not in plan:
         out.append("a thumbnail of its own is made from a beat, and the plan has none: name one of the shots' stills")
     elif not isinstance(plan.get("thumbnail", {}), dict) and str(plan["thumbnail"]).removesuffix("_end") not in seen:
@@ -315,9 +317,13 @@ def main(argv):
     if argv[1] == "summary":
         print(summary(plan))
         return 0
-    found = problems(plan)
+    import hear
+    found, says = problems(plan), any("hear" in b for b in plan.get("beats", []))
+    found = found or (hear.unheard(plan) if says else [])
     for line in found:
         print(line)
+    if not found and "beats" in plan and not says:
+        print(f"note: {hear.unheard(plan)[0]}")  # no fault in a plan from before; in a new one the approval of the beats asks for it
     if not found:
         print(f"ok: {len(plan['shots'])} shots, {sum(s['seconds'] for s in plan['shots']):g} s")
     return 1 if found else 0

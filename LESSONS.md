@@ -268,6 +268,19 @@ From playing the layout of a finished episode as a film, in code (28 Dec).
   the voice never changes.
 - **No words in the picture.** Titles, captions and logos go in during the edit.
 
+## What we hear
+
+From the plans of three finished films (28 Dec).
+
+- **Plan the sound with the story, not at the end.** The newest had 21 beats and a list of 16 shots, all of them about pictures, and its 61
+  effects were worked out when the picture was done. Say in every beat what we hear, while it is still words, and something new each time: a
+  line, a turn of the music, a key sound.
+- **Few words.** The first film had 102 of them in twelve lines over 68 seconds, and each line had to be fitted and recorded again in every
+  language. The newest told its story with 33 words over 89 seconds, and recording its four lines in a second language cost two cents.
+  `tools/hear.py` counts them.
+- **Let somebody who doesn't know what a sound is say what they hear.** A hiss that was made in code was taken for a machine gun, and a roar for
+  a car.
+
 ## Voices (the speech model)
 
 - **Check every take with a speech recogniser, better two.** They hear a swallowed word or a slurred

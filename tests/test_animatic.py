@@ -29,7 +29,7 @@ class Animatic(unittest.TestCase):
         staged.run("-f", "lavfi", "-i", "sine=f=220:d=1", self.show / "bed.wav")
         plan["beds"] = [{"file": "bed.wav"}]
         plan["shots"][1]["sounds"] = [{"file": "thud.wav", "at": 0}]
-        plan["shots"][2]["narration"] = {"en": "It goes."}
+        plan["shots"][2]["narration"], plan["beats"][3]["hear"]["line"] = {"en": "It goes."}, "It goes."
 
     def test_an_animatic_plays_the_plan_and_opens_the_gate_to_the_takes(self):
         self.plan(self.with_sound)

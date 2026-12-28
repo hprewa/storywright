@@ -38,7 +38,7 @@ order and the approvals, and the tools that spend money refuse to run ahead of i
 
 | Stage | Skill | What the person approves |
 | --- | --- | --- |
-| beats | `story` | the script, and who is where, holding and showing what, at every beat |
+| beats | `story` | the script, who is where, holding and showing what, and what we hear, at every beat |
 | layout | `layout` | the layout pack: the map, the sizes, every shot in rough |
 | roughcut | `roughcut` | the whole episode as a rough moving film, at its true length. This yes lets the first picture be paid for |
 | keyframes | `cast` for a new sheet, face or pose; `keyframes` | the board: the start and end still of every shot, in order |
