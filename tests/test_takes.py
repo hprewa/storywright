@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 import images  # noqa: E402
+import scale  # noqa: E402
 import staged  # noqa: E402
 import takes  # noqa: E402
 
@@ -79,6 +80,28 @@ class Takes(unittest.TestCase):
         self.assertEqual(takes.picked(self.show, self.ep)["picked"], [f"s0{n}: no picked take yet" for n in (1, 2, 3)])
         with self.assertRaises(images.Refused):
             takes.compared(self.show, self.ep, "s02")
+
+
+class Nobody(unittest.TestCase):
+    def test_a_shot_where_nobody_can_be_measured_goes_to_the_eye(self):
+        """It is said by every check that would have measured them, and it stops none of them."""
+        show, ep = staged.show(self)
+        staged.picked(show, ep)
+        staged.write(show, cast={"cast": [{**{k: v for k, v in c.items() if k != "key"}, "unkeyed": "grey on grey"} for c in staged.CAST]})
+        files = {f"s0{n}": staged.film(show, ep, f"s0{n}") for n in (1, 2, 3)}
+        with images.locked(ep) as log:
+            log["picks"]["shots"] = files
+        self.assertEqual({k: v for k, v in takes.picked(show, ep).items() if v}, {})
+        for argv in (["takes.py", "check", show, ep, "s01", files["s01"]], ["takes.py", "picked", show, ep]):
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                self.assertEqual(takes.main([str(a) for a in argv]), 0, said.getvalue())
+            self.assertIn("by eye: s01: nobody in it can be measured", said.getvalue())
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            scale.main(["scale.py", "take", str(show), str(ep), "s01", files["s01"]])
+        self.assertIn("by eye: s01: nobody in it can be measured", said.getvalue())
+        self.assertNotIn("everyone is there", said.getvalue())
 
 
 class Parts(unittest.TestCase):

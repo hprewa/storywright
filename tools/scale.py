@@ -10,6 +10,7 @@ A cast member's key colour, in cast.json, is one nobody and nothing else around 
 
 It may be a list of such ranges. Hue is in degrees (above 360 to pass through red), the others from 0 to 1.
 Someone without a key can't be measured, and the check says so, unless "unkeyed" says why: they are checked by eye.
+A shot where nobody has one isn't measured at all: the checks of its takes say so, and pass it on to the eye.
 
 A still is measured against the layout (tools/layout.py): everyone's pose, at the size the lineup gives them for that
 camera, with whoever stands in front of them left out. A take is measured against its own start and end stills. Both are
@@ -448,6 +449,14 @@ def unkeyed(lay, plan, cast):
             for who in lay["people"] if who in here and not cast.get(who, {}).get("key") and not cast.get(who, {}).get("unkeyed")]
 
 
+def nobody(plan, cast, sid):
+    """That nobody in a shot has a colour of their own to be measured by, as one line of text; or none."""
+    shot, by_id = next(s for s in plan["shots"] if s["id"] == sid), {b["id"]: b for b in plan["beats"]}
+    if keys(cast, {who for b in beats.ends(shot) for who in by_id[b]["who"]}):
+        return []
+    return [f"{sid}: nobody in it can be measured, so judge everyone's size and colours by eye"]
+
+
 def by_eye(show, ep, sid):
     """Who can't be measured in a shot, and why, as lines of text: what a check of its takes says nothing about."""
     lay, plan, cast = layout.opened(show, ep)
@@ -456,7 +465,7 @@ def by_eye(show, ep, sid):
         still = images.keyframe(takes, frame) or layout.picture(ep, frame).resolve().relative_to(Path(show).resolve())
         out += in_one(show, lay, plan, cast, frame, still)[1]
     here = {f["who"] for frame in frames for f in view.figures(show, lay, plan, frame) if view.seen(show, f) > 0}
-    return blind(lay, cast, here) + out
+    return nobody(plan, cast, sid) + blind(lay, cast, here) + out
 
 
 def seen(show, ep):
@@ -536,6 +545,8 @@ def take(show, ep, sid, file=None, used=None):
         return []
     first, last = (by_id[b] for b in beats.ends(shot))
     people, masks, at = keys(cast, set(first["who"]) | set(last["who"])), {}, []
+    if not people:
+        return []  # nothing to measure, and `nobody` says so
     for frame in (ends[0], ends[-1]):
         for who, mask in left_out(show, lay, plan, frame, people).items():
             masks[who] = masks.get(who, 0) | mask
@@ -570,6 +581,11 @@ def main(argv):
             print("".join(f"by eye: {line}\n" for line in unsure), end="")
         elif len(argv) in (5, 6) and argv[1] == "take":
             found = take(*argv[2:])
+            _, plan, cast = layout.opened(argv[2], argv[3])
+            unsure = nobody(plan, cast, argv[4])
+            print("".join(f"by eye: {line}\n" for line in unsure), end="")
+            if unsure:
+                return 0
         else:
             print("usage: scale.py stills SHOW_DIR EPISODE_DIR\n       scale.py take SHOW_DIR EPISODE_DIR SHOT_ID [FILE]\n"
                   "       scale.py measure SHOW_DIR PICTURE")
