@@ -22,8 +22,9 @@ The words come from the beat: what happens (or what the shot "shows" of it, if t
 what each one holds, the face they make if it is in the picture, and who has just gone out of sight; and from the map: where the
 sun stands for this camera, and what it does to everyone. If the picture before is in another light, the words say so, or the painter
 would take its light from there. If the edit turns the light of a shot (tools/grade.py), its end is asked for in the light it starts in,
-and the shot after it takes after that end with the look on it. What isn't there isn't named, since a model draws whatever is named: a
-door counts as there when this camera sees it on the map.
+and the shot after it takes after that end with the look on it. Beams, glows, flashes and impacts are drawn by the edit too (tools/light.py):
+the rough frame comes without them, the words are what the beat has "filmed", and a request that names such light is refused. What isn't there
+isn't named, since a model draws whatever is named: a door counts as there when this camera sees it on the map.
 Write a beat's "what" so that it stands on its own, with names: a model doesn't know who "he" is.
 A shot adds to them with "still_prompt" for its start and "end_prompt" for its end. In layout.json a person's "called"
 is what prompts call them ("the small blue boy"), when their name makes a model draw somebody else. In cast.json their "wears" is what a
@@ -111,6 +112,8 @@ def request(show, ep, name, rough=False):
     if not drawn.is_file():
         raise Refused(f"{name}: its rough frame isn't drawn yet (layout.py draw)")
     shot, takes, film = beats.shot_of(plan, frame["shot"]), images.load_takes(ep), frame["shot"] != beats.THUMBNAIL
+    if beats.stray(plan, frame["shot"]):
+        raise Refused("; ".join(beats.stray(plan, frame["shot"])))
     by_id = {b["id"]: b for b in plan["beats"]}
     beat = by_id[frame["beat"]]
     lit = by_id[frames[at - 1]["beat"]] if frame["filmed"] else beat  # the light of its start, if the edit is to turn it
@@ -119,7 +122,7 @@ def request(show, ep, name, rough=False):
 
     def still(f):
         picked = images.keyframe(takes, f)
-        return grade.shown(show, f, picked) if picked else layout.picture(ep, f) if rough else None
+        return grade.shown(show, f, picked) if picked else layout.picture(ep, f if f["look"] else beats.as_filmed(f)) if rough else None
 
     def attach(path, note):
         if path not in pictures:
@@ -194,7 +197,7 @@ def request(show, ep, name, rough=False):
     for ref in refs.get(frame["which"], []) if isinstance(refs, dict) else refs:
         attach(show / ref, "another picture of the same things: keep to how they look")
     sun = view.light(place, camera)
-    shapes = view.seen_effects(view.effects(show, lay, beat), place, camera, people)
+    shapes = view.seen_effects(view.effects(show, lay, beat, bare=True), place, camera, people)
     if not camera["picture"]:
         for ref in place.get("pictures", []):
             attach(show / ref, "the real place: the first picture has only plain shapes for it. Take from it what the place looks like, "
@@ -204,7 +207,7 @@ def request(show, ep, name, rough=False):
     state = ", ".join(f"{thing} {how}" for thing, how in beat.get("state", {}).items()
                       if how != "none" and view.shows_thing(camera, place, thing)
                       and not veiled and not any(names(lay, w, f"{thing} {how}") or thing in cast[w].get("parts", []) for w in unseen if w in cast))
-    light, moment = view.lit_by(place, lit, frame["camera"]), beats.says(shot, frame["which"], beat)
+    light, moment = view.lit_by(place, lit, frame["camera"]), beats.says(shot, frame["which"], beat, filmed=True)
     if sun and any(names(lay, w, light) for w in unseen):
         light = ""  # it names someone who isn't there, and where the sun stands is said anyway
     for who, words in veiled.items():

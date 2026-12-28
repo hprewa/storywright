@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import beats  # noqa: E402
 from images import Refused  # noqa: E402
 
 ASPECT, SIZE = 16 / 9, (1280, 720)
@@ -414,12 +415,14 @@ def touched(name, beat, place, view, people):
     return x - 0.2 * per / ASPECT, y - 0.2 * per, 0.4 * per / ASPECT, 0.4 * per
 
 
-def effects(show, lay, beat):
-    """A beat's effects; a shadow in the shape of one of somebody's poses ("as": "giant.wings") comes with the file it is taken from."""
+def effects(show, lay, beat, bare=False):
+    """A beat's effects; a shadow in the shape of one of somebody's poses ("as": "giant.wings") comes with the file it is taken from. Without what is
+    over in a moment (beats.strikes), and, for a picture that is `bare`, without all the light that the edit draws."""
     def path(shape):
         who, _, pose = shape.partition(".")
         return str(Path(show) / lay["people"][who]["poses"][pose]["file"])
-    return [{**e, "path": path(e["as"])} if "as" in e else e for e in beat.get("effects", [])]
+    gone = beats.lights(beat) if bare else beats.lights(beat, beats.STRIKES)
+    return [{**e, "path": path(e["as"])} if "as" in e else e for e in beat.get("effects", []) if e not in gone]
 
 
 def cast_on(layer, names, place, view, people):
@@ -658,7 +661,7 @@ def rough(show, lay, plan, frame, out, size=SIZE):
     view, people = camera(place, frame["camera"]), figures(show, lay, plan, frame)
     back = (Path(show) / view["picture"], view["part"]) if view["picture"] else backdrop(view, place, size)
     sun, under = light(place, view), [opened(view, place, beat, size)]
-    behind, before = ([drawn_effect(e, place, view, people, size) for e in effects(show, lay, beat) if bool(e.get("behind")) == lies]
+    behind, before = ([drawn_effect(e, place, view, people, size) for e in effects(show, lay, beat, frame["bare"]) if bool(e.get("behind")) == lies]
                       for lies in (True, False))
     compose(show, back, people, before, out, size, under + ([shadows(show, place, view, people, size)] if sun else []) + behind, sun)
 

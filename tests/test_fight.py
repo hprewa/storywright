@@ -251,6 +251,7 @@ class Film(Case):
                     self.assertAlmostEqual(a, b, delta=near, msg=f"at {film} s: {got}")
 
     def test_the_edit_cuts_a_take_into_its_pieces(self):
+        del self.plan["beats"][3]["effects"], self.plan["beats"][3]["filmed"]  # tests/test_light.py has the light that is drawn over a take
         self.save()
         self.out = self.ep / "film.mp4"
         for sid in ("s01", "s02", "s03"):

@@ -39,6 +39,12 @@ def white(first, last):
     return f"drawbox=color=white:t=fill:enable='between(n,{first},{last})'"
 
 
+def blow(first):
+    """Two frames full of lines, and then a flash that fades, as tools/effects.py draws them."""
+    fades = ",".join(f"drawbox=color=white@{(1 - k / 10) ** 2.2:.3f}:t=fill:enable='eq(n,{first + 2 + k})'" for k in range(10))
+    return f"drawgrid=w=32:h=32:t=4:color=black:enable='between(n,{first},{first + 1})',{fades}"
+
+
 PLANTED = {
     "right": (RIGHT, {}),
     "stops": ([("s01_start", 1.5, {"stops": 1.1}), *RIGHT[1:]], {}),
@@ -51,6 +57,7 @@ PLANTED = {
     "two takes in a flash": ([RIGHT[0], ("s02_start", 0.7, {}), ("s01_end", 0.8, {}), RIGHT[2]], {"clip": white(51, 54)}),
     "cut to black": (RIGHT, {"clip": "drawbox=color=black:t=fill:enable='gte(n,72)'"}),
     "sweep": (RIGHT, {"clip": "scroll=horizontal=0.1:enable='between(n,48,57)'"}),  # ten frames, once all the way round
+    "blow": (RIGHT, {"clip": blow(62)}),
     "sound jumps": (RIGHT, {"sound": f"if(lt(t,1.5),{QUIET},{LOUD})*sin(2*PI*300*t)"}),
     "voice starts": (RIGHT, {"sound": VOICE})}
 
@@ -67,10 +74,11 @@ class Films(unittest.TestCase):
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(make, PLANTED))
 
-    def check(self, name, **shot):
-        """What is found in a film; `shot` changes the plan's second shot."""
+    def check(self, name, drawn=(), **shot):
+        """What is found in a film; `shot` changes the plan's second shot, and `drawn` are effects of the beat that it ends on."""
         plan = staged.fresh()[0]
         plan["shots"][1].update(shot)
+        plan["beats"][2]["effects"] = [{"what": f"the {shape}", "shape": shape, "at": "hero"} for shape in drawn]
         return cuts.checks(self.folder / f"{name}.mkv", plan)
 
     def test_a_film_cut_as_planned_has_no_faults(self):
@@ -125,6 +133,12 @@ class Films(unittest.TestCase):
         shapes = cuts.outlines(self.folder / "flash at the cut.mkv")
         self.assertTrue(any(first <= 36 <= last for first, last in cuts.found(shapes)))
 
+    def test_a_blow_that_the_edit_draws_is_no_cut(self):
+        self.assertIn("s02: there is a cut inside it", "; ".join(self.check("blow", beat_times=[0, 1.1])["cuts"]))
+        self.assertEqual(self.check("blow", ("impact", "flash"), beat_times=[0, 1.1])["cuts"], [])
+        self.assertEqual(self.check("blow", ("impact", "flash"), beat_times=[0, 1.4])["cuts"], [])  # the take has it a little sooner
+        self.assertIn("s02: there is a cut inside it", "; ".join(self.check("blow", ("impact", "flash"), beat_times=[0, 0.2])["cuts"]))
+
     def test_a_flash_that_is_planned_has_to_be_there(self):
         self.assertEqual(self.check("same picture with a flash", transition="flash")["cuts"], [])  # one view, and a flash between
         self.assertEqual(self.check("same picture", transition="flash")["cuts"], ["s02: the flash that brings it in, at 1.50 s, isn't there"])
@@ -151,6 +165,20 @@ class Parts(unittest.TestCase):
         words = array("h", (s if k % (rate // 4) < rate // 10 else round(9000 * math.sin(k / 3)) for k, s in enumerate(hum)))
         self.assertGreater(cuts.loud(words) - cuts.loud(hum), 20)
         self.assertLess(abs(cuts.loud(words, spoken=True) - cuts.loud(hum, spoken=True)), 1)
+
+    def test_a_blow_may_hide_a_cut_and_does_not_show_a_join(self):
+        plan = staged.fresh()[0]
+        shots = cuts.planned(plan)
+        unseen = cuts.misplaced([(36, 36)], shots)
+        self.assertEqual([line.split(",")[0] for line in unseen], ["s03: the picture hardly changes at the cut to it"])
+        plan["beats"][2]["effects"] = [{"what": "the hit", "shape": "impact", "at": "hero"}, {"what": "the burst", "shape": "flash", "at": "hero"}]
+        # the two frames before the cut, then the flash, which goes on after it
+        self.assertEqual([round(at) for at in cuts.struck(plan)], [70, 72])
+        self.assertEqual(cuts.misplaced([(36, 36)], shots, blows=cuts.struck(plan)), [])
+        shots[2][0].update(continuous="dust rolls across the lens")
+        joined = [(*shots[2][:3], "on")]
+        self.assertIn("a cut shows at 3.00 s", cuts.misplaced([(72, 72)], joined)[0])
+        self.assertEqual(cuts.misplaced([(72, 72)], joined, blows=cuts.struck(plan)), [])
 
     def test_a_shot_that_goes_on_through_the_same_camera_has_no_cut(self):
         plan = staged.fresh()[0]

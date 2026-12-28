@@ -50,8 +50,8 @@ others are made meanwhile, and that one, with whatever shows the same moment, wa
 | 3. roughcut | the whole episode moving, in code: the layout's cut-outs go through every shot's moves over the place, the camera makes its own, every shot has its true length and its join, short captions say what can't be drawn or heard yet, and a temporary voice says the lines (`tools/roughcut.py`) | `tools/moves.py`, and that the film shows the plan as it is now | the film, with a few plain questions beside it (`tools/board.py roughcut`) |
 | 4. keyframes | a sheet for every new face and pose, a painted start still for every shot, an end still wherever the ending matters, and the thumbnail if it is a still of its own, made from the rough frames and the sheets (`tools/keyframes.py`) | `tools/scale.py stills`, `tools/takes.py stills` | the board (`tools/board.py keyframes`) |
 | 5. animatic | the stills in time, with temporary voice, music and effects | `tools/animatic.py` | the film, watched at full speed |
-| 6. motion | two to four takes of every shot, from its start still to its end still | `tools/takes.py` | the picks |
-| 7. edit | the cut: on the move, without the settling frames, a flash over what no model can move, and a look on a shot whose light turns (`tools/grade.py`) | `tools/cuts.py` | the cut |
+| 6. motion | two to four takes of every shot, from its start still to its end still, without the light that the edit draws; and that light, laid over the picked ones (`tools/light.py`) | `tools/takes.py` | the picks |
+| 7. edit | the cut: on the move, without the settling frames, a flash over what no model can move, the light of the plan over its takes, and a look on a shot whose light turns (`tools/grade.py`) | `tools/cuts.py`, `tools/light.py` | the cut |
 | 8. sound | one continuous track: a bed, the music, an effect on every contact and for every key sound, the voices | `tools/cuts.py`, `tools/assemble.py` | the cut with its sound |
 | 9. final | the finished film, held against the pass bar of its brief | all of the above, on the finished file | the film |
 
@@ -63,7 +63,10 @@ others are made meanwhile, and that one, with whatever shows the same moment, wa
 - **What we hear is planned with the beats,** not added at the end: every beat says its line, what the music does and its key sounds, and
   something new is heard in each. Words are few, since each is recorded again in every language: at most 12 in a line, and 30 for each
   minute. No lips move in a take, so a line comes from the narrator, or from somebody whose face we don't see while it is said.
-- **What the checks see.** That the cuts don't come at an even beat; that a fight is cut fast, with a cut after every blow and one calm
+- **Light is drawn, not filmed.** Beams, glows, flashes and impact frames are effects of a beat. The rough cut shows them, every still and take is
+  asked for without them, and code lays them over the picked takes (`tools/light.py`, `tools/effects.py`): for nothing, at the very frame, and
+  alike in every shot. The light of the place itself, such as the sun, is painted as before.
+- **What the checks see.** That no light is asked of a model that the edit draws, and that none of it is missing in the cut; that the cuts don't come at an even beat; that a fight is cut fast, with a cut after every blow and one calm
   moment; that every beat says what we hear, and the words are few;
   that nobody is in a picture twice or does the same thing twice, that everyone who is seen has something to do, that a camera
   that moves says what it answers, and that no face we see is speaking; that everyone is placed, on their own side, in the

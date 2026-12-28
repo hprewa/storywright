@@ -238,9 +238,9 @@ def empty(show, place, camera, people):
 
 def magic(show, lay, plan, frame):
     """A mask of where the effects of one of the plan's pictures are: beams, glows, smoke and feathers, whatever their colour.
-    A dome and a shadow don't count: whoever stands in them is still in sight (and `doubtful`)."""
+    A dome and a shadow don't count: whoever stands in them is still in sight (and `doubtful`). Nor does light that isn't in it yet."""
     beat = next(b for b in plan["beats"] if b["id"] == frame["beat"])
-    effects = [{**e, "colour": "#ffffff"} for e in beat.get("effects", []) if e["shape"] not in ("dome", "shade")]
+    effects = [{**e, "colour": "#ffffff"} for e in view.effects(show, lay, beat, frame["bare"]) if e["shape"] not in ("dome", "shade")]
     if not effects:
         return 0
     place = lay["places"][beat["place"]]
@@ -258,7 +258,7 @@ def doubtful(show, lay, plan, frame, wide=320, high=180):
     beat = next(b for b in plan["beats"] if b["id"] == frame["beat"])
     place, figures = lay["places"][beat["place"]], view.figures(show, lay, plan, frame)
     out = {f["who"]: "a dark shape has no colours" for f in figures if f["dark"]}
-    for e in view.effects(show, lay, beat):
+    for e in view.effects(show, lay, beat, frame["bare"]):
         if "hidden" in beat["who"].get(e.get("of"), {}):
             out[e["of"]] = f"{e['what']} may have their colours"
         if e["shape"] not in ("dome", "shade"):

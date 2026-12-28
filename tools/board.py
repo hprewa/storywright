@@ -34,6 +34,7 @@ import hear  # noqa: E402
 import images  # noqa: E402
 import keyframes  # noqa: E402
 import layout  # noqa: E402
+import light  # noqa: E402
 import scale  # noqa: E402
 import setmap  # noqa: E402
 import stage  # noqa: E402
@@ -326,7 +327,8 @@ def keyframe_board(show, ep):
                if (shot, which) not in waits and (not file or not (show / file).is_file())]
     if missing:
         raise Refused(f"no picked still yet for: {', '.join(missing)}")
-    files = {at: grade.shown(show, f, files[at] or layout.picture(ep, f).resolve().relative_to(show.resolve()))
+    files = {at: light.still(show, ep, lay, plan, f, files[at]) if files[at] else
+             grade.shown(show, f, layout.picture(ep, f).resolve().relative_to(show.resolve()))
              for f in frames for at in [(f["shot"], f["which"])]}
     file_of, title, (found, unsure) = lambda f: files[f["shot"], f["which"]], f"{plan['title']}: the keyframes", scale.seen(show, ep)
     names = [f"{shot} {which}" for shot, which in waits]

@@ -57,6 +57,9 @@ back in every take made from it.
 - Whoever stands dark before the sun gets no sheet in the request. One painted in daylight makes them light again.
 - **A light that the edit turns isn't painted** (`grade`). The end of such a shot is made in the light it starts in, and the next start
   still from that end with the look on it. The board shows both as the film will: where their light differs, change the look.
+- **A light that the edit draws isn't painted either:** a beam, a glow, a flash. The rough frame that goes out is without it, the request says
+  what is `filmed`, and one that still speaks of light is refused. The board and the animatic show every still with its light on. If a painter
+  adds some on its own, send the still back: the edit would draw a second one beside it.
 - Put the end still well away from the start: between two poses close together, a big move comes back small.
 - **To name a thing is to ask for it.** The request leaves out whoever isn't there, a face that is out of the picture, and
   whatever is "none". Don't put them back in with a `still_prompt`.

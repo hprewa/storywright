@@ -65,6 +65,10 @@ in the show's repo under `episodes/NN-slug/`.
   header of `tools/beats.py`): wide on the blow, close on the face that takes it, wide again on the answer. Cut within a second after every
   blow, let no three pieces in a row be equally long, and hold a calm moment for three seconds or more: the two of them circling, or the
   breath before the last blow. The check counts all of that. A fight that is meant to be slow says why (`slow`, beside its `threat`).
+- **Light is drawn by the edit, not filmed.** A beam, a glow, a flash or an impact frame is an effect of its beat (`effects`; the headers of
+  `tools/layout.py` and `tools/beats.py`), and the beat says in `filmed` what the camera sees without it: "He holds up his staff, and
+  braces himself." The rough cut shows the light, nobody asks a model for it, and it looks the same in every shot. The check finds a beam
+  or a glow without its `filmed`, and any light that would still be asked for in words.
 - **Do it the way the real animal does,** or the real person. A heron grips its fish, lifts it, flicks it up and swallows it: four
   pictures. A beak that just shuts round someone looks fake.
 - **A move no model can do** (a somersault, a flip, a tumble, two who grapple) is either acted out by a person for the

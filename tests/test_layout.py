@@ -529,7 +529,7 @@ class Drawing(Case):
     def test_a_moment_on_the_way_is_drawn_and_checked_too(self):
         self.plan["shots"][1]["beats"], self.plan["shots"][2]["beats"] = ["b2", "b3", "b4"], ["b4", "b4"]
         staged.write(self.ep, episode=self.plan)
-        self.assertIn("the lineup and 7 rough frames", layout.draw(self.show, self.ep)[0])
+        self.assertIn("the lineup and 10 rough frames", layout.draw(self.show, self.ep)[0])  # three of them have light, so they are drawn twice
         self.assertTrue((self.ep / "layout" / "s02_middle.jpg").is_file())
         (self.ep / "layout" / "s02_middle.jpg").unlink()
         self.assertIn("s02 middle: its rough frame isn't drawn yet (layout.py draw)", stage.checks(self.show, self.ep, "layout")["layout"])
@@ -539,8 +539,8 @@ class Drawing(Case):
     def test_every_picture_of_the_plan_is_drawn(self):
         for file in (self.ep / "layout").iterdir():
             file.unlink()
-        self.assertIn("the lineup and 6 rough frames", layout.draw(self.show, self.ep)[0])
-        self.assertEqual(len(list((self.ep / "layout").glob("*.jpg"))), 7)
+        self.assertIn("the lineup and 7 rough frames", layout.draw(self.show, self.ep)[0])  # the last one as it is painted, too
+        self.assertEqual(len(list((self.ep / "layout").glob("*.jpg"))), 8)
 
     def test_a_pose_is_cut_off_its_sheet(self):
         sheet = view.Layer((300, 200))
@@ -855,6 +855,54 @@ class Light(Case):
         self.assertEqual(found, ["#fff6d8"] * 2)
 
 
+class DrawnLight(Case):
+    """The edit draws the light, so a picture that has some is drawn twice: as the film shows it, and bare, as it is painted."""
+
+    def setUp(self):
+        super().setUp()
+        self.beat, self.end = self.plan["beats"][3], staged.frame_of(self.plan, "s03_end")
+
+    def test_a_light_needs_its_places_its_size_and_its_colour(self):
+        ray = {"what": "the ray", "shape": "beam", "from": "giant.hand", "to": "by the door", "size": 0.3, "colour": "#30e050"}
+        hit = {"what": "the hit", "shape": "impact", "at": "hero"}
+        self.beat["effects"] = [ray, hit]
+        self.assertEqual(layout.problems(self.show, self.lay, self.plan, self.cast), [])
+        nowhere = "but there is no such spot, and nobody there with such a point in their pose"
+        for light, key, value, says in ((ray, "size", None, "b4: the ray is a beam, so it needs 'size'"),
+                                        (hit, "at", None, "b4: the hit is an impact, so it needs 'at'"),
+                                        (ray, "to", "the moon", f"b4: the ray is to 'the moon', {nowhere}"),
+                                        (ray, "from", "giant.tail", f"b4: the ray is from 'giant.tail', {nowhere}"),
+                                        (hit, "at", "child", f"b4: the hit is at 'child', {nowhere}")):  # the child is in the house by then
+            with self.subTest(says):
+                wrong = {k: v for k, v in {**light, key: value}.items() if v is not None}
+                self.beat["effects"] = [wrong if one is light else one for one in (ray, hit)]
+                self.assertEqual(layout.problems(self.show, self.lay, self.plan, self.cast), [says])
+
+    def test_it_is_drawn_as_the_film_shows_it_and_as_it_is_painted(self):
+        x, y, _ = view.where("giant", self.yard, view.camera(self.yard, "main"), view.figures(self.show, self.lay, self.plan, self.end))
+        lit, bare = (pixels(self.ep / "layout" / f"s03_end{name}.jpg")(x, y) for name in ("", "_filmed"))
+        self.assertGreater(min(lit[:3]), min(bare[:3]) + 60)
+        (self.ep / "layout" / "s03_end_filmed.jpg").unlink()
+        self.assertEqual(stage.checks(self.show, self.ep, "layout")["layout"], ["s03 end: its rough frame isn't drawn yet (layout.py draw)"])
+
+    def test_only_what_is_painted_makes_the_bare_one_old(self):
+        def sums():
+            return {layout.picture(self.ep, f).name: layout.drawn_from(self.show, self.lay, self.plan, f) for f in layout.drawn(self.plan)}
+
+        def changed(change):
+            before = sums()
+            change()
+            now = sums()
+            return {name for name in now if now[name] != before[name]}
+        self.assertEqual(changed(lambda: self.beat["effects"][0].update(size=2)), {"s03_end.jpg"})
+        self.assertEqual(changed(lambda: self.beat["effects"].append({"what": "the hit", "shape": "impact", "at": "hero"})), set())  # it is in neither
+        self.assertEqual(changed(lambda: self.beat["who"]["hero"].update(at=[-1, 9])), {"s03_end.jpg", "s03_end_filmed.jpg"})
+
+    def test_a_still_is_measured_where_its_light_will_be(self):
+        self.assertTrue(scale.magic(self.show, self.lay, self.plan, self.end))
+        self.assertFalse(scale.magic(self.show, self.lay, self.plan, beats.as_filmed(self.end)))
+
+
 class Grades(Case):
     """The light turns in the middle of a shot. Asked of a video model that is a risk, so the edit does it, with a look."""
 
@@ -1076,6 +1124,7 @@ class Pages(Case):
         """It said that the light was the same all through, while the sky was orange for seven beats."""
         self.assertIn("The light is the same all through: morning sun, low, from the right.", self.pack())
         self.yard["cameras"]["close"]["light"] = "deep orange light"
+        del self.plan["beats"][3]["effects"], self.plan["beats"][3]["filmed"]  # or its new picture would have to be drawn twice
         for shot, them in zip(self.plan["shots"], (["b1", "b1"], ["b2", "b3"], ["b4", "b4"])):
             shot.update(beats=them, gap="A little later.")
         staged.write(self.ep, episode=self.plan)

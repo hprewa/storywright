@@ -305,6 +305,13 @@ def summary(plan):
     return "\n".join(lines)
 
 
+def asked(plan):
+    """What the approval of the beats asks of a plan that has no faults, as {check: [what is wrong]}. `problems` leaves it out, or an episode that
+    was finished before a check was there would be wrong all of a sudden."""
+    import hear
+    return {"hear": hear.unheard(plan), "rhythm": beats.rhythm(plan), "light": beats.stray(plan)}
+
+
 def main(argv):
     if len(argv) != 3 or argv[1] not in ("check", "summary"):
         print(__doc__.strip().splitlines()[0])
@@ -320,7 +327,7 @@ def main(argv):
         return 0
     import hear
     found, says = problems(plan), any("hear" in b for b in plan.get("beats", []))
-    found = found or (hear.unheard(plan) + beats.rhythm(plan) if says else [])
+    found = found or ([line for lines in asked(plan).values() for line in lines] if says else [])
     for line in found:
         print(line)
     if not found and "beats" in plan and not says:

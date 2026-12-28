@@ -2,41 +2,46 @@
 
     python3 tools/effects.py TAKE.mp4 EFFECTS.json OUT.mp4
 
-**A trial.** No stage and no skill asks for it, and nothing else uses it, until Harsh has seen one shot of a fight made this way and said yes.
+A light that a video model draws comes when and where it likes, and is another one in every take. So the take is filmed without any, and
+EFFECTS.json says what is drawn over it. An episode that is made in stages needs no such file written by hand: tools/light.py drafts one for
+each take from the plan, keeps it, and has it drawn here.
 
-A light that a video model draws comes when and where it likes, and is another one in every take. So the take is filmed without any ("the mouth
-opens wide, and nothing comes out of it"), and EFFECTS.json says what is drawn over it:
-
-    {"dim": 0.3, "effects": [
-      {"kind": "glow", "from": 0.5, "to": 3, "at": [[0.5, 0.60, 0.20], [1.1, 0.65, 0.31]], "size": 0.05, "colour": "#2bff4e"},
-      {"kind": "beam", "from": 1, "to": 3, "start": [0.65, 0.31], "end": [[1, 0.5, 0.5], [3, 0.47, 0.6]], "colour": "#2bff4e", "wide": 0.05},
-      {"kind": "glow", "from": 1.1, "to": 3, "at": [[1, 0.5, 0.5], [3, 0.47, 0.6]], "size": 0.04, "colour": "#d9fff0", "rays": 12, "sparks": 40},
-      {"kind": "impact", "at": 1.1, "centre": [0.5, 0.5]},
+    {"dim": 0.3,
+     "points": {"mouth": [[0.5, 0.60, 0.20], [1.1, 0.65, 0.31]], "where they meet": [[1, 0.5, 0.5], [3, 0.47, 0.6]]},
+     "effects": [
+      {"kind": "glow", "what": "the light in its mouth", "from": 0.5, "to": 3, "at": "mouth", "size": 0.05, "colour": "#2bff4e"},
+      {"kind": "beam", "from": 1, "to": 3, "start": "mouth", "end": "where they meet", "colour": "#2bff4e", "wide": 0.05},
+      {"kind": "glow", "from": 1.1, "to": 3, "at": "where they meet", "size": 0.04, "colour": "#d9fff0", "rays": 12, "sparks": 40},
+      {"kind": "impact", "at": 1.1, "centre": "where they meet"},
       {"kind": "flash", "at": 1.2, "centre": [0.5, 0.5]}]}
 
 Times are seconds of the take. Places are shares of its picture: [0.5, 0.2] is in the middle, a fifth of the way down. Whatever moves has a way:
-a list of [seconds, across, down]. Read them off the take, every quarter of a second, with a grid laid over it:
+a list of [seconds, across, down]. A place or a way that several lights share has a name, and stands under "points". Read them off the take, every
+quarter of a second, with a grid laid over it (tools/light.py --look makes such a sheet):
 
     ffmpeg -ss 1 -i TAKE.mp4 -vf "drawgrid=w=iw/10:h=ih/10:c=white@0.4" -frames:v 1 OUT.png
 
-- "beam": goes from its "start" to its "end" in "grow" seconds (0.12), as "wide" as this share of the picture's height (0.04). "twist" (0 to 1)
-  winds two threads of light round it, for something that coils; without it the beam is straight. It goes out in its last "fade" seconds (0.15);
+- "beam": goes from its "start" to its "end" in "grow" seconds (0.12), as "wide" as this share of the picture's height (0.04), and at its end as
+  "end_wide", if that is nearer to the camera or further off. "twist" (0 to 1) winds two threads of light round it, for something that coils;
+  without it the beam is straight. It goes out in its last "fade" seconds (0.15);
 - "glow": a ball of light of this "size", a share of the picture's height, that swells up in "grow" seconds (0.3). "rays" is how many spikes
-  stand out from it, and "sparks" how many fly off it in a second;
+  stand out from it, and "sparks" how many fly off it in a second. What grows, or comes nearer, has a list of [seconds, size] here, and so may a
+  beam in "wide" and "end_wide";
 - "flash": light fills the picture from its "centre" and is gone after "seconds" (0.4). "sparks" is how many it throws out at once;
 - "impact": the blow itself. For two frames ("frames") the picture is only ink and paper, with lines that rush at the "centre", and then the
   camera jolts by this share of the picture ("jolt": 0.02). "colours" are the ink, and a paper for each frame;
 - each of them shines on whatever is near it, and "cast" says how strongly (1). "dim" is how much darker the rest of the picture gets while
   a beam burns: a camera would close its lens a little, and against a bright sky no light looks bright without it.
 
-The same file makes the same film every time, in the size of the finished one, with the sound of the take. The light lies on top of everything in
-the picture, so nobody can walk in front of it. More than three flashes in a second are refused: they can bring on a fit in people who are
-sensitive to them, and children watch this.
+The same file makes the same film every time, as large as the finished one or as the take, if that is larger, with the sound of the take. The light
+lies on top of everything in the picture, so nobody can walk in front of it. More than three flashes in a second are refused: they can bring on a
+fit in people who are sensitive to them, and children watch this.
 """
 
 import array
 import json
 import math
+import os
 import random
 import re
 import subprocess
@@ -57,12 +62,15 @@ WHITE = (255, 255, 255)
 ROUND = (0, 1), (0.12, 0.88), (0.25, 0.76), (0.4, 0.62), (0.6, 0.46), (0.8, 0.31), (1, 0.17)  # a light from its edge in: how bright, how wide
 NEEDS = {"beam": ("from", "to", "start", "end", "colour"), "glow": ("from", "to", "at", "size", "colour"), "flash": ("at", "centre"),
          "impact": ("at", "centre")}
-TAKES = {"beam": ("wide", "twist", "grow", "fade", "cast"), "glow": ("rays", "sparks", "grow", "fade", "cast"),
+TAKES = {"beam": ("wide", "end_wide", "twist", "grow", "fade", "cast"), "glow": ("rays", "sparks", "grow", "fade", "cast"),
          "flash": ("seconds", "colour", "sparks"), "impact": ("frames", "colours", "jolt")}
 INKS = "#141a3c", "#f4fff6", "#8fe6ff"  # an impact's ink, and the paper of its first frame and its second
 FLASHES, LONGEST = 3, 3  # in any one second; and frames that an impact lasts at the most
-MOST = {"size": 1, "wide": 0.5, "twist": 1, "grow": 5, "fade": 5, "cast": 3, "seconds": 2, "jolt": 0.1, "rays": 60, "sparks": 400}  # and 0 at least
+MOST = {"size": 1, "wide": 0.5, "end_wide": 0.5, "twist": 1, "grow": 5, "fade": 5, "cast": 3, "seconds": 2, "jolt": 0.1, "rays": 60,
+        "sparks": 400}  # and 0 at least
 WHOLE = "rays", "sparks", "frames"  # these are counted, not measured
+GROWS = "size", "wide", "end_wide"  # these may change while a light burns
+FAR = 3  # how far outside the picture a light may begin or end, in pictures: any further, and somebody wrote points instead of shares
 
 
 def way(points, t):
@@ -81,6 +89,26 @@ def way(points, t):
         out, into = ((q[i] - p[i]) / (q[0] - p[0]) * long if q[0] > p[0] else 0 for p, q in ((before, b), (a, after)))
         return (2 * k ** 3 - 3 * k * k + 1) * a[i] + (k ** 3 - 2 * k * k + k) * out + (3 * k * k - 2 * k ** 3) * b[i] + (k ** 3 - k * k) * into
     return [through(1), through(2)]
+
+
+def much(size, t):
+    """How large something is at a moment: a number, or a list of [seconds, number] that it goes through."""
+    if isinstance(size, (int, float)):
+        return size
+    a, b = next(((a, b) for a, b in zip(size, size[1:]) if t <= b[0]), (size[-1], size[-1]))
+    return a[1] + (b[1] - a[1]) * min(1, max(0, (t - a[0]) / (b[0] - a[0]))) if b[0] > a[0] else b[1]
+
+
+def named(plan):
+    """The same list of effects with every point that goes by a name where it is. A blow has only one place: where the point is at that moment."""
+    points, out = plan.get("points", {}), []
+    for one in plan["effects"]:
+        for key in ("start", "end", "at", "centre"):
+            if isinstance(one.get(key), str) and one[key] in points:
+                there = points[one[key]]
+                one = {**one, key: way(there, one["at"]) if key == "centre" and isinstance(one.get("at"), (int, float)) else there}
+        out.append(one)
+    return {**{k: v for k, v in plan.items() if k != "points"}, "effects": out}
 
 
 def ease(k):
@@ -166,13 +194,19 @@ def come_and_gone(one, t, grow):
 
 def draw_beam(frame, one, t, seed):
     """A beam: a bright body that trembles, a white core, and, if it is twisted, two threads that wind round it and run along it."""
-    colour, wide, twist, cast = view.rgb(one["colour"]), one.get("wide", 0.04), one.get("twist", 0), one.get("cast", 1)
+    colour, twist, cast = view.rgb(one["colour"]), one.get("twist", 0), one.get("cast", 1)
+    first = much(one.get("wide", 0.04), t)
+    last = much(one.get("end_wide", first), t)
+    wide = (first + last) / 2
     out, there = come_and_gone(one, t, 0.12)
     if not out or not there:
         return 0
     (ax, ay), (bx, by) = tall(way(one["start"], t)), tall(way(one["end"], t))
     long = math.hypot(bx - ax, by - ay) or 0.001
     nx, ny, steps = -(by - ay) / long, (bx - ax) / long, max(16, round(long * 110))
+
+    def broad(along):
+        return first + (last - first) * along
 
     def line(sway, turn, waves=19):
         """The points of a thread that swings `sway` to both sides, the wave running from its start to its end."""
@@ -188,7 +222,7 @@ def draw_beam(frame, one, t, seed):
     def widths(share):
         beat = [1 + 0.14 * math.sin(out * n / steps * long * 30 - t * 60) + 0.12 * tremble(seed + 1, out * n / steps * long * 40 - t * 70)
                 for n in range(steps + 1)]
-        return [there * wide * share * b * min(1, 0.4 + 4 * n / steps) for n, b in enumerate(beat)]
+        return [there * broad(out * n / steps) * share * b * min(1, 0.4 + 4 * n / steps) for n, b in enumerate(beat)]
 
     body = line(twist * wide * 0.35, 0)
     for bright, share in ROUND:
@@ -201,24 +235,25 @@ def draw_beam(frame, one, t, seed):
     for n in range(round(long * 14)):  # streaks that race along it say which way it goes
         along = (n / round(long * 14) + t * 3.1 + 0.05 * tremble(seed, n * 9)) % 1 * steps
         part = body[int(along):int(along) + max(3, steps // 9)]
-        frame.ribbon(part, [wide * 0.12 * math.sin(math.pi * k / max(1, len(part) - 1)) * there for k in range(len(part))], colour, 1)
+        thin = broad(out * along / steps) * 0.12 * there
+        frame.ribbon(part, [thin * math.sin(math.pi * k / max(1, len(part) - 1)) for k in range(len(part))], colour, 1)
     if out < 1:
         for bright, share in ROUND:
-            frame.ball(body[-1], wide * 1.3 * share, colour, bright)
+            frame.ball(body[-1], broad(out) * 1.3 * share, colour, bright)
     flicker = 1 + 0.12 * tremble(seed + 2, t * 45)
     for n in range(6):
         along = out * (n + 0.5) / 6
-        frame.lamps.append(((ax + (bx - ax) * along, ay + (by - ay) * along), wide * 3 + 0.04, colour, 0.15 * cast * there * flicker, 0.3))
+        frame.lamps.append(((ax + (bx - ax) * along, ay + (by - ay) * along), broad(along) * 3 + 0.04, colour, 0.15 * cast * there * flicker, 0.3))
     return there * out
 
 
 def draw_glow(frame, one, t, seed):
     """A ball of light, with spikes that flare up and die down."""
-    much = min(come_and_gone(one, t, 0.3))
-    if not much:
+    there = min(come_and_gone(one, t, 0.3))
+    if not there:
         return
     colour, at = view.rgb(one["colour"]), tall(way(one["at"], t))
-    size = one["size"] * much * (1 + 0.14 * tremble(seed, t * 40))
+    size = much(one["size"], t) * there * (1 + 0.14 * tremble(seed, t * 40))
     for bright, share in ROUND:
         frame.ball(at, size * share, colour, bright)
     dice = random.Random(f"{seed} {round(t * FPS) // 2}")  # the spikes jump on every second frame, as if they were drawn by hand
@@ -227,7 +262,7 @@ def draw_glow(frame, one, t, seed):
         tip = at[0] + math.cos(turn) * reach, at[1] + math.sin(turn) * reach
         for bright, share, far in ((0.15, 0.26, 1), (0.5, 0.16, 0.75), (0.9, 0.08, 0.5)):
             frame.ribbon([at, (at[0] + (tip[0] - at[0]) * far, at[1] + (tip[1] - at[1]) * far)], [size * share, 0], colour, bright)
-    frame.lamps.append((at, size * 2 + 0.05, colour, 0.5 * one.get("cast", 1) * much * (1 + 0.15 * tremble(seed + 2, t * 45)), 1.2))
+    frame.lamps.append((at, size * 2 + 0.05, colour, 0.5 * one.get("cast", 1) * there * (1 + 0.15 * tremble(seed + 2, t * 45)), 1.2))
 
 
 def draw_spark(frame, at, age, dice, colour, fast):
@@ -270,16 +305,16 @@ def drawn(plan, n):
     return frame
 
 
-def rushing(one, k):
-    """The lines that rush at the centre of an impact in its k-th frame, as a picture in raw points: wedges from beyond the edge, no two alike."""
-    layer, dice, (x, y) = view.Layer((WIDE, HIGH)), random.Random(f"lines {k}"), tall(one["centre"])
+def rushing(one, k, size=(WIDE, HIGH)):
+    """The lines that rush at the centre of an impact in its k-th frame, as a picture: wedges from beyond the edge, no two alike."""
+    layer, dice, (x, y) = view.Layer(size), random.Random(f"lines {k}"), tall(one["centre"])
     colour, turn = view.rgb(one.get("colours", INKS)[0]), 0.0
     while turn < 2 * math.pi:
         half, near = dice.uniform(0.004, 0.022), dice.uniform(0.22, 0.5)
         points = [(x + math.cos(turn + side) * far, y + math.sin(turn + side) * far) for side, far in ((0, near), (half, 2.2), (-half, 2.2))]
         layer.shape([(u / ASPECT, v) for u, v in points], colour)
         turn += half * 2 + dice.uniform(0.02, 0.11)
-    return bytes(layer.data)
+    return layer
 
 
 def hits(plan):
@@ -315,6 +350,25 @@ def jolts(plan):
     return "".join(out)
 
 
+def misplaced(where, key):
+    """What is wrong with a place or a way, as one line of text; or None."""
+    moves = isinstance(where, list) and where and all(isinstance(p, list) for p in where)
+    spots = where if moves else [where]
+    if not all(isinstance(p, list) and len(p) == (3 if moves else 2) and all(isinstance(c, (int, float)) for c in p) for p in spots):
+        return f"'{key}' must be a place, [across, down], or a way, [[seconds, across, down], ...]"
+    if any(not -FAR <= c <= 1 + FAR for p in spots for c in p[-2:]):
+        return f"'{key}' is far outside the picture: a place is in shares of it, such as [0.5, 0.2]"
+    if moves and [p[0] for p in spots] != sorted({p[0] for p in spots}):
+        return f"the times of '{key}' must go up"
+    return None
+
+
+def grows(size):
+    """Is this a size that changes: [[seconds, number], ...], with times that go up?"""
+    return isinstance(size, list) and size and all(isinstance(p, list) and len(p) == 2 and all(isinstance(c, (int, float)) for c in p) for p in size) and (
+        [p[0] for p in size] == sorted({p[0] for p in size}))
+
+
 def problems(plan, seconds):
     """What is wrong with a list of effects, for a take of so many seconds, as lines of text."""
     out, number = [], (int, float)
@@ -322,6 +376,11 @@ def problems(plan, seconds):
         return ['it must say {"effects": [...]}, with one effect or more']
     if not isinstance(plan.get("dim", 0), number) or not 0 <= plan.get("dim", 0) <= 0.8:
         out.append("'dim' must be from 0 to 0.8")
+    if not isinstance(plan.get("points", {}), dict):
+        return out + ["'points' must be {name: a place or a way}"]
+    out += [f"the points: {wrong}" for name, where in plan.get("points", {}).items() for wrong in [misplaced(where, name)] if wrong]
+    if out:
+        return out
     for n, one in enumerate(plan["effects"], 1):
         if not isinstance(one, dict):
             out.append(f"effect {n}: must be {{...}}, not {json.dumps(one)}")
@@ -333,22 +392,19 @@ def problems(plan, seconds):
         name = f"effect {n}, the {kind}"
         lacks = [key for key in NEEDS[kind] if key not in one]
         out += [f"{name}: lacks '{key}'" for key in lacks]
-        out += [f"{name}: has '{key}', which means nothing here" for key in one if key not in ("kind", *NEEDS[kind], *TAKES[kind])]
+        out += [f"{name}: has '{key}', which means nothing here" for key in one if key not in ("kind", "what", *NEEDS[kind], *TAKES[kind])]
         if lacks:
             continue
         for key in ("start", "end", "at", "centre"):
             where = one.get(key)
             if where is None or key == "at" and kind in ("flash", "impact"):
                 continue
-            moves = isinstance(where, list) and where and all(isinstance(p, list) for p in where)
-            spots = where if moves else [where]
-            if not all(isinstance(p, list) and len(p) == (3 if moves else 2) and all(isinstance(c, number) for c in p) for p in spots):
-                out.append(f"{name}: '{key}' must be a place, [across, down], or a way, [[seconds, across, down], ...]")
-            elif any(not -0.5 <= c <= 1.5 for p in spots for c in p[-2:]):
-                out.append(f"{name}: '{key}' is far outside the picture: a place is in shares of it, such as [0.5, 0.2]")
-            elif moves and [p[0] for p in spots] != sorted({p[0] for p in spots}):
-                out.append(f"{name}: the times of '{key}' must go up")
-            elif moves and key == "centre":
+            if isinstance(where, str):
+                if where not in plan.get("points", {}):
+                    out.append(f"{name}: '{key}' is '{where}', and there is no such name under \"points\"")
+            elif misplaced(where, key):
+                out.append(f"{name}: {misplaced(where, key)}")
+            elif key == "centre" and isinstance(where[0], list):
                 out.append(f"{name}: 'centre' must be a place, [across, down]")
         times = [one["at"]] if kind in ("flash", "impact") else [one["from"], one["to"]]
         if not all(isinstance(t, number) and 0 <= t <= seconds + 0.05 for t in times) or times != sorted(set(times)):
@@ -358,8 +414,10 @@ def problems(plan, seconds):
                 out.append(f"{name}: '{colour}' is no colour such as #2bff4e")
         for key in one:
             low, most = (1, LONGEST) if key == "frames" else (0, MOST.get(key))
-            if most and (type(one[key]) not in ((int,) if key in WHOLE else number) or not low <= one[key] <= most):
-                out.append(f"{name}: '{key}' must be a {'whole ' if key in WHOLE else ''}number from {low} to {most}, not {json.dumps(one[key])}")
+            some = [p[1] for p in one[key]] if key in GROWS and grows(one[key]) else [one[key]]
+            if most and any(type(size) not in ((int,) if key in WHOLE else number) or not low <= size <= most for size in some):
+                out.append(f"{name}: '{key}' must be a {'whole ' if key in WHOLE else ''}number from {low} to {most}"
+                           f"{', or a list of [seconds, number]' if key in GROWS else ''}, not {json.dumps(one[key])}")
         if not isinstance(one.get("colours", []), list) or len(one.get("colours", INKS)) < 2:
             out.append(f"{name}: 'colours' must be a list of its ink, and a paper or more")
     if not out:
@@ -376,18 +434,19 @@ def back(take):
     return f"scale={':'.join([*named, f'out_range={wide}' if wide in ('tv', 'pc') else 'out_range=tv'])},format=yuv420p,{marks_of(take)}null"
 
 
-def graph(plan, prints=(), finish="format=yuv420p"):
+def graph(plan, prints=(), finish="format=yuv420p", size=(WIDE, HIGH)):
     """The filters that lay the shapes, the light and the impacts over the take. Inputs: the take, the shapes, the light, the air, the lines.
-    `prints` says for every impact how it becomes ink and paper, and `finish` is what comes last."""
-    glow = (4, 2, 0.5), (6, 4, 0.5), (8, 8, 0.5)  # how far it is blurred, how small it is meanwhile, how strong
-    out = [f"[0:v]fps={FPS},scale={WIDE}:{HIGH}:flags=lanczos,format=gbrp16le[take]", f"[2:v]scale={WIDE}:{HIGH}:flags=bicubic,format=gbrp16le[light]",
+    `prints` says for every impact how it becomes ink and paper, `finish` is what comes last, and `size` is how large it all gets."""
+    glow, whole = ((4, 2, 0.5), (6, 4, 0.5), (8, 8, 0.5)), "scale={}:{}".format(*size)  # how far it is blurred, how small it is meanwhile, how strong
+    larger = "" if tuple(size) == (WIDE, HIGH) else f",{whole}:flags=bicubic"
+    out = [f"[0:v]fps={FPS},{whole}:flags=lanczos,format=gbrp16le[take]", f"[2:v]{whole}:flags=bicubic,format=gbrp16le[light]",
            "[take][light]blend=all_mode=multiply,lutrgb=" + ":".join(f"{c}='min(val*4,65535)'" for c in "rgb") + "[lit]",
-           f"[3:v]format=gbrap16le,scale={WIDE}:{HIGH}:flags=bicubic[air]", "[1:v]format=gbrap16le,split[both][low]",
-           f"[both]crop={WIDE}:{HIGH}:0:0,gblur=sigma=0.8[sharp]", "[air][sharp]blend=all_mode=addition[sum0]",
+           f"[3:v]format=gbrap16le,{whole}:flags=bicubic[air]", "[1:v]format=gbrap16le,split[both][low]",
+           f"[both]crop={WIDE}:{HIGH}:0:0,gblur=sigma=0.8{larger}[sharp]", "[air][sharp]blend=all_mode=addition[sum0]",
            f"[low]crop={WIDE // 2}:{HIGH // 2}:0:{HIGH},split={len(glow)}" + "".join(f"[s{n}]" for n in range(len(glow)))]
-    for n, (soft, small, much) in enumerate(glow):
-        out += [f"[s{n}]scale={WIDE // small}:{HIGH // small}:flags=area,gblur=sigma={soft},scale={WIDE}:{HIGH}:flags=bicubic[g{n}]",
-                f"[sum{n}][g{n}]blend=all_mode=addition:all_opacity={much}[sum{n + 1}]"]
+    for n, (soft, small, strong) in enumerate(glow):
+        out += [f"[s{n}]scale={WIDE // small}:{HIGH // small}:flags=area,gblur=sigma={soft},{whole}:flags=bicubic[g{n}]",
+                f"[sum{n}][g{n}]blend=all_mode=addition:all_opacity={strong}[sum{n + 1}]"]
     # whatever shines covers what is behind it, or a green light in front of an orange sky would be yellow
     out += [f"[sum{len(glow)}]split[over][as]", "[as]shuffleplanes=3:3:3:3,format=gbrp16le,negate[keep]", "[over]format=gbrp16le[shine]",
             "[lit][keep]blend=all_mode=multiply[behind]", "[behind][shine]blend=all_mode=addition,format=gbrp[v0]"]
@@ -398,12 +457,49 @@ def graph(plan, prints=(), finish="format=yuv420p"):
             flat = ":".join(f"{c}='{a}+({b}-{a})*clip((val-{middle})*{steep}+128,0,255)/255'"
                             for c, a, b in zip("rgb", ink, papers[k % len(papers)]))
             out += [f"[v{n}]split[a{n}][b{n}]", f"[b{n}]format=gray,format=gbrp,gblur=sigma=1.5,lutrgb={flat}[flat{n}]",
-                    f"[l{n}]trim=start_frame={n}:end_frame={n + 1},setpts=0,format=rgba[lines{n}]", f"[flat{n}][lines{n}]overlay=format=gbrp[hit{n}]",
+                    f"[l{n}]trim=start_frame={n}:end_frame={n + 1},setpts=0,format=rgba{larger}[lines{n}]",
+                    f"[flat{n}][lines{n}]overlay=format=gbrp[hit{n}]",
                     f"[a{n}][hit{n}]overlay=format=gbrp:enable='eq(n,{first + k})'[v{n + 1}]"]
             n += 1
     if n:
         out.append(f"[4:v]split={n}" + "".join(f"[l{k}]" for k in range(n)))
     return ";".join(out + [f"[v{n}]{jolts(plan)}{finish}[v]"])
+
+
+def large(picture):
+    """How large a picture or a take is with its light on: as it is, but never smaller than the finished film."""
+    wide, high = view.picture_size(picture)
+    return (wide // 2 * 2, high // 2 * 2) if high > HIGH else (WIDE, HIGH)
+
+
+def over(source, plan, frames, finish, out, *more):
+    """Lay these frames of light over a take, or over a picture, and save it. `finish` are its last filters, and `more` is how it is saved."""
+    count, out = len(frames), Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:  # two who make it at once don't meet in one half-written file
+        light, air, lines = (Path(tmp) / name for name in ("light", "air", "lines"))
+        with open(light, "wb") as a, open(air, "wb") as b:
+            for frame in frames:
+                for file, data in zip((a, b), frame.shone()):
+                    file.write(data)
+        lines.write_bytes(b"".join(bytes(rushing(one, k).data) for one, _, many in hits(plan) for k in range(many)))
+        prints = [printed(source, min(count - 1, first), frames[min(count - 1, first)]) for _, first, _ in hits(plan)]
+        raw, small, made = ("-f", "rawvideo", "-framerate", str(FPS), "-s"), "{}x{}".format(*CELLS), Path(tmp) / f"lit{out.suffix}"
+        command = ["ffmpeg", "-v", "error", "-y", "-i", str(source), *raw, f"{WIDE}x{HIGH * 3 // 2}", "-pix_fmt", "rgba", "-i", "-",
+                   *raw, small, "-pix_fmt", "rgb48le", "-i", str(light), *raw, small, "-pix_fmt", "rgba64le", "-i", str(air),
+                   *([*raw, f"{WIDE}x{HIGH}", "-pix_fmt", "rgba", "-i", str(lines)] if hits(plan) else []),
+                   "-filter_complex", graph(plan, prints, finish, large(source)), "-map", "[v]", "-frames:v", str(count), *more, str(made)]
+        run = subprocess.Popen(command, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            for frame in frames:
+                run.stdin.write(frame.drawn())
+        except BrokenPipeError:
+            pass  # ffmpeg says below why it stopped
+        said = run.communicate()[1].decode()
+        if run.returncode or not made.is_file():
+            raise Refused(f"the effects can't be drawn over {Path(source).name}: {said[-600:].strip()}")
+        os.replace(made, out)
+    return out
 
 
 def laid(take, plan, out):
@@ -412,33 +508,18 @@ def laid(take, plan, out):
     wrong = problems(plan, long)
     if wrong:
         raise Refused("; ".join(wrong))
-    count = round(long * FPS)
-    with tempfile.TemporaryDirectory() as tmp:
-        light, air, lines = (Path(tmp) / name for name in ("light", "air", "lines"))
-        frames = [drawn(plan, n) for n in range(count)]
-        with open(light, "wb") as a, open(air, "wb") as b:
-            for frame in frames:
-                for file, data in zip((a, b), frame.shone()):
-                    file.write(data)
-        lines.write_bytes(b"".join(rushing(one, k) for one, _, many in hits(plan) for k in range(many)))
-        prints = [printed(take, min(count - 1, first), frames[min(count - 1, first)]) for _, first, _ in hits(plan)]
-        raw = ("-f", "rawvideo", "-framerate", str(FPS), "-s")
-        small = "{}x{}".format(*CELLS)
-        command = ["ffmpeg", "-v", "error", "-y", "-i", str(take), *raw, f"{WIDE}x{HIGH * 3 // 2}", "-pix_fmt", "rgba", "-i", "-",
-                   *raw, small, "-pix_fmt", "rgb48le", "-i", str(light), *raw, small, "-pix_fmt", "rgba64le", "-i", str(air),
-                   *([*raw, f"{WIDE}x{HIGH}", "-pix_fmt", "rgba", "-i", str(lines)] if hits(plan) else []),
-                   "-filter_complex", graph(plan, prints, back(take)), "-map", "[v]", "-map", "0:a?", "-c:a", "copy", "-frames:v", str(count),
-                   "-c:v", "libx264", "-crf", "14", "-preset", "medium", "-movflags", "+faststart", str(out)]
-        run = subprocess.Popen(command, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-        try:
-            for frame in frames:
-                run.stdin.write(frame.drawn())
-        except BrokenPipeError:
-            pass  # ffmpeg says below why it stopped
-        said = run.communicate()[1].decode()
-        if run.returncode:
-            raise Refused(f"the effects can't be drawn over {Path(take).name}: {said[-600:].strip()}")
-    return Path(out)
+    plan = named(plan)
+    return over(take, plan, [drawn(plan, n) for n in range(round(long * FPS))], back(take), out, "-map", "0:a?", "-c:a", "copy",
+                "-c:v", "libx264", "-crf", "14", "-preset", "medium", "-movflags", "+faststart")
+
+
+def still(picture, plan, out, t=1):
+    """Draw the light of a moment over a picture, whatever it is then. Returns the path of the new one."""
+    wrong = problems(plan, t + 1)
+    if wrong:
+        raise Refused("; ".join(wrong))
+    plan = named(plan)
+    return over(picture, plan, [drawn(plan, round(t * FPS))], "format=yuvj444p", out, "-update", "1", "-q:v", "2")
 
 
 def main(argv):

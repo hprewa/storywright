@@ -18,6 +18,11 @@
 - "contact" names the pairs that touch in this beat: a grab, a bite, a blow. Each is a person, a point of their pose
   ("giant.fist", from layout.json) or an effect of this beat ("the shield").
 - "state" is whatever must not change by itself: a door, dust in the air, damage.
+- "filmed" is the beat once more, as the camera films it, for a beat with light in it that isn't there when it is filmed. A beam or a glow in
+  front of everyone, a flash and an impact are drawn over the take by the edit (tools/light.py), for nothing, so no still and no take is asked
+  for them: "what": "Green fire pours out of its mouth.", "filmed": "Its mouth opens wide." Say in it what is seen, never what is missing: whatever
+  is named gets painted. The light itself is an effect of the beat (tools/layout.py says how to write one). One that has to be in the picture,
+  because it shines through a skin or somebody walks in front of it, says so: "painted": "it shines through his fingers".
 - "hear" is what we hear from this beat on: a line, the music, the key sounds. tools/hear.py says how, and checks it.
 
 A shot says which beats it runs from and to, and through which camera: "beats": ["b1", "b2"], "camera": "main".
@@ -79,6 +84,10 @@ import re
 import statistics
 
 COVERS = "transition", "gap"
+STRIKES, SHINES = ("flash", "impact"), ("beam", "glow")  # the shapes of light that the edit draws: what is over in a moment, and what burns for a while
+INK = 2  # frames that an impact lasts, if it doesn't say
+# words that ask a painter or a video model for light, whatever the plan calls it
+LIGHTS = re.compile(r"\b(beams?|lasers?|lightning|flash(?:es)?|sparks?|bolts? of light|bursts? of light|rays? of light)\b", re.I)
 HEARD = 0.35  # seconds: how far from a contact its sound may be
 MANY, LONG = 8, 2  # from so many shots on, one of them lasts so many times as long as the middle one
 THUMBNAIL = "thumbnail"  # what its picture is called, among those of the shots
@@ -176,9 +185,17 @@ def about(shot, which):
     return shot.get("about", {}).get(which) or next(iter(shot.get("cast", [])), None)
 
 
-def says(shot, which, beat):
-    """One picture of a shot in words: the beat's own, or the shot's, if it "shows" only a part of that beat."""
-    return (shot.get("shows", {}).get(which) or beat["what"]).strip()
+def says(shot, which, beat, filmed=False):
+    """One picture of a shot in words: the beat's own, or the shot's, if it "shows" only a part of that beat. As people see it in the film, or as
+    it is `filmed`, without the light that the edit draws."""
+    return (shot.get("shows", {}).get(which) or filmed and beat.get("filmed") or beat["what"]).strip()
+
+
+def lights(beat, only=(*STRIKES, *SHINES)):
+    """The effects of a beat that the edit draws over the take: every flash and impact, and the beams and glows in front of everyone, if the beat
+    says in "filmed" what the camera sees without them. Where it doesn't, as in an episode made before there was this rule, they are painted."""
+    return [e for e in beat.get("effects", []) if e.get("shape") in only and (
+        e["shape"] in STRIKES or beat.get("filmed") and not e.get("behind") and not e.get("painted"))]
 
 
 def look(shot):
@@ -187,16 +204,23 @@ def look(shot):
     return grade.get("look") if isinstance(grade, dict) else None
 
 
-def picture(shot, which, beat, end):
-    """One picture of a shot, at its start (0) or its end (-1)."""
+def picture(shot, which, beat, end, lit=()):
+    """One picture of a shot, at its start (0) or its end (-1). `lit` are the beats over which the edit draws light."""
     put_on = look(shot) if end else None
-    return {"shot": shot["id"], "which": which, "beat": beat, "camera": camera(shot, end), "same": None,
-            "poses": poses(shot, end), "dark": list(shot.get("dark", [])), "look": put_on, "filmed": camera(shot, 0) if put_on else None}
+    return {"shot": shot["id"], "which": which, "beat": beat, "camera": camera(shot, end), "same": None, "poses": poses(shot, end),
+            "dark": list(shot.get("dark", [])), "look": put_on, "filmed": camera(shot, 0) if put_on else None, "lit": beat in lit, "bare": False}
+
+
+def lit(plan):
+    """The beats whose pictures the edit draws light over, by id."""
+    return {b["id"] for b in plan.get("beats", []) if lights(b, SHINES)}
 
 
 def as_filmed(frame):
-    """A picture as it is painted and filmed: in the light that its shot starts in, if the edit turns that light."""
-    return {**frame, "camera": frame["filmed"], "look": None} if frame["look"] else frame
+    """A picture as it is painted and filmed: in the light that its shot starts in, if the edit turns that light, and `bare` of the light that the
+    edit draws."""
+    out = {**frame, "camera": frame["filmed"], "look": None} if frame["look"] else frame
+    return {**out, "lit": False, "bare": True} if frame["lit"] else out
 
 
 def frames(plan, middle=False, filmed=False):
@@ -204,13 +228,13 @@ def frames(plan, middle=False, filmed=False):
     it repeats, if the shot goes straight on from the last one through the same camera. With `middle`, the moments on the
     way too, seen as at the nearer end: a layout draws them for nothing, and nobody pays for a still of them. They are as the
     film shows them, or as they are `filmed`."""
-    out, last = [], None
+    out, last, shining = [], None, lit(plan)
     for shot in plan["shots"]:
         named = shot.get("beats")
         if not named:
             last = None
             continue
-        start = picture(shot, "start", named[0], 0)
+        start = picture(shot, "start", named[0], 0, shining)
         alike = ("beat", "camera") if shot.get("continuous") else ("beat", "camera", "poses", "dark", "look")
         if last and not any(shot.get(k) for k in COVERS) and all(last[k] == start[k] for k in alike):
             start["same"] = last["same"] or (last["shot"], last["which"])
@@ -218,8 +242,8 @@ def frames(plan, middle=False, filmed=False):
         last = None
         if not shot.get("no_end"):
             for n, beat in enumerate(named[1:-1] if middle else [], 1):
-                out.append(picture(shot, on_the_way(n), beat, 0 if 2 * n < len(named) - 1 else -1))
-            last = picture(shot, "end", named[-1], -1)
+                out.append(picture(shot, on_the_way(n), beat, 0 if 2 * n < len(named) - 1 else -1, shining))
+            last = picture(shot, "end", named[-1], -1, shining)
             out.append(last)
     return [as_filmed(f) for f in out] if filmed else out
 
@@ -242,7 +266,10 @@ def poster(plan):
 def stills(plan, middle=False, filmed=False):
     """Every picture that is made: those of the film, and the thumbnail, if it is a still of its own."""
     own = poster(plan)
-    return frames(plan, middle, filmed) + ([picture(own, "start", own["beats"][0], 0)] if own else [])
+    if not own:
+        return frames(plan, middle, filmed)
+    mine = picture(own, "start", own["beats"][0], 0, lit(plan))
+    return [*frames(plan, middle, filmed), as_filmed(mine) if filmed else mine]
 
 
 def shot_of(plan, sid):
@@ -460,6 +487,79 @@ def rhythm(plan):
             out.append(f"{mine[n][0]}: three pieces in a row last {', '.join(f'{round(long, 2):g}' for long in lengths[n:n + 3])} s, from "
                        f"{mine[n][1]:.1f} s on: an even beat. Make one of them much shorter or longer")
     return out
+
+
+def strikes(plan, shot):
+    """[(effect, moment)]: the flashes and impacts that are seen in a shot, and at which moment of what happens in it. Each belongs to the first shot
+    that gets to its beat, and an impact is over when that shot is: if its beat is the last one, it takes the last frames. A flash comes after
+    the impact, if the beat has both, and goes on in the next shot, which it reaches from before its start: there its moment is below 0."""
+    by_id, out, first = {b["id"]: b for b in plan["beats"]}, [], {}
+    order = plan["shots"]
+    for one in order:
+        for n, bid in enumerate(one.get("beats", [])):
+            first.setdefault(bid, (one, n))
+    at = next(n for n, one in enumerate(order) if one["id"] == shot["id"])
+    for n, bid in enumerate(shot["beats"]):
+        found, (one, k) = lights(by_id[bid], STRIKES), first[bid]
+        ink = max([e.get("frames", INK) / 24 for e in found if e["shape"] == "impact"], default=0)
+        hit = max(0, min(times(one)[k] if k else 0, action(one) - ink))
+        after = hit + ink
+        for e in found:
+            when = after if e["shape"] == "flash" else hit
+            if one["id"] == shot["id"] and k == n and when < action(shot) - 1e-6:
+                out.append((e, when))
+            elif at and n == 0 and one is order[at - 1] and k == len(one["beats"]) - 1 and e["shape"] == "flash" and not any(map(shot.get, COVERS)):
+                out.append((e, when - action(one)))
+    return out
+
+
+def noun(what):
+    """The word that an effect goes by: "beam" for "the green beam from its mouth"."""
+    words = re.split(r"\b(?:where|that|which|who|of|in|on|round|around|from|at|with|over|under|behind|between|inside|to|as)\b", what.lower())[0]
+    return (re.findall(r"[\w-]+", words) or [what.lower()])[-1]
+
+
+def sent(plan, shot):
+    """[(where it stands, the text)] for every text of a shot that a painter or a video model gets to read."""
+    by_id, out, named, own = {b["id"]: b for b in plan["beats"]}, [], shot["beats"], shot.get("shows", {})
+    for n, bid in enumerate(named):
+        beat, which = by_id[bid], "start" if n == 0 else "end" if n == len(named) - 1 else on_the_way(n)
+        where = f'{shot["id"]}\'s "shows"' if own.get(which) else f'{bid}\'s "{"filmed" if beat.get("filmed") else "what"}"'
+        out += [(where, says(shot, which, beat, filmed=True)), (f'{bid}\'s "light"', beat.get("light", ""))]
+        out += [(f'{bid}\'s "state"', f"{thing} {how}") for thing, how in beat.get("state", {}).items() if how != "none"]
+    out += [(f'{shot["id"]}\'s "{key}"', shot[key]) for key in ("still_prompt", "end_prompt", "video_prompt", "camera_move", "reacts_to")
+            if isinstance(shot.get(key), str)]
+    return out + [(f'what {who} does in {shot["id"]}', does(shot, who)) for who in shot.get("does", {})]
+
+
+def stray(plan, only=None):
+    """Light that would be painted or filmed although the edit draws it (tools/light.py), as lines of text: for the approval of the beats and of the
+    rough cut; or, for one shot, right before something of it is asked for. Whatever a text names gets into the picture."""
+    out, by_id = [], {b["id"]: b for b in plan["beats"]}
+    for beat in [] if only else plan["beats"]:
+        shine = [e["what"] for e in beat.get("effects", []) if e.get("shape") in SHINES and not e.get("behind") and not e.get("painted")]
+        if shine and not beat.get("filmed"):
+            out.append(f'{beat["id"]}: the edit draws {" and ".join(shine)} over the take, for nothing (tools/light.py), so say in "filmed" what the camera '
+                       'sees there without it; or say in its "painted" why it has to be in the picture')
+    for shot in filter(None, [*plan["shots"], poster(plan)]):
+        if not shot.get("beats") or only not in (None, shot["id"]):
+            continue
+        there = [by_id[b] for b in shot["beats"]]
+        drawn = {noun(e["what"]) for beat in there for e in lights(beat, SHINES)}
+        if only and not any(map(lights, there)):
+            continue  # an episode made before there was this rule, or a shot without any light
+        painted = {noun(e["what"]) for beat in there for e in beat.get("effects", []) if e not in lights(beat)}
+        for where, text in sent(plan, shot):
+            mine = drawn - {"light", "glow"} if where.endswith('"light"') else drawn  # that says how the place is lit
+            found = [m[0] for m in LIGHTS.finditer(text)] + re.findall(rf"\b(?:{'|'.join(map(re.escape, mine))})s?\b", text, re.I) * bool(mine)
+            found = list(dict.fromkeys(word for word in map(str.lower, found) if not {word, word.rstrip("s"), word.split()[-1]} & painted))
+            found = [word for word in found if not any(word != other and word in other for other in found)]
+            if found:
+                words = " and ".join(f"'{word}'" for word in found)
+                out.append(f"{where} says {words}, and whatever is named gets painted or filmed: " + (
+                    "the edit draws it, so say there only what is seen without it" if any({w, w.rstrip("s"), w.split()[-1]} & drawn for w in found) else
+                    "make it an effect of its beat, which the edit draws for nothing (tools/light.py), and say what is seen without it"))
+    return list(dict.fromkeys(out))
 
 
 def joins(plan):
