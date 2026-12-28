@@ -39,6 +39,9 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
 - [ ] S.5 The animatic: `tools/animatic.py`. Built and tested, and tried on a real episode's rough frames
 - [ ] S.6 Motion: the shots skill rewritten, takes filmed between two stills, `tools/scale.py` and `tools/takes.py`. Built and
       tested, and tried on the takes of the test that Harsh turned down; no staged take filmed yet
+- [ ] S.6b Light that is drawn in code over a take: beams, glows, flashes and impact frames (`tools/effects.py`). **A trial:** built and tested, and
+      tried on one shot of a finished fight (2026-12-28). No skill and no stage asks for it until Harsh has seen that shot and said yes. Then: the
+      shots skill has takes filmed without any light, the plan says which light a shot has, and the edit draws it
 - [ ] S.7 Edit and sound: `tools/cuts.py`, the flash, one bed under every cut. Built and tested, and tried on three real films. New: a
       look that turns the light of a shot (`tools/grade.py`, 2026-12-26), asked for in the review of the fourth layout pack
 - [ ] S.8 Failed checks are logged, and what keeps coming back is named: `tools/fingerprints.py`. Built and tested

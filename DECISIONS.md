@@ -358,3 +358,12 @@ Append-only, newest at the bottom.
   finished episode must not start to fail.
 - 2026-12-28: takes.json says where the pieces lie in the picked take, and where a closer one has its middle; the plan says how long they are. Why: a
   blow lands a few frames off, and a head is never quite where it was drawn, but the lengths were approved.
+- 2026-12-28: Beams, glows, flashes and impact frames can be drawn in code over a take, as a trial that nothing else uses yet. Why: Harsh asked to
+  see it on one shot of a fight before it becomes a rule. A model draws a light when and where it likes, and another one in every take.
+- 2026-12-28: A light that is drawn covers what is behind it, and isn't just added to it. Why: a green beam added to an orange sky is yellow.
+- 2026-12-28: While a beam burns, the rest of the picture gets darker, and what is near the beam takes on its colour. Why: against a bright sky no light
+  looks bright, and a light that shines on nothing looks pasted on.
+- 2026-12-28: The second frame of an impact has another paper, and isn't the first one with light and dark changed round. Why: a whole picture that
+  goes from dark to light and back is a flash more, and children watch.
+- 2026-12-28: More than three flashes in a second are refused. Why: that is the limit that the web's guidelines give for people whom flashes can
+  bring a fit on (WCAG 2.3.1).
