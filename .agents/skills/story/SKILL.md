@@ -52,6 +52,8 @@ in the show's repo under `episodes/NN-slug/`.
   tellings differ, say which one this follows.
 - **Everyone reacts to what is happening.** In a beat where someone is in danger, nobody smiles, stands idle or looks away. The
   check finds the smile (say `why`, if it is meant). For the rest, read every beat and ask what each of them is doing about it.
+- **In a fight, every beat says what the opponent does as well as the hero.** It advances when it is winning, strains when it is losing,
+  and reacts when it is hit. A boss that only stands and fires reads as a machine.
 - **Do it the way the real animal does,** or the real person. A heron grips its fish, lifts it, flicks it up and swallows it: four
   pictures. A beak that just shuts round someone looks fake.
 - **A move no model can do** (a somersault, a flip, a tumble, two who grapple) is either acted out by a person for the

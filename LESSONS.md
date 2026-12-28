@@ -17,6 +17,11 @@ Watch every cut at full speed, not just each shot on its own.
   twelve. Name it as the plan's `fight`, and `tools/episode.py check` finds the shots that leave it out.
 - **A move that carries across a cut keeps the same direction, speed and arc. If that doesn't work, make it one
   shot.** A leap filmed as two shots hung at the roof's edge, then came in from the side on the ground.
+- **In a fight, every beat says what the opponent does as well as the hero.** It advances when it is winning, strains when it is
+  losing, and reacts when it is hit. In one fight it reared up once and then stood and fired like a fixed cannon: a boss that only
+  stands and fires reads as a machine. (28 Dec)
+- **Don't show the same action twice from two sides.** He ran in with the camera behind him, and then ran in again, seen from inside.
+  Each take was right, and the cut made him do it twice. (28 Dec)
 - **Someone who is grabbed or swallowed is either fully hidden or fully visible, never half in.** But don't hide the bite in
   the cut: in the second test that looked as if he had vanished. Show it in a quick close-up of its own, which starts with him
   whole between the open jaws and ends with them shut.
@@ -197,12 +202,21 @@ From Harsh's fourth review of that layout (26 Dec), which approved all of it but
   like it. (26 Dec)
 - **Count the pictures you send along.** Google's docs say that Nano Banana 3 takes up to 14 in one request, and keeps up to 4
   characters and 10 things alike. A wide shot with five characters and their faces already came to 12. (26 Dec)
+- **Fix in code before repainting.** Before another try is paid for, try what is free: move, scale, crop, shade or recolour the part,
+  or paste it in from another still. Repaint only what code can't fix. A paid try also changes things that were right. Two episodes
+  of one show took 1.1 and 2.1 paid tries per kept still; `tools/stage.py show` counts them. (28 Dec)
 - **Name only what the picture shows.** Someone who has gone indoors, a door that isn't in the view, "no dust": each is a
   word that asks for the thing. Asked for a face that was out of the picture, the model moved the camera until it had one.
   (25 Dec)
 
 ## Shots (the video model)
 
+- **Every request names the camera's move, what it is a reaction to, and what everyone in the frame does.** Whoever isn't given
+  something to do stands there, and a camera without a reason drifts. (28 Dec)
+- **A hard turn of the camera melts the place, so hide it:** a bush that passes close to the lens, or a burst of light that fills the
+  picture. The new view is there when it clears. (28 Dec)
+- **"The camera stands still for three seconds, then glides", with who goes where,** kept everyone's size right and stopped people
+  from turning up twice. (28 Dec)
 - **Start every shot from an approved still** (Frames to Video). It is the strongest hold on faces.
 - **The model fills the time it is given.** Ask for the length the shot needs; a 2-second beat in
   an 8-second take gets padded with acting nobody asked for.
@@ -285,6 +299,11 @@ From Harsh's fourth review of that layout (26 Dec), which approved all of it but
 
 ## Working
 
+- **Keep the show's look.** An episode of a show that already exists uses the look in its bible and the sheets it has. If anything
+  points to another look (a prompt, a reference clip, a look test), stop before the first paid picture and ask plainly: the same
+  look or a new one? Show the look test beside a frame of the last episode, and say what a new look would redo and roughly what it
+  costs. A whole painted version of an episode was thrown away after $16.73 when this was missed. (28 Dec)
+- **Only a fault that breaks the story or the look gets a retake.** The rest go under "you may notice", and the person decides. (28 Dec)
 - **Two to four takes.** If a shot fails twice, rewrite the shot, not the prompt.
 - **Try at low resolution, finish at 1080p**, and only for shots that made the rough cut.
 - **Check every cut as well as every shot.** Two good shots of the same room jumped: a child lay on the bed
@@ -369,6 +388,8 @@ From Harsh's fourth review of that layout (26 Dec), which approved all of it but
 - **Tell a video model what to show, never what to leave out.** "No mark on his forehead" painted one there, and "the blue boy's skin is bare"
   turned his friend blue. (26 Dec)
 - **Look at the sharp version as if it were a new take.** Smoke became a snake, and eyes that shut for a moment stayed shut. Say what doubtful
-  things are, and when. (26 Dec)
+  things are, and when. (26 Dec) It can add marks, jewellery, fangs or another colour. The cure is free: enlarge the small take with an
+  upscaler that runs here, and put it back where the two disagree. (28 Dec)
 - **A clip can jump to its last still in the final frames.** Lay the last 17 frames side by side: a hero shrank by half in three of them. (26 Dec)
-- **Count the day's requests, not only the money.** The video model takes 40 a day, and the sharp versions need one each. (26 Dec)
+- **Count the day's requests, not only the money.** The video model takes 40 a day, and the sharp versions need one each. (26 Dec) It also
+  takes no more than 8 a minute, so send a batch in small groups. (28 Dec)

@@ -62,10 +62,20 @@ At every stage:
 6. Something approved has to change after all: `tools/stage.py back`, with the reason. The later approvals go with it.
 7. `tools/fingerprints.py SHOW_DIR` lists the checks that keep failing. Three times is a lesson, and a check a stage earlier.
 
+## Keep the show's look
+
+An episode of a show that already exists uses the look in `bible.md` and the sheets the show already has. If anything points to
+another look (a prompt, a reference clip, a look test), stop before the first paid picture and ask plainly: **the same look, or
+a new one?** Put the look test beside a frame of the last episode, and say what a new look would redo (sheets, places, stills) and
+roughly what that costs. A yes to a look test shown alone is no answer to this question.
+
 ## Rules
 
 - One stage at a time; never skip a gate, even when a stage looks fine.
 - On the hand route, say exactly what to run and what to send back, then wait for the files.
 - Say where the episode stands in one line whenever the person returns: the stage, what you
-  are waiting for, and the API spend so far against the budget.
+  are waiting for, and the API spend so far against the budget. Add the paid tries per kept still
+  (`stage.py show` prints them); well over one each means mending in code was skipped.
+- What you show for approval has two lists: what breaks the story or the look, which gets another try, and
+  "you may notice", which holds every other fault. Nothing on the second list is made again unless they ask.
 - Add what each stage teaches to `LESSONS.md` here, dated, so the next show starts wiser.
