@@ -3,7 +3,8 @@
     python3 tools/moves.py SHOW_DIR EPISODE_DIR     # exit 0 if every shot's moves are planned
 
 The beats and the layout say where everyone is at a beat. This works out what lies between two of them: everyone goes over the map from
-the one spot to the other, in metres, and changes their pose half-way, and the camera goes from its first view to its second.
+the one spot to the other, in metres, and changes their pose half-way, and the camera goes from its first view to its second. A blow is
+quick: whoever is in a beat with an impact, or a flash, changes their pose only just before it.
 tools/roughcut.py draws that, moment by moment. What a shot says of its moves is explained in tools/beats.py ("does", "reacts_to", ...).
 
 Checked, before the rough cut can be approved:
@@ -41,6 +42,7 @@ import view  # noqa: E402
 LOOKS, APART = 9, 0.5  # moments of a shot at which its picture is looked at; of a piece of one, a moment every so many seconds
 WHOLE, HEADROOM = (0, 0, 1), 0.1  # all of the picture that is filmed; in a closer piece, how far above its middle a face is, a share of its height
 ALIKE = 0.6  # two pieces show nearly the same, if they have more than this of what they show in common
+QUICK = 0.2  # seconds before a blow lands, or light flashes, at which the pose of its beat is there: later than half-way, if there is time
 LIPS = 0.2  # of the picture's height: we can see the mouth of whoever is at least as tall as this in it
 SAME = 1.2  # so many times as high, at the most, may one drawing of someone have their face as another of the same moment
 IDLE = re.compile(r"\W*(just |only )?(stand|wait|watch|look|sit|stay|listen)(e?s|ing)?"
@@ -94,6 +96,8 @@ class Way:
         self.lay, self.plan, self.shot, self.secs = lay, plan, shot, beats.action(shot)
         self.pieces, self.parts = beats.pieces(shot), {}
         self.beats, self.times = [by_id[b] for b in shot["beats"]], beats.times(shot)
+        self.turns = [max(0.5, 1 - QUICK / (b - a)) if beats.lights(beat, beats.STRIKES) else 0.5
+                      for a, b, beat in zip(self.times, self.times[1:], self.beats[1:])]
         self.places = [lay["places"][b["place"]] for b in self.beats]
         self.views = [view.camera(self.places[end], beats.camera(shot, end)) for end in (0, -1)]
         frames = beats.frames(plan, middle=True)
@@ -111,9 +115,9 @@ class Way:
         return n, min(1.0, max(0.0, (t - self.times[n]) / (self.times[n + 1] - self.times[n])))
 
     def nearest(self, t):
-        """Which of its beats the shot is nearest to at a moment."""
+        """Which of its beats the shot is nearest to at a moment. A blow is near only just before it lands."""
         n, share = self.step(t)
-        return n + (share >= 0.5)
+        return n + (share >= self.turns[n]) if self.turns else n
 
     def drawing(self, t):
         """The drawings it uses in place of the beat's own at a moment ({person: pose}). A shot that holds one beat changes them half-way."""
