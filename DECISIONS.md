@@ -122,3 +122,184 @@ Append-only, newest at the bottom.
   yesterday's price baked in, so refreshing a price looked like a fault.
 - 2026-12-25: The log records what a picture call really used, from the token counts in the reply, not the list price.
   Why: thinking and attached pictures are billed on top, and a budget that only counts the list price runs over.
+- 2026-12-25: A shot can have an exact last frame as well as its start still (`ends` in the picks of `takes.json`).
+  Why: it was the only thing that kept a costume as designed. Seven takes without one came back with jewellery on.
+- 2026-12-25: A still is fixed one change at a time (`images.py fix`), from any picture, a frame of a take included.
+  Why: a still made again from its prompt changes everything, also what was right.
+- 2026-12-25: A person's filmed move is a guide for the movement alone, and the clip stays out of the show's repo.
+  Why: it shows a real person, and nothing but the movement belongs in the film.
+- 2026-12-25: Sound effects are placed in the plan, by the second from their shot's cut, and the plan can say how the
+  music sits (`sounds`, `music_mix`). Why: a blow has to sound on the frame where it lands, also after the shots around
+  it change length; and music kept low for a narrator is too weak for a film without one.
+- 2026-12-25: The plan of a fight names its threat, and `tools/episode.py check` finds every shot that leaves it out
+  (`fight`; `threat_seen` when only its shadow or beam shows). Why: in a first fight test the monster was missing from
+  four shots of twelve. Each shot had passed on its own, and nobody noticed until Harsh watched it. Run on that plan, the
+  check names the same four. The other four story checks stay with whoever watches the cut: a plan can't show whether a
+  move goes on across it.
+- 2026-12-25: An episode is made in eight stages, stills first (beats, layout, keyframes, animatic, motion, edit, sound,
+  final), each with a gate, as Harsh asked in his change request CR-01 after a second fight test still looked made by a machine.
+  Why: every fault he found came from making a shot in one step, from words and a sheet. The same way of working had solved it
+  for game animation in Ludwright.
+- 2026-12-25: Approvals live in the show's production.json, with the person's own words and a seal: a short sum of what was
+  approved. images.py and shots.py refuse to run ahead of a gate, or on work that changed after it was approved. Why: a rule
+  that only a skill states can be forgotten; a tool that won't spend the money can't.
+- 2026-12-25: Places and sizes are worked out in metres and drawn as cut-outs pasted to scale, by a script, before anything is
+  painted. Why: it costs nothing, it can be checked, and it is what the image model copies. This is not 3D rendering, which
+  stays out of scope: the shapes are flat, and every picture in the film is still painted by the image model.
+- 2026-12-25: A closer view is a crop of the wide one where it can be. Why: then places and sizes hold by themselves. A view
+  from another side has to be painted first, and is checked by eye.
+- 2026-12-25: Sizes are measured by a key colour in cast.json, as CR-01 asks, and someone is only flagged when both their
+  height and their area are off by 15%. Why: a crouch changes the height and a turn changes the area, and neither is a mistake.
+- 2026-12-25: Someone who can't be measured is listed for the eye, on the page that Harsh approves. Why: a check that stays
+  silent about what it didn't look at says more than it knows.
+- 2026-12-25: The request for a still or a take is written by a tool from the approved layout and beats; a shot can only add to
+  it. Why: what was approved is then exactly what is asked for, on both routes.
+- 2026-12-25: A staged take is filmed two seconds longer than its shot, and its last second is never used. Why: that is where
+  a take slows down, and 10 cuts of 11 in the second test landed there.
+- 2026-12-25: The takes' own sound is switched off in a staged episode. Beds run under the whole film instead. Why: every take
+  brought another sound, and the level jumped at every other cut. An episode without stages keeps its takes' sound.
+- 2026-12-25: In a fight, the layout's check looks for the threat in the rough frames themselves, whatever the plan's
+  `threat_seen` says. Why: two shots of a real layout claimed a beam and feathers that weren't drawn, and Harsh had already
+  been sent the pack.
+- 2026-12-25: The request for a picture names only who and what its rough frame shows, and says what the coloured shapes in it
+  stand for. Why: a model paints whatever is named, also after "no", and it can't guess that a pale ball is a flash of light.
+- 2026-12-25: Every check logs what it finds, also when it is run on its own, and work that is still to do isn't logged. Why:
+  a take that failed and was thrown away never reaches a gate, and those are the failures to learn from.
+- 2026-12-25: Rule 12, the craft checks, the retell test's exact form and the reference profile are left as marked places.
+  Why: CR-01 builds on them, but they are in none of the repos here, and a made-up version would look like Harsh's.
+- 2026-12-26: Whoever stands in a dome or a shadow, and whatever is left of someone who burst, is judged by eye and not by the
+  tools; the checks name them. Why: colours prove nothing there. A check that calls right things wrong blocks the gate, and
+  soon nobody believes it.
+- 2026-12-26: The plan check refuses a smiling face in front of a fight's threat, unless the beat says why. Why: Harsh found it
+  in a finished film, and it came back in the next plan, where it costs nothing to find.
+- 2026-12-26: The plan check refuses an even beat: with eight shots or more, one of them has to last at least twice as long as the
+  middle one. Why: Harsh found a steady tick of cuts in two versions of one film, and a plan shows it before anything is drawn.
+- 2026-12-26: A camera that moves is two cameras on the map, one for the start of the shot and one for its end, and the request for
+  the take says how it goes from the one to the other. Why: then both ends are measured like any other picture, and nobody has to
+  describe the move.
+- 2026-12-26: A long shot names the moments on its way, and the layout draws them, but no still is made of them. Why: a clip is held
+  by its two ends; the middle is there for the eye, and in the words of the request.
+- 2026-12-26: The rough frames are lit from the place's own sun: a front in shade, a bright edge, shadows along the ground. The
+  request says the same in words. Why: Harsh saw figures lit from the front before a low sun, and they looked pasted on. A model
+  copies the light of what it is given.
+- 2026-12-26: Someone can be only a dark shape in a shot (`dark`). Their size is then judged by eye, and no face is asked for. Why: a
+  shape against the sun has no colour to measure, and no face to see.
+- 2026-12-26: Whether someone is in a picture goes by their outline, not by the box round it. Why: a monster was counted as there by
+  the empty corner under its wing.
+- 2026-12-26: The layout check compares how far off two people are when they seem to touch. Where someone's feet can be seen on the
+  ground it says nothing, since anyone can tell there. Why: a monster far out over a river seemed to nuzzle the hero on a roof.
+- 2026-12-26: A pose says where its picture has each thing that someone holds (`props`), and once one of a person's poses does, all of
+  them must. Why: the check used to compare the beats with each other, and the cut-out showed something else. A pose that is left out
+  by mistake would let the same fault through.
+- 2026-12-26: `thumbnail` in the plan names the still that will stand for the episode. Why: it is chosen while its picture can still be
+  made for the job, and the page to approve marks it.
+- 2026-12-26: A shot can say in words of its own what one of its pictures shows (`shows`), and the layout check refuses a picture
+  whose words name someone of whom it shows nothing. The layout lists what else the beats call people (`also`). Why: a beat is the
+  whole moment, and a close view of it has only a part. Words that somebody chose are better than a tool that cuts sentences out.
+- 2026-12-26: Those words are under the seal of the beats. Why: they are what a model is told in place of the beat's own, so a change
+  to them after the approval has to be approved too.
+- 2026-12-26: `tools/keyframes.py ... --rough` prints every request with the rough frames in place of the stills to come. Why: three
+  faults of a layout could only be seen there, and the requests used to be printed one by one, when each was about to be paid for.
+- 2026-12-26: The thumbnail can be a still of its own: a beat, a camera, a cast, poses and words, in none of the shots. It is drawn,
+  checked, asked for, counted in the budget and approved like any other still, and the first in its cast must show their face, at
+  least half as tall as the picture. Why: Harsh found the hero's back on it. A shot is made for the story, and that picture for
+  whoever has to choose the film.
+- 2026-12-26: A camera can have a sun of its own (`sun`). Why: with the true one, the monster could not have it behind its head in the
+  one picture that was meant for it. Films cheat it the same way, and the map still says where it really stands.
+- 2026-12-26: Looking into the light belongs to a camera (`against`), and then the place and everyone in it are dark. The check refuses a
+  dark person before a place that is lit as usual, unless they are far off, and such a camera without the sun or the dark in its
+  picture; a finished still is measured too. Why: one black figure in a sunny yard looked painted black.
+- 2026-12-26: Someone can be held by a point of another's pose (`held`), and is drawn there from every camera. Why: figures are flat
+  boards that face the camera, so one spot on the map can't be in a monster's jaws for two of them.
+- 2026-12-26: A shadow can have the shape of whoever casts it (`as`), and fall on named things only (`on`). Why: a soft dark patch makes
+  a picture darker, and nobody sees whose shadow it is.
+- 2026-12-26: In the rough frames the sun's light falls on everyone from above and from its own side, on their own colours, and fades; only a
+  dark shape has a thin edge all round. The requests ask for light that falls on everyone and never say "edge" there. Why: the even
+  line looked cut out, and a model copies what it is shown. The shadow at the feet is as flat as the camera sees the ground.
+- 2026-12-26: The request for a picture against the light says that the picture before it is in another light. Why: it said "the same light"
+  of a sunny one, and that would have lit the dark shapes from the front again.
+- 2026-12-26: In a take, whoever goes out of sight or comes into it, as the beats say, may look smaller on the way, and a speck of their
+  colour somewhere isn't them once they are gone. Why: behind a door frame they are half covered, and the check called that a jump in
+  size. A jump before they go is still found, and so is someone who shrinks to nothing with no word of it in the beats.
+- 2026-12-26: The takes that the tests make up were brought in line with the new light, and no limit of a check was touched. The shaking
+  camera starts half a second on, and a part that melts goes right across the body. Why: the good take had been cut where its camera
+  was nearly at rest, and a melted part that kept the light on its side still had something to see.
+- 2026-12-26: An upright cut from the middle of the film is measured, if the layout says that one will be made (`upright`): 9/16 of the
+  height wide, the same for every shot. In every picture it keeps nine tenths of what is seen of whoever the picture is about, or their face
+  if they are broader than the cut, and the place where two touch. In each shot of a fight it shows, at one end at least, both faces and
+  something of the threat. Why: Harsh cut the third layout upright, and the hero was gone from four places; the check found faults in
+  five more shots. One fixed cut is stricter than one that follows the action, but a Short can be cut from it without another look at every
+  shot.
+- 2026-12-26: A shot can say whom a picture is about, for either end (`about`), and otherwise that is the first in its cast. Why: the
+  camera may go from one person to another, and the check has to know who must be kept.
+- 2026-12-26: A camera can have a light of its own, in words (`light`), and the check refuses a cut inside one place where the light
+  changes, unless a transition covers it. Why: the sky jumped from orange to blue in the middle of one move. `gap` doesn't cover it: that
+  very cut had one.
+- 2026-12-26: Two cameras with the same framing and another light make the light turn in the shot. The requests say that it turns, and
+  that the camera stands still. Why: it needs nothing new, and both ends are drawn and approved like any other.
+- 2026-12-26: Someone right in front of the sun may be dark in a place that is lit as usual, with a third of their own light left. Why:
+  Harsh wanted the giant dark against the sky, and the hero's lit face before it. The older rule was made for a dark figure beside the sun.
+- 2026-12-26: The light round a dark shape ends above its feet, and every request asks that whoever stands on the ground stands firmly on
+  it. Why: a pale line under the feet made a giant float, and a model copies what it is shown.
+- 2026-12-26: A pose can be made of light (`shines`), and have a sheet of its own (`sheet`). Why: a monster that is set free is neither
+  shaded nor black, and its usual sheet would have made it both.
+- 2026-12-26: A flat thing on the map can hang in the air, for a shadow to fall on, and then it isn't drawn on the map from above. Why: a
+  painted roof reached further than the plain one, so the shadow ended in the middle of the thatch.
+- 2026-12-26: `still_refs` can be for one end of a shot only. Why: the picture of a grip would have gone with the start still too, where the
+  jaws are still open.
+- 2026-12-26: A request tells the state of a thing that has a place on the map, such as a door, only when the camera sees it there. Why:
+  "door shut", said of a close view with no house in it, asks for a door.
+- 2026-12-26: The beats and the layout can be approved with a picture left open (`stage.py approve ... --open=`), which is approved by
+  itself later. Until then neither it nor any other picture of its moment can be made, and only what no other picture uses may change.
+  The gate after the keyframes stays shut meanwhile. Why: Harsh said yes to 34 pictures of 35. Taking that for a no costs a whole new
+  pack, and taking it for a yes would have painted the wrong grip. The same moment waits too, since its picture is made from this one.
+- 2026-12-26: The light of a shot is turned in the edit (`grade`: a look, and from when to when), and the layout check refuses a shot that
+  has a take do it. This takes back "it needs nothing new" of the same day. Why: Harsh called it a risk to have a video model change the
+  light partway through a clip, and a look is the same in every take, starts on the frame it should, and can be changed afterwards for nothing.
+- 2026-12-26: Such a shot keeps its two cameras, one view in two lights. The layout and the board show its end as the film will; it is
+  painted, checked and filmed in the light of the first; and the next start still is made from that end with the look on it. Why: what is
+  approved is what will be seen, and what is measured is what was made.
+- 2026-12-26: A look is a `.cube` file. Why: every grading program writes and reads it, ffmpeg needs nothing new for it, and one table does
+  for the stills, the animatic and the film.
+- 2026-12-26: Approvals from before a look existed keep their seals: a look is part of a seal only where a shot has one. Why: a new feature
+  must not take back what was approved.
+- 2026-12-26: What a painter gets wrong about someone's clothes is kept with them in cast.json (`wears`), and every still request says it, the
+  feet only where they show. Why: the sheets that came back without jewellery all said "bare arms, bare wrists", and nobody should have to
+  remember that for thirty pictures.
+- 2026-12-26: A still request asks the painter to finish the rough frame, and says first what stays (the camera, the place, everyone's spot
+  and size) and then what changes (how they are painted). Why: asked to "paint it as one finished picture", the model moved the camera in
+  half as far again. Asked this way, it has kept every frame since.
+- 2026-12-26: Whoever stands dark before the sun goes into a request without their sheet and without their face. Why: a sheet is painted in
+  daylight, and the painter took the light along with the colours, twice. Their outline is in the rough frame, and dark it stays.
+- 2026-12-26: A shot can be marked `continuous`, with what hides its join. It then has no start still of its own: it goes on from the end still
+  before it. Why: long takes are made of several clips, since a clip that has to end on a set picture can't run past 10 s. `cuts.py` called a
+  join that nobody can see a stutter, and the even-beat check counted joins as cuts.
+- 2026-12-26: In a finished still, whoever's colour is wrong or proves nothing gets a second look: does their outline run exactly where the
+  layout has it, and nowhere else as well? Then size and place are right. Why: amber light, a blue glow and a gold dome made the colour check
+  call people too big, too small or misplaced in 6 of the first 32 stills, and all of them were right. An approval can't be recorded while
+  a check fails, so a check that cries wolf stops the work. In 24 pictures that were framed another way, the outlines cleared nobody.
+- 2026-12-26: Someone who is hidden only "shows" where their colour is solid. Why: the leaves of a tree had the colour of a girl's skirt. Of a
+  real person at least a third of the colour lies in patches that it fills, of those leaves a tenth.
+- 2026-12-26: The hue of a nearly grey colour counts for less. Why: amber light turned dark violet feathers by 28 degrees and more, which is about
+  6 steps of 255 in any channel, and nobody sees that. Teal or brown feathers are still found, and strong colours are judged as before.
+- 2026-12-26: The keyframe board can be made while a picture still waits for its approval: its rough frame stands there, and says so. Why: the
+  finished ones can be looked at in the order of the film right away. The gate stays shut until every still is there; a still that is only
+  missing still stops the board.
+- 2026-12-26: At a `continuous` join no spare second is filmed, and both clips are used right up to the picture they share. Why: the second that
+  is filmed at both ends and thrown away would have made the film skip two seconds at a join that nobody should see. A clip is also told
+  nothing about someone in disguise: "by the end the python is out of the picture" was in the words for a shot of a hill.
+- 2026-12-26: `shots.py fix` takes `--final`: a rehearsal is made again at the final resolution. Why: a second take from the same words is another
+  take, with other mistakes. Asked to show the same video in high definition, the model kept its movement, and a rehearsal costs a third.
+- 2026-12-26: `called` in cast.json is what a video model hears instead of someone's name. Why: at the name of a god it put on the jewellery of a
+  thousand paintings, whatever the still showed. "The small blue boy" wears what the still shows.
+- 2026-12-26: A picture under picks, `joins` is where a clip starts when the one before it isn't used up to its still. Why: some takes were right until
+  the last few frames and then jumped to the still. Cut before the jump, the next clip has to go on from there.
+- 2026-12-28: A shot where nobody has a colour of their own passes the size and colour checks, and every check of its takes says "by eye: nobody
+  in it can be measured", also when cast.json gives the reason. Why: the check stopped with an error, and that stopped the motion gate for the
+  whole episode. A failure would have shut the gate for good over something no tool can judge; a silent pass would have looked like "all is well".
+- 2026-12-28: `cuts.py` counts a cut only where one frame changes far more of the outlines than the frames on either side of it. Why: a bush that
+  swept past the lens, and two beams that flickered, were called more than 50 cuts in one film, and no edit can be approved while a check fails.
+  There a real cut changed at least 50 times as much as its neighbours, a sweep or a flicker at most 1.5 times. In the rough cut one flicker
+  reached 3.5. The line is at 2.5, so that a real cut in the middle of a fast move is still found: a rare flicker may still be named.
+- 2026-12-28: A `continuous` join that lies in the dark or in a flash is no fault, and a shot made of two takes that meet in a flash says so in
+  `joined`. A straight cut to black, before a title, is a cut like any other. Why: the check called all three faults.

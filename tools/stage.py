@@ -1,0 +1,345 @@
+"""Keep an episode's stages in order: each one ends at a gate, and nothing moves on without the person's approval.
+
+    python3 tools/stage.py show SHOW_DIR EPISODE_DIR                          # what is approved, and what comes next
+    python3 tools/stage.py start SHOW_DIR EPISODE_DIR                         # from now on it is made in stages
+    python3 tools/stage.py check SHOW_DIR EPISODE_DIR [FILE]                  # the automatic checks of the stage it is at
+    python3 tools/stage.py approve SHOW_DIR EPISODE_DIR STAGE "Their words." [FILE] [--open=PICTURE,...]
+    python3 tools/stage.py approve SHOW_DIR EPISODE_DIR PICTURE "Their words."  # one that was left open, now that it is right
+    python3 tools/stage.py back SHOW_DIR EPISODE_DIR STAGE "Why."             # take a stage, and all after it, back
+
+The stages, in order: beats, layout, keyframes, animatic, motion, edit, sound, final. SPEC.md ("Stages") says what
+each one makes. The animatic, the edit, the sound and the final review are judged by watching a file, so those take
+its path. production.json holds where each episode is, and every approval with its date and the person's own words:
+
+    "stage": {"episodes/01-name": {"at": "layout", "approved": {
+        "beats": {"on": "2026-01-05", "said": "The beats are fine.", "seal": "3f2a9c01d4e7"}}}}
+
+A stage is approved only when its automatic checks pass, and only with the person's words: never write any they didn't
+say. The seal is a short sum of what was approved. If that changes afterwards the approval no longer holds, and
+images.py and shots.py refuse to make the next thing until it is given again. They also refuse anything that runs ahead
+of its gate: a still before the layout is approved, a take before the animatic is. Sheets can always be made. An
+episode made before there were stages has no entry, and works as it did.
+
+`show` also says how many paid tries each kept still took, whatever became of the others: a number that climbs means that
+things are repainted which could be mended for nothing.
+
+"Yes to everything but the end of s08" is an approval too: --open=s08_end (the name tools/keyframes.py gives a picture). The stills of
+all the others can then be made. The open one can't, nor any other picture of the same moment, until it is approved by itself, in
+their words. Until then only what no other picture uses may change: its beat, its poses, its spots and its camera. Only the beats and
+the layout can be approved like that, because the stage after them is made picture by picture; the gate of the keyframes stays shut.
+
+Every failed check goes into the episode's log (tools/fingerprints.py).
+"""
+
+import datetime
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import beats  # noqa: E402
+import episode  # noqa: E402
+import images  # noqa: E402
+from images import Refused  # noqa: E402
+
+STAGES = "beats", "layout", "keyframes", "animatic", "motion", "edit", "sound", "final"
+WATCHED = "animatic", "edit", "sound", "final"  # judged by watching a file
+TIMING = "id", "seconds", "transition", "transition_seconds"
+PIECEMEAL = "beats", "layout"  # what comes after these is made picture by picture, so they can be approved with one left open
+HEARD = "id", "sounds", "ambience", "voice_at", "voice_volume", "music_volume", "narration"
+
+
+def name_of(show, ep):
+    """The episode's name in production.json: its folder, as seen from the show's."""
+    show, ep = Path(show).resolve(), Path(ep).resolve()
+    return ep.relative_to(show).as_posix() if ep.is_relative_to(show) else ep.name
+
+
+def where(show, ep):
+    """{"at": stage, "approved": {...}} for an episode made in stages, or None."""
+    return images.read(Path(show) / "production.json").get("stage", {}).get(name_of(show, ep))
+
+
+def write(show, ep, entry):
+    path = Path(show) / "production.json"
+    prod = images.read(path)
+    prod.setdefault("stage", {})[name_of(show, ep)] = entry
+    path.write_text(json.dumps(prod, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def sum_of(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12] if Path(path).is_file() else None
+
+
+def timing(show, shot):
+    """When a shot comes and goes, and how its light turns in the edit, if it does."""
+    look = beats.look(shot)
+    return [*(shot.get(k) for k in TIMING), *([shot["grade"], sum_of(Path(show) / look)] if look else [])]
+
+
+def name_in(frame):
+    import keyframes  # here, because it needs more than this file does
+    return keyframes.name_of(frame)
+
+
+def kept(plan, lay, frames):
+    """The layout with only the poses, spots and cameras that these pictures use."""
+    by_id, poses, spots, cameras = {b["id"]: b for b in plan["beats"]}, set(), set(), set()
+    for f in frames:
+        beat = by_id[f["beat"]]
+        cameras.add((beat["place"], f["camera"]))
+        for who, now in beat["who"].items():
+            poses.add((who, f["poses"].get(who) or now.get("pose", "stand")))
+            spots.add((beat["place"], now.get("at")))
+    people = {who: {**man, "poses": {p: v for p, v in man["poses"].items() if (who, p) in poses}} for who, man in lay["people"].items()}
+    places = {}
+    for name, place in lay["places"].items():
+        seen = {c for at, c in cameras if at == name}
+        for _ in place["cameras"]:  # and those that they are a part of
+            seen |= {place["cameras"][c].get("crop") for c in seen if c in place["cameras"]} - {None}
+        places[name] = {**place, "spots": {s: v for s, v in place["spots"].items() if (name, s) in spots},
+                        "cameras": {c: v for c, v in place["cameras"].items() if c in seen}}
+    return {**lay, "people": people, "places": places}
+
+
+def content(show, ep, stage, left=()):
+    """What an approval of a stage is an approval of, but for what belongs to the pictures `left` open alone."""
+    show, ep = Path(show), Path(ep)
+    plan, picks = episode.load(ep / "episode.json"), images.load_takes(ep).get("picks", {})
+    shots = plan["shots"]
+    own = [beats.poster(plan)] if beats.poster(plan) else []
+    every = beats.stills(plan, middle=True) if left else []
+    moments = {f["beat"] for f in every if name_in(f) in left}
+    if stage == "beats" and left:
+        return [[b for b in plan["beats"] if b["id"] not in moments], [[s["id"], s.get("beats"), s.get("gap")] for s in shots + own],
+                [[name_in(f), beats.shot_of(plan, f["shot"]).get("shows", {}).get(f["which"])] for f in every if f["beat"] not in moments]]
+    if stage == "beats":
+        return [plan.get("beats"), [[s["id"], s.get("beats"), s.get("gap"), *([s["shows"]] if s.get("shows") else [])] for s in shots + own]]
+    if stage == "layout":
+        lay = {k: v for k, v in images.read(ep / "layout.json").items() if k not in ("ask", "answers")}
+        faces = {who: c.get("expressions") for who, c in images.cast_of(show).items() if who in lay["people"]}
+        if left:
+            rest = [f for f in every if f["beat"] not in moments]
+            return [kept(plan, lay, rest), faces, [[name_in(f), f["camera"], f["poses"], f["dark"]] for f in rest]]
+        return [lay, faces, [[s["id"], s.get("camera"), s.get("poses"), *([s["dark"]] if s.get("dark") else [])] for s in shots + own]]
+    if stage == "keyframes":
+        files = {f"{f['shot']} {f['which']}": (images.keyframe({"picks": picks}, f), f["look"]) for f in beats.stills(plan)}
+        return {name: [file, sum_of(show / file) if file else None, *([sum_of(show / look)] if look else [])] for name, (file, look) in files.items()}
+    if stage == "animatic":
+        return [timing(show, s) for s in shots]
+    if stage == "motion":
+        return {sid: [file, sum_of(show / file)] for sid, file in picks.get("shots", {}).items()}
+    if stage == "edit":
+        return [[timing(show, s) for s in shots], picks.get("trims", {})]
+    heard = [[[s.get(k) for k in HEARD] for s in shots], plan.get("music_mix"), plan.get("beds"), picks.get("music"), picks.get("voices")]
+    return heard if stage == "sound" else [content(show, ep, "edit"), heard]
+
+
+def seal(show, ep, stage, left=()):
+    text = json.dumps(content(show, ep, stage, left), sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+def changed(show, ep, entry):
+    """The approved stages whose work is no longer what was approved."""
+    return [s for s, done in ((s, entry["approved"].get(s)) for s in STAGES) if done and seal(show, ep, s, done.get("open", ())) != done["seal"]]
+
+
+def still_open(show, ep):
+    """{picture: why it can't be made yet}: those left open when the rest was approved, and every other one of the same moment."""
+    approved = (where(show, ep) or {}).get("approved", {})
+    names = list(dict.fromkeys(n for s in PIECEMEAL for n in approved.get(s, {}).get("open", [])))
+    shown = {name_in(f): f["beat"] for f in beats.stills(episode.load(Path(ep) / "episode.json"))} if names else {}
+    like = {name: name if name in names else next((n for n in names if shown.get(n) == beat), None) for name, beat in shown.items()}
+    return {name: (f"{name} isn't approved yet" if name == n else f"{name} shows the same moment as {n}, which isn't approved yet")
+            + ": the rest was approved without it" for name, n in like.items() if n}
+
+
+def need(show, ep, stage, picture=None):
+    """Refused, unless every stage before this one is approved, and still is what was approved; and, for one `picture` of it, that one."""
+    entry, plan = where(show, ep), episode.load(Path(ep) / "episode.json")
+    if entry is None:
+        if "beats" in plan:
+            raise Refused("the plan has beats, so it is made in stages: begin with stage.py start")
+        return
+    before = STAGES[:STAGES.index(stage)]
+    waiting = next((s for s in before if s not in entry["approved"]), None)
+    if waiting:
+        raise Refused(f"the {stage} stage comes after {waiting}, which isn't approved yet")
+    moved = [s for s in changed(show, ep, entry) if s in before]
+    if moved:
+        raise Refused(f"the {moved[0]} changed after it was approved on {entry['approved'][moved[0]]['on']}: undo the "
+                      f"change, or take it back (stage.py back) and have it approved again")
+    if picture in still_open(show, ep):
+        raise Refused(still_open(show, ep)[picture])
+
+
+def checks(show, ep, stage, file=None):
+    """{check: [what is wrong, as lines of text]} for a stage; a check that found nothing has an empty list."""
+    import animatic  # here, because only this needs them, and some of them need this file
+    import assemble
+    import cuts
+    import layout
+    import scale
+    import takes
+    show, ep = Path(show), Path(ep)
+    plan = episode.load(ep / "episode.json")
+    if stage in WATCHED and not (file and Path(file).is_file()):
+        raise Refused(f"the {stage} is judged by watching it: give the file" + (f"; there is no {file}" if file else ""))
+    if stage == "beats":
+        return {"plan": episode.problems(plan) + ([] if "beats" in plan else ["the plan has no beats yet"])}
+    if stage == "layout":
+        lay, plan, cast = layout.opened(show, ep)
+        gone = [f"{f['shot']} {f['which']}: its rough frame isn't drawn yet (layout.py draw)" for f in layout.drawn(plan)
+                if not layout.picture(ep, f).is_file()]
+        return {"layout": layout.problems(show, lay, plan, cast) + list(dict.fromkeys(gone))}
+    if stage == "keyframes":
+        return {"scale": scale.stills(show, ep), "colour": takes.colours_of_stills(show, ep)}
+    if stage == "animatic":
+        return {"animatic": animatic.problems(show, ep, file)}
+    if stage == "motion":
+        return takes.picked(show, ep)
+    found = cuts.checks(file, plan)
+    if stage == "edit":
+        return {k: found[k] for k in ("cuts", "settle")}
+    like = next((show / f for f in images.load_takes(ep).get("picks", {}).get("shots", {}).values()), None)
+    cut = assemble.cutting_list(show, plan, images.load_takes(ep), images.cast_of(show), episode.languages(plan)[0], review=True)
+    whole = {"file": assemble.faults(file, cut, like)}
+    contacts = {"contact": beats.silent(plan)}
+    return {"jump": found["jump"], **contacts, **whole} if stage == "sound" else {**found, **contacts, **whole}
+
+
+def check(show, ep, stage, file=None):
+    """Run a stage's checks and log what failed. Returns the lines."""
+    import fingerprints
+    found = fingerprints.logged(ep, stage, checks(show, ep, stage, file), file)
+    return [line for lines in found.values() for line in lines]
+
+
+def begin(show, ep):
+    if where(show, ep):
+        raise Refused(f"{name_of(show, ep)} already has its stages")
+    write(show, ep, {"at": STAGES[0], "approved": {}})
+
+
+def ready(show, ep, entry, stages, said, file=None):
+    """Refused, unless there are the person's words, the checks of these stages pass, and what was approved before still holds."""
+    if not said.strip():
+        raise Refused("an approval needs the person's own words")
+    found = [line for s in stages for line in check(show, ep, s, file)]
+    if found:
+        raise Refused("the automatic checks come first: " + "; ".join(found))
+    moved = changed(show, ep, entry)
+    if moved:
+        raise Refused(f"the {moved[0]} changed after it was approved: undo the change, or take it back first")
+
+
+def approve(show, ep, what, said, file=None, today=None, leave=()):
+    """Record the person's approval of the stage the episode is at, but for the pictures they `leave` open, and move on to the next;
+    or of a picture that was left open."""
+    entry, today = where(show, ep), today or datetime.date.today().isoformat()
+    if entry is None:
+        raise Refused("this episode has no stages yet: begin with stage.py start")
+    if what not in STAGES:
+        waiting = [s for s in PIECEMEAL if what in entry["approved"].get(s, {}).get("open", [])]
+        if not waiting:
+            raise Refused(f"there is no open picture '{what}'")
+        ready(show, ep, entry, waiting, said)
+        for s in waiting:
+            done = entry["approved"][s]
+            rest = [n for n in done.pop("open") if n != what]
+            done.update({"open": rest} if rest else {}, seal=seal(show, ep, s, rest))
+            done.setdefault("then", []).append({"on": today, "of": what, "said": said.strip()})
+        write(show, ep, entry)
+        return
+    if what != entry["at"]:
+        raise Refused(f"it is at '{entry['at']}', so '{what}' can't be approved now")
+    if leave and what not in PIECEMEAL:
+        raise Refused(f"only the {' and the '.join(PIECEMEAL)} can be approved with a picture left open: what comes after the {what} needs them all")
+    unknown = [n for n in leave if n not in {name_in(f) for f in beats.stills(episode.load(Path(ep) / "episode.json"))}]
+    if unknown:
+        raise Refused(f"the plan has no picture '{unknown[0]}'")
+    if what not in PIECEMEAL and still_open(show, ep):
+        raise Refused(next(iter(still_open(show, ep).values())))
+    ready(show, ep, entry, [what], said, file)
+    entry["approved"][what] = {"on": today, "said": said.strip(), **({"open": list(leave)} if leave else {}), "seal": seal(show, ep, what, leave),
+                               **({"file": Path(file).name, "sum": sum_of(file)} if what in WATCHED else {})}
+    entry["at"] = (*STAGES, "done")[STAGES.index(what) + 1]
+    write(show, ep, entry)
+
+
+def back(show, ep, stage, why, today=None):
+    """Take back the approval of a stage and of all that came after it."""
+    entry = where(show, ep)
+    if entry is None or stage not in entry["approved"]:
+        raise Refused(f"'{stage}' isn't approved, so there is nothing to take back")
+    if not why.strip():
+        raise Refused("say why")
+    entry["approved"] = {s: entry["approved"][s] for s in STAGES[:STAGES.index(stage)]}
+    entry["at"] = stage
+    entry.setdefault("taken_back", []).append({"on": today or datetime.date.today().isoformat(), "stage": stage, "why": why.strip()})
+    write(show, ep, entry)
+
+
+def tries(ep):
+    """How many paid tries the stills took for each one that is picked, as a line to print; or none, if none was paid for."""
+    takes = images.load_takes(ep)
+    paid = sum(1 for c in takes["calls"] if c["step"] == "stills" and c.get("cost"))
+    kept = len({f for ends in ("stills", "ends") for f in takes.get("picks", {}).get(ends, {}).values()})
+    if not paid:
+        return []
+    return [f"  stills: {paid} paid tries" + (f" for {kept} kept, {paid / kept:.1f} each" if kept else ", none kept yet")]
+
+
+def told(show, ep):
+    """Where an episode is, as lines to print."""
+    entry = where(show, ep)
+    if entry is None:
+        return [f"{name_of(show, ep)}: made without stages"]
+    moved, out = changed(show, ep, entry), [name_of(show, ep)]
+    for s in STAGES:
+        done = entry["approved"].get(s)
+        out.append(f"  {s:10}" + (f"approved {done['on']}: \"{done['said']}\"" + (f" ({done['file']})" if "file" in done else "")
+                                  + "".join(f"; {t['of']} on {t['on']}: \"{t['said']}\"" for t in done.get("then", []))
+                                  + (f", but for {', '.join(done['open'])}" if done.get("open") else "")
+                                  + (", but it has changed since" if s in moved else "") if done
+                                  else "<- here" if s == entry["at"] else ""))
+    return [line.rstrip() for line in out + tries(ep)]
+
+
+def known(what, args):
+    """Is this a stage, or a picture that waits for its approval?"""
+    try:
+        return args[2] in STAGES or what == "approve" and args[2] in still_open(*args[:2])
+    except (OSError, ValueError, KeyError):
+        return False
+
+
+def main(argv):
+    leave = [n for a in argv if a.startswith("--open=") for n in a[7:].split(",") if n]
+    what, args = (argv[1:2] or [""])[0], [a for a in argv[2:] if not a.startswith("--open=")]
+    if len(args) not in {"show": (2,), "start": (2,), "check": (2, 3), "approve": (4, 5), "back": (4,)}.get(what, ()) or (
+            what in ("approve", "back") and not known(what, args)) or leave and what != "approve":
+        print("usage: stage.py show|start SHOW_DIR EPISODE_DIR\n       stage.py check SHOW_DIR EPISODE_DIR [FILE]\n"
+              '       stage.py approve SHOW_DIR EPISODE_DIR STAGE|PICTURE "Their words." [FILE] [--open=PICTURE,...]\n'
+              '       stage.py back SHOW_DIR EPISODE_DIR STAGE "Why."\n       stages: ' + ", ".join(STAGES))
+        return 2
+    try:
+        if what == "check":
+            entry = where(*args[:2])
+            if entry is None or entry["at"] not in STAGES:
+                raise Refused("there is no stage to check: " + (told(*args[:2])[0] if entry is None else "all are approved"))
+            found = check(*args[:2], entry["at"], *args[2:])
+            print("\n".join(found) or f"ok: the checks of the {entry['at']} stage pass; it needs the person's approval")
+            return 1 if found else 0
+        {"show": lambda *a: None, "start": begin, "approve": approve, "back": back}[what](*args, **({"leave": leave} if leave else {}))
+        print("\n".join(told(*args[:2])))
+    except (Refused, OSError, ValueError, KeyError) as e:
+        print(f"refused: {e}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

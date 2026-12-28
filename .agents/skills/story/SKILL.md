@@ -1,6 +1,6 @@
 ---
 name: story
-description: "Write one episode of a show, from an idea and a target length to a script (episode.md) and a checked plan (episode.json). Use when starting an episode, trailer or Short."
+description: "Write one episode of a show, from an idea and a target length to a script (episode.md) and a checked plan (episode.json) with every beat: who is where, facing what, holding what, showing which face. Use when starting an episode, trailer or Short."
 ---
 
 # Story
@@ -10,30 +10,54 @@ idea for this episode, and its target length.
 **Out:** `episode.md` (the script, for Harsh to read) and `episode.json` (the plan, for tools),
 in the show's repo under `episodes/NN-slug/`.
 **Checked by:** `python3 tools/episode.py check episodes/NN-slug/episode.json`.
-**Approved by:** Harsh, on the script.
+**Approved by:** Harsh, on the script and its beats: the first gate (`tools/stage.py`).
 
 ## Steps
 
 1. Write the story as 5 to 7 beats first: the hook, the problem, two or three turns, the end, and
    what pulls the viewer to the next episode (or the game).
-2. Break each beat into shots of 8 seconds or less. One idea per shot; cut on action.
-3. Write the narration last, to fit: at most 2.5 words a second, read slowly. Leave some shots
+2. Break each beat into shots of 8 seconds or less. One idea per shot; cut on action. **Vary their lengths:** cuts at an even beat
+   look machine-made. Let an arrival or a clash run for five seconds, and keep the blows short (the check finds an even beat). A
+   long shot can name the moments on its way (`"beats": ["b1", "b2", "b3"]`), and its camera can move (`"camera": ["wide",
+   "closer"]`). In a fight or a chase, keep to "Story across the cuts" in `LESSONS.md`, and name the `fight` in the plan (the header
+   of `tools/episode.py`), so that the check finds any shot the threat is missing from.
+3. **Write the beats down** (`beats` in the plan; the header of `tools/beats.py` says how). A beat is a moment a picture must
+   show. For each one: where everyone is, which way they face, their pose and the face they make, what they hold and where, who
+   is out of sight and where they went, who touches whom, the light, and the state of things (a door, dust, damage). Then say
+   for each shot which beat it starts and ends on. Write every beat's sentence so that it stands on its own, with names: it goes
+   into the requests, and a model doesn't know who "he" is. Where a close view has only a part of the beat in it, the shot says what
+   that picture shows (`shows`). A shot starts on the beat the last one ended on, unless something covers
+   the change. Read the beats alone, in order: the whole story has to be there.
+4. Write the narration last, to fit: at most 2.5 words a second, read slowly. Leave some shots
    silent; music and ambience carry them.
-4. Fill `episode.json`: for each shot its picture, cast, still prompt, video prompt and narration, and
+5. Fill `episode.json`: for each shot its picture, cast, beats, camera and narration, and
    how it comes in when that isn't a straight cut (`"transition"`; the header of `tools/episode.py`).
-   Titles and cards are `"made_in": "edit"`.
-5. If the episode goes out in more than one language, list them in `languages` (primary first)
+   Titles and cards are `"made_in": "edit"`. The prompts are written from the beats, later.
+6. If the episode goes out in more than one language, list them in `languages` (primary first)
    and write narration as a map of language to line. Write the primary language first;
    translate once the script is approved, so each line reads naturally and still fits its shot.
-6. Run the check and fix every line it prints. Then give Harsh the script.
+7. Name the picture that will stand for the episode where viewers choose it (`thumbnail`), so that it is made for the job. It
+   needs the hero's face, big, and what the hero is up against. If no shot shows both, make it a still of its own, with a camera
+   and poses of its own (the header of `tools/beats.py`).
+8. Run the check and fix every line it prints. Begin the stages (`tools/stage.py start`), give Harsh the script, and record the
+   answer with `tools/stage.py approve ... beats "Harsh's words"`.
 
 ## Rules
 
 - The first 5 seconds must hook: a strong picture or a question, never a slow title.
 - Keep to the show's bible. If a story needs something new (a character, a place), add it to the
-  bible first and say so to Harsh.
+  bible first and say so to Harsh. Where a brief and the bible differ, such as on who may die, settle it before the
+  beats go out, and ask about it by name.
 - Stories drawn from tradition or scripture stay respectful and close to the source; when
   tellings differ, say which one this follows.
+- **Everyone reacts to what is happening.** In a beat where someone is in danger, nobody smiles, stands idle or looks away. The
+  check finds the smile (say `why`, if it is meant). For the rest, read every beat and ask what each of them is doing about it.
+- **In a fight, every beat says what the opponent does as well as the hero.** It advances when it is winning, strains when it is losing,
+  and reacts when it is hit. A boss that only stands and fires reads as a machine.
+- **Do it the way the real animal does,** or the real person. A heron grips its fish, lifts it, flicks it up and swallows it: four
+  pictures. A beak that just shuts round someone looks fake.
+- **A move no model can do** (a somersault, a flip, a tumble, two who grapple) is either acted out by a person for the
+  model to copy (`move`), or split, so that a cut or a flash hides its middle (`split`). The check finds the words.
 - Say what each shot shows, plainly. The prompts describe pictures, not feelings ("he grins", not
   "he feels happy").
 - No one speaks on screen (no lip-sync). The narrator tells the story; a character's line is

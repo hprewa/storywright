@@ -1,6 +1,6 @@
 ---
 name: cast
-description: "Make and keep the reference sheets for a show's characters, so every shot draws them the same. Use before the first shot of a new character, or when a face drifts."
+description: "Make and keep the reference sheets for a show's characters: how they look, every face they will need, and every pose, so that every shot draws them the same. Use before the first shot of a new character, when a story needs a new face or pose, or when a face drifts."
 ---
 
 # Cast
@@ -30,6 +30,25 @@ model and save the result. Either way the sheet is approved before any shot uses
    and try again.
 4. Record it in `cast.json`: id, name, sheet (its Drive path or name), look, voice.
 
+## Every face and pose, before it is needed
+
+A model asked for an expression in words invents one: a menacing monster told to look surprised became a goofy cartoon bird.
+
+- **Expression sheets.** List every face the beats name (`face`), and draw each on a sheet made from the character's own: the
+  same head at the same angle, a few faces to a sheet, and nothing else changed. One person to a sheet: three children asked for
+  in one picture came back as twins. Say what must stay: a threat that is shocked is still a threat. Cut each face out to a
+  picture of its own, and name it under `expressions` in `cast.json`:
+  `{"shocked": "cast/faces/giant_shocked.jpg"}`. Harsh approves them with the layout.
+- **Poses.** One picture for each pose the beats name, on a plain background, whole, in the view the camera has.
+  `tools/layout.py cut` takes it off its sheet (skill `layout`). Two poses to a sheet came out well; eight didn't. Say where the
+  camera stands and what they hold: a view from behind needs a drawing of its own.
+- **A key colour,** so that tools can measure them: a colour nobody and nothing near them has (`key`; the header of
+  `tools/scale.py`). Try it with `tools/scale.py measure`, on a rough frame too: in the shade a colour is darker. If there is
+  none, say why in `unkeyed`; then they are checked by eye.
+- **What a painter gets wrong about their clothes** (`wears`): someone who looks like a famous figure is given their jewellery. Say what
+  is there, "bare arms and bare wrists", and every still is asked for it (the header of `tools/keyframes.py`).
+- **Marks:** the small things that make them who they are, such as red eyes (`marks`; the header of `tools/takes.py`).
+
 ## A second look
 
 To take a cast into another look (a game's 2D art into a 3D film look, say), leave the first entries alone
@@ -40,11 +59,15 @@ and add new ones:
 - One picture per entry. The four views come first. Close-ups of faces, or a pose with the wings spread, are
   a second entry that attaches the first one's picture.
 - Characters who are new to both looks attach a finished sheet in the new look, for its style and build.
-- A place that shots must match gets an entry too, with nobody in it and the light it has all episode.
+- A place that shots must match gets an entry too, with nobody in it and the light it has all episode. Another view of it is made
+  from a flat sketch, drawn from the map, and the painted wide view.
 - Check each sheet against its first-look source part by part before it is used.
 
 ## Rules
 
+- **Keep the show's look.** Look for every character, place and pose in the show's `cast.json` first, and use the sheets that are
+  there. A sheet in another look is made only after the person has said, in answer to a plain question, that they want a new
+  look (skill `director`, "Keep the show's look").
 - One sheet per character and look, made once and reused for every episode. Never redraw a character
   for one shot; change the shot instead.
 - A character shared with a game uses the game's own sheet as the style reference.

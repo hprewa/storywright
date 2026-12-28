@@ -17,9 +17,25 @@ shot and what is wrong. Rules (SPEC.md, Part 1):
 - the style line is set, and asks for no text and no dialogue: titles go in the edit, and
   every voice comes from the audio step, so no character speaks on screen (no lip-sync);
 - a shot can say how it comes in from the one before ("transition": "dissolve", "page" for a page
-  turn, or "dip" for down to black and up again; "transition_seconds" for how long, centred on the
-  cut); without one it is a straight cut. A shot's transitions take at most half of it;
-- a shot's "speaker" (who voices its line, off screen) is "narrator" or a cast member.
+  turn, "dip" for down to black and up again, or "flash" for up to white and back; "transition_seconds"
+  for how long, centred on the cut); without one it is a straight cut. Its transitions take at most half of a shot;
+- a shot's "speaker" (who voices its line, off screen) is "narrator" or a cast member;
+- "film_seconds", how long to film it, is at least the shot's length and at most one generation;
+  "video_refs" (whose sheets go with the start still) names cast the shot shows; and "move", an
+  action a person films for the shot to copy, says "who" makes it on screen and what to "do";
+- each of a shot's "sounds" (its effects) has a "file", when it starts ("at", in seconds from the cut;
+  it may ring on past the shot's end) and, if not as recorded, a "volume";
+- a shot's "grade" turns its light in the edit (tools/grade.py): a "look", which is a .cube file, and the times it comes in
+  "from" and "to", in seconds from the cut, both within the shot. Only a take of its own can have one;
+- "music_mix" (how the music sits) sets any of "volume", "fade_in" and "fade_out", each 0 or more;
+- "fight", for a plan with a fight or a chase, names its "threat" (a cast member) and its first and last
+  shot ("from", "to"). The threat is in the cast of every shot between them, or the shot's "threat_seen"
+  says what of it we see (its shadow, its beam); in the first shot it is there itself, before anyone reacts.
+  In a beat where it is there, nobody else has a smiling face, unless their "why" says that it is meant;
+- "thumbnail" names the picture that will stand for the episode where viewers choose: a shot's still ("s08"), or the
+  still of its end ("s08_end"). In an episode made in stages it can be a still of its own (tools/beats.py says how);
+- an episode made in stages has "beats", and they hold (tools/beats.py). Its shots need no prompts: stills and
+  takes are made from the beats, and a "video_prompt" only adds what happens on the way from one to the next.
 """
 
 import json
@@ -27,10 +43,14 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import beats  # noqa: E402
+
 DEFAULTS = {"max_shot_seconds": 8, "max_words_per_second": 2.5, "tolerance": 0.10}
 SHOT_ID = re.compile(r"^s\d{2,3}[a-z]?$")
 MADE_IN = {"video", "edit"}
-TRANSITIONS = {"dissolve": 0.5, "page": 0.83, "dip": 0.6}  # and how long each takes unless the shot says
+SMILE = re.compile(r"smil|grin|giggl|laugh|smirk|\bcheer|\bhappy|\bjoy|\bplayful", re.I)
+TRANSITIONS = {"dissolve": 0.5, "page": 0.83, "dip": 0.6, "flash": 0.25}  # and how long each takes unless the shot says
 
 
 def words(text):
@@ -89,6 +109,82 @@ def transition_problems(shots):
     return out
 
 
+def sound_problems(shot, secs):
+    """What is wrong with a shot's sound effects, as lines of text."""
+    out, sid = [], shot.get("id")
+    for s in shot.get("sounds", []):
+        name, at = s.get("file"), s.get("at")
+        if not name:
+            out.append(f"{sid}: a sound needs a 'file'")
+        elif not isinstance(at, (int, float)) or not 0 <= at < secs:
+            out.append(f"{sid}: the sound '{name}' must start from 0 to {secs:g} s")
+        elif s.get("volume", 1) < 0:
+            out.append(f"{sid}: the sound '{name}' has a volume below 0")
+    return out
+
+
+def grade_problems(shot, after, secs):
+    """What is wrong with how the edit turns a shot's light, as lines of text. `after` is the next shot, or None."""
+    sid, grade = shot.get("id"), shot.get("grade")
+    if grade is None:
+        return []
+    if not isinstance(grade, dict):
+        return [f"{sid}: its grade must be a 'look' with 'from' and 'to'"]
+    out, (start, end) = [f"{sid}: its grade has '{key}'; it takes look, from and to" for key in grade if key not in ("look", "from", "to")], (
+        grade.get(key) for key in ("from", "to"))
+    if not str(grade.get("look") or "").endswith(".cube"):
+        out.append(f"{sid}: the look of its grade must be a .cube file")
+    if not all(isinstance(at, (int, float)) for at in (start, end)) or not 0 <= start < end <= secs:
+        out.append(f"{sid}: its grade must run 'from' one moment 'to' a later one, within its {secs:g} s")
+    if shot.get("made_in", "video") != "video":
+        out.append(f"{sid}: a grade turns the light of a take, and this shot is made in the edit")
+    if shot.get("continues") or (after or {}).get("continues"):
+        out.append(f"{sid}: a grade needs a take of its own, and " + (
+            "this shot goes straight on from the one before" if shot.get("continues") else f"{after.get('id')} goes straight on from this one"))
+    return out
+
+
+def fought(plan):
+    """The ids of the shots of the plan's fight, from its first to its last; none without a fight."""
+    fight, ids = plan.get("fight"), [s.get("id") for s in plan["shots"]]
+    return ids[ids.index(fight["from"]):ids.index(fight["to"]) + 1] if fight else []
+
+
+def fight_problems(plan, cast):
+    """Shots of the fight that leave out who it is against, and people who smile at it, as lines of text."""
+    out, shots = [], plan["shots"]
+    for s in shots:
+        if "threat_seen" in s and not str(s["threat_seen"] or "").strip():
+            out.append(f"{s.get('id')}: threat_seen must say what of it we see")
+    if "fight" not in plan:
+        return out
+    fight, ids = plan["fight"], [s.get("id") for s in shots]
+    threat, first, last = (fight.get(k) for k in ("threat", "from", "to"))
+    if threat not in cast:
+        out.append(f"fight: '{threat}' is not in the cast")
+    out += [f"fight: there is no shot '{i}'" for i in (first, last) if i not in ids]
+    if threat not in cast or first not in ids or last not in ids:
+        return out
+    if ids.index(first) > ids.index(last):
+        return out + [f"fight: {first} comes after {last}"]
+    for s in shots:
+        if s["id"] not in fought(plan) or threat in s.get("cast", []):
+            continue
+        if s["id"] == first:
+            out.append(f"{first}: the fight starts here, so '{threat}' itself must be on screen, before anyone reacts to it")
+        elif "threat_seen" not in s:
+            out.append(f"{s['id']}: '{threat}' is the threat of the fight and isn't in the shot; add it to the cast, "
+                       "or say in threat_seen what of it we see (its shadow, its beam)")
+    used = {b for s in shots if s["id"] in fought(plan) for b in s.get("beats", [])}
+    for beat in plan.get("beats", []):
+        here = beat.get("who") or {}
+        if beat.get("id") in used and beats.seen(here.get(threat, {})):
+            out += [f"{beat['id']}: {who} has the face '{now['face']}' while {threat} is there: nobody smiles in danger. If it is meant, "
+                    'say so in "why"' for who, now in here.items()
+                    if who != threat and SMILE.search(str(now.get("face") or "")) and not now.get("why")]
+    return out
+
+
 def problems(plan):
     """Every reason `plan` (a parsed episode.json) is not ready, as lines of text."""
     out = []
@@ -109,6 +205,11 @@ def problems(plan):
         if "no dialogue" not in style.lower():
             out.append("the style line must ask for 'no dialogue' (voices come from the audio step; "
                        "no one speaks on screen)")
+    for key, value in plan.get("music_mix", {}).items():
+        if key not in ("volume", "fade_in", "fade_out"):
+            out.append(f"music_mix has '{key}'; it takes volume, fade_in and fade_out")
+        elif not isinstance(value, (int, float)) or value < 0:
+            out.append(f"music_mix: {key} must be 0 or more")
     cast = {c.get("id") for c in plan["cast"] if isinstance(c, dict)}
     for c in plan["cast"]:
         if not isinstance(c, dict) or not c.get("id") or not c.get("sheet"):
@@ -139,7 +240,7 @@ def problems(plan):
             if secs > rules["max_shot_seconds"]:
                 out.append(f"{sid}: {secs} s is longer than one generation "
                            f"({rules['max_shot_seconds']} s); split it into two shots")
-            for key in ("still_prompt", "video_prompt"):
+            for key in () if "beats" in plan else ("still_prompt", "video_prompt"):
                 if not (shot.get(key) or "").strip():
                     out.append(f"{sid}: needs a {key}")
         if not (shot.get("picture") or "").strip():
@@ -147,6 +248,14 @@ def problems(plan):
         for who in shot.get("cast", []):
             if who not in cast:
                 out.append(f"{sid}: '{who}' is not in the cast")
+        for who in shot.get("video_refs", []):
+            if who not in shot.get("cast", []):
+                out.append(f"{sid}: video_refs: '{who}' is not in the shot")
+        if not secs <= shot.get("film_seconds", secs) <= max(secs, rules["max_shot_seconds"]):
+            out.append(f"{sid}: film_seconds must be from {secs:g} to {rules['max_shot_seconds']:g}")
+        if "move" in shot and not all(str(shot["move"].get(k) or "").strip() for k in ("who", "do")):
+            out.append(f"{sid}: a move needs 'who' and 'do'")
+        out += sound_problems(shot, secs) + grade_problems(shot, shots[i + 1] if i + 1 < len(shots) else None, secs)
         speaker = shot.get("speaker", "narrator")
         if speaker != "narrator" and speaker not in cast:
             out.append(f"{sid}: speaker '{speaker}' must be 'narrator' or in the cast")
@@ -164,7 +273,11 @@ def problems(plan):
                 fits = int(rate(rules, lang) * secs)
                 tag = f" ({lang})" if len(langs) > 1 else ""
                 out.append(f"{sid}: {n} words of narration{tag} in {secs} s; at most {fits} fit")
-    out += transition_problems(shots)
+    out += transition_problems(shots) + fight_problems(plan, cast) + beats.problems(plan)
+    if isinstance(plan.get("thumbnail"), dict) and "beats" not in plan:
+        out.append("a thumbnail of its own is made from a beat, and the plan has none: name one of the shots' stills")
+    elif not isinstance(plan.get("thumbnail", {}), dict) and str(plan["thumbnail"]).removesuffix("_end") not in seen:
+        out.append(f"the thumbnail is '{plan['thumbnail']}', which is no picture of the plan")
     target = plan["target_seconds"]
     if isinstance(target, (int, float)) and target > 0 and shots:
         if abs(total - target) > rules["tolerance"] * target:

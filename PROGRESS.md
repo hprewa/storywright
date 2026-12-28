@@ -8,9 +8,40 @@
 - [x] 0.3 Repo created (private), CI green on main (2026-12-24)
 - [x] 0.4 Harsh approves Part 0 (2026-12-24)
 
+## Staged production (CR-01): stills first, then motion
+
+Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
+
+- [ ] S.1 The stages and their gates: `tools/stage.py`, and paid tools that refuse to run ahead of one. Built and tested
+- [ ] S.2 Beats in the plan, checked across every cut (`tools/beats.py`), and cuts that don't come at an even beat. Built and
+      tested
+- [ ] S.3 The layout: skill, `tools/layout.py`, the map, the lineup, the rough frames and the pack. Built and tested. Harsh
+      reviewed the first pack (2026-12-26); what the review needed is in: light from the place's own sun, cameras that move, long
+      shots with moments on the way, and checks for what seems to touch, what a pose holds and who is named. Harsh found order,
+      places and sizes right in the second pack (2026-12-26), and two pictures of a grip and the thumbnail not yet. What that needed
+      is in too: a thumbnail that is a still of its own, a sun per camera, whole pictures against the light, people held by a point of
+      a pose, shadows with a shape, and light that falls instead of a line round everyone. The third pack came back for the upright cut
+      and the ending (2026-12-26). In now: a check of the upright cut on the layout, the stills and the takes, every picture shown cut
+      that way, a light of its own for a camera, no jump of light at a cut, and poses with a sheet of their own. The fourth pack is
+      approved but for one picture (2026-12-26), and an approval can now say so (`--open`)
+- [ ] S.4 The keyframes: skill, `tools/keyframes.py`, the board. Built and tested. A real episode's stills are made (2026-12-26),
+      each as an edit of its rough frame, but for three that wait for the approval of one picture. What that needed is in too: requests
+      that say what stays before what changes, and a size check that looks at outlines where the light changes the colours
+- [ ] S.5 The animatic: `tools/animatic.py`. Built and tested, and tried on a real episode's rough frames
+- [ ] S.6 Motion: the shots skill rewritten, takes filmed between two stills, `tools/scale.py` and `tools/takes.py`. Built and
+      tested, and tried on the takes of the test that Harsh turned down; no staged take filmed yet
+- [ ] S.7 Edit and sound: `tools/cuts.py`, the flash, one bed under every cut. Built and tested, and tried on three real films. New: a
+      look that turns the light of a shot (`tools/grade.py`, 2026-12-26), asked for in the review of the fourth layout pack
+- [ ] S.8 Failed checks are logged, and what keeps coming back is named: `tools/fingerprints.py`. Built and tested
+- [ ] S.9 The craft checks (rule 12), the retell test and the reference profile: waiting for the file from Harsh
+- [ ] S.10 A first film made through all eight stages, approved by Harsh
+
 ## Part 1: story
 - [x] 1.1 Story skill used on a first episode of a real show (2026-12-24; script waits for approval)
 - [x] 1.2 Script approved by Harsh; plan passes the check (2026-12-24)
+- [ ] 1.3 The story across the cuts: the five checks from Harsh's review of a first fight test, in `LESSONS.md` and
+      the story and assemble skills, and one of them in `tools/episode.py check` (`fight`). Built and tested;
+      waiting for Harsh
 
 ## Part 2: cast
 - [x] 2.1 `cast.json` and a sheet per character the episode needs
@@ -20,8 +51,11 @@
 
 ## Part 3: shots
 - [x] 3.1 Start stills approved (2026-12-24)
-- [ ] 3.2 Intake tool: checks takes and makes a contact sheet
+- [ ] 3.2 Intake tool: checks takes (built for staged episodes: `tools/takes.py`) and makes a contact sheet (still to do)
 - [x] 3.3 Every shot has a picked take in `takes.json` (2026-12-24)
+- [ ] 3.4 Holding a character and a movement: an exact last frame, sheets and a person's filmed move go with a shot
+      (`tools/shots.py`), cards for the moves (`tools/cards.py --moves`), and one change at a time to a still or a take
+      (`fix`). Built and tested; waiting for Harsh
 
 ## Part 3b: audio
 - [x] 3b.1 `tools/narration.py`: timed script and captions per language (kickoff pack)
@@ -36,6 +70,7 @@
 - [ ] 4.1b 9:16 crop for Shorts, with captions
 - [x] 4.1c Softer cuts: dissolves, page turns and dips set in the plan, and scene sound that carries over
       every cut; a gap in it is now a fault, and so is a file phones can't play (2026-12-25)
+- [ ] 4.1d Sound effects on their frames, and how the music sits, set in the plan. Built and tested; waiting for Harsh
 - [x] 4.2 Length, loudness, black-frame and frozen-picture checks, each shown failing (2026-12-24)
 - [ ] 4.3 Episode and two Shorts approved (the first episode's cut is, 2026-12-25; it opens a game, so it has
       no Shorts)
