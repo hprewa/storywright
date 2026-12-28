@@ -114,8 +114,8 @@ Every model step runs one of two ways, and the files are the same either way:
   named as the cards say. No extra money; it costs the person's time.
 
 A show's `production.json` sets the route for each step (cast, stills, shots, narration, music),
-its budget per episode, and how many tries and takes to allow. `tools/budget.py` turns that and
-the episode plan into a cost per step: money for API steps, the number of generations to run
+its budget per episode (and another limit for a single episode, if it has one), and how many tries
+and takes to allow. `tools/budget.py` turns that and the episode plan into a cost per step: money for API steps, the number of generations to run
 for hand steps, and what each hand step would cost by API. Over budget, it lists the API steps
 most costly first, so it is plain which to move to the hand route. Prices live in `prices.json`,
 dated and sourced, and are refreshed before a budget decision rests on them.

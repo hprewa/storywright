@@ -14,6 +14,13 @@ language that is live. Exit 1 when the API spend is over the show's budget per e
 with the API steps listed most costly first, so it is clear which to move to the hand route.
 Prices are data in prices.json, dated: refresh them before relying on an estimate.
 
+An episode may have a limit of its own, higher or lower than the show's "budget_per_episode", by its folder in production.json:
+
+    "budgets": {"episodes/04-the-wolf": 20}
+
+Every tool that pays for something stops there. A limit for a folder that doesn't exist is refused, since a slip of the pen would leave the
+episode with the show's.
+
 An episode made in stages needs a start and an end still for each shot, less the ones that repeat the picture before
 them, and "tries_per_still" of each (production.json; 1.5 if it doesn't say). Its clips run a second longer than the shot
 at both ends. What has been spent so far is in the episode's takes.json, not here.
@@ -43,11 +50,23 @@ def live_languages(plan, launch=None):
     return list(dict.fromkeys(langs))
 
 
-def problems(prod, prices):
+def limit(prod, show, ep):
+    """What may be spent on an episode: its own limit, or else the show's budget per episode."""
+    import stage  # here, because it needs this file first
+    return prod.get("budgets", {}).get(stage.name_of(show, ep), prod["budget_per_episode"])
+
+
+def problems(prod, prices, show=None):
+    """What is wrong with production.json, as lines of text. With the show's folder, every episode that has a limit of its own is looked for."""
     out = []
     for key in ("budget_per_episode", "routes"):
         if key not in prod:
             out.append(f"production: missing '{key}'")
+    for ep, most in prod.get("budgets", {}).items():
+        if not isinstance(most, (int, float)) or isinstance(most, bool) or most < 0:
+            out.append(f"production: the limit for '{ep}' in 'budgets' must be a number, not {json.dumps(most)}")
+        if show is not None and not (Path(show) / ep / "episode.json").is_file():
+            out.append(f"production: 'budgets' has a limit for '{ep}', and there is no such episode")
     for step in STEPS:
         route = prod.get("routes", {}).get(step)
         if route not in ROUTES:
@@ -103,10 +122,11 @@ def estimate(prod, plan, prices, launch=None):
     return [(step, prod["routes"][step], cost, work) for step, cost, work in rows]
 
 
-def report(prod, plan, prices, launch=None):
+def report(prod, plan, prices, launch=None, most=None):
+    """(the estimate as lines to print, is it over the budget): the show's, or the most that this episode may cost."""
     rows = estimate(prod, plan, prices, launch)
     spend = sum(cost for _, route, cost, _ in rows if route == "api")
-    budget = prod["budget_per_episode"]
+    budget = prod["budget_per_episode"] if most is None else most
     lines = [f"{plan['show']} episode {plan['episode']}: {plan['title']} "
              f"(prices as of {prices['as_of']}, {prices['currency']})"]
     for step, route, cost, work in rows:
@@ -137,12 +157,13 @@ def main(argv):
     except (OSError, json.JSONDecodeError) as e:
         print(f"cannot read: {e}")
         return 1
-    found = problems(prod, prices) + episode.problems(plan)
+    show, ep = Path(argv[1]).parent, Path(argv[2]).parent
+    found = problems(prod, prices, show) + episode.problems(plan)
     if found:
         for line in found:
             print(line)
         return 1
-    lines, over = report(prod, plan, prices, launch)
+    lines, over = report(prod, plan, prices, launch, limit(prod, show, ep))
     print("\n".join(lines))
     return 1 if over else 0
 

@@ -35,6 +35,8 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
       Harsh (2026-12-28)
 - [ ] S.3e Fights that go to and fro, as real ones do: the beats say who is ahead, the approval of the beats asks that each side is, twice at
       least, and the page of the rough cut shows it, shot by shot. Built and tested (2026-12-28); waiting for Harsh
+- [ ] S.3f A limit of its own for an episode (`budgets` in production.json), at which every tool that pays for something stops. Built and tested
+      (2026-12-28); waiting for Harsh
 - [ ] S.4 The keyframes: skill, `tools/keyframes.py`, the board. Built and tested. A real episode's stills are made (2026-12-26),
       each as an edit of its rough frame, but for three that wait for the approval of one picture. What that needed is in too: requests
       that say what stays before what changes, and a size check that looks at outlines where the light changes the colours

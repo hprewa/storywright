@@ -61,13 +61,13 @@ def make(show, ep, go=False, prices=None, transport=shots.send):
     prices = prices or images.read(budget.PRICES)
     prod = images.read(show / "production.json")
     plan = episode.load(ep / "episode.json")
-    found = budget.problems(prod, prices) + episode.problems(plan)
+    found = budget.problems(prod, prices, show) + episode.problems(plan)
     if found:
         raise Refused("; ".join(found))
     if prod["routes"]["music"] != "api":
         raise Refused(f"the route for 'music' is '{prod['routes']['music']}', not 'api'")
     words = description(plan)
-    model, cost, limit = prices["music"]["model"], prices["music"]["per_request"], prod["budget_per_episode"]
+    model, cost, limit = prices["music"]["model"], prices["music"]["per_request"], budget.limit(prod, show, ep)
     takes = images.load_takes(ep)
     images.afford(takes, cost, limit)
     out = [f"music: {model}, ${cost:.2f}; ${images.spent(takes):.2f} of ${limit:.2f} spent so far", words]

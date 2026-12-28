@@ -114,7 +114,7 @@ def make(show, ep, ids, lang, voice=None, go=False, prices=None, transport=shots
     prices = prices or images.read(budget.PRICES)
     prod = images.read(show / "production.json")
     plan = episode.load(ep / "episode.json")
-    found = budget.problems(prod, prices) + episode.problems(plan)
+    found = budget.problems(prod, prices, show) + episode.problems(plan)
     if found:
         raise Refused("; ".join(found))
     if prod["routes"]["narration"] != "api":
@@ -131,7 +131,7 @@ def make(show, ep, ids, lang, voice=None, go=False, prices=None, transport=shots
     said = {k: v for k, v in plan.get("pronounce", {}).items() if k in text}
     if said:
         style += " Say the names as: " + "; ".join(f"{k} = {v}" for k, v in said.items()) + "."
-    sp, limit = prices["speech"], prod["budget_per_episode"]
+    sp, limit = prices["speech"], budget.limit(prod, show, ep)
     cost = max(LEAST, secs * sp["tokens_per_second"] * sp["per_million_audio_tokens"] / 1e6)
 
     def price(reply):
