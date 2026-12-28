@@ -239,6 +239,18 @@ class Takes(Case):
         self.expect(self.found["grows"], "s01: the giant jumps in size at 0.")
         self.expect(self.found["grows"], "bigger than they should be from")
 
+    def test_a_shot_where_nobody_can_be_measured_is_left_to_the_eye(self):
+        """Its take isn't measured, and that is said, whether cast.json gives the reason or not."""
+        show, ep = staged.show(self)
+        file = staged.film(show, ep, "s01", "nobody", seconds=1.5)
+        self.assertNotIn("nobody in it", "".join(scale.by_eye(show, ep, "s01")))
+        bare = [{k: v for k, v in c.items() if k != "key"} for c in staged.CAST]
+        for cast in (bare, [{**c, "unkeyed": "grey on grey"} for c in bare]):
+            staged.write(show, cast={"cast": cast})
+            self.assertEqual(scale.take(show, ep, "s01", file), [])
+            self.assertEqual(scale.by_eye(show, ep, "s01")[0],
+                             "s01: nobody in it can be measured, so judge everyone's size and colours by eye")
+
     def test_a_shot_that_is_not_there_is_refused(self):
         for sid, file in (("s09", None), ("s01", None), ("s01", "episodes/01/takes/gone.mp4")):
             with self.assertRaises(images.Refused):

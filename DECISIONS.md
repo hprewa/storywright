@@ -294,3 +294,6 @@ Append-only, newest at the bottom.
   thousand paintings, whatever the still showed. "The small blue boy" wears what the still shows.
 - 2026-12-26: A picture under picks, `joins` is where a clip starts when the one before it isn't used up to its still. Why: some takes were right until
   the last few frames and then jumped to the still. Cut before the jump, the next clip has to go on from there.
+- 2026-12-28: A shot where nobody has a colour of their own passes the size and colour checks, and every check of its takes says "by eye: nobody
+  in it can be measured", also when cast.json gives the reason. Why: the check stopped with an error, and that stopped the motion gate for the
+  whole episode. A failure would have shut the gate for good over something no tool can judge; a silent pass would have looked like "all is well".

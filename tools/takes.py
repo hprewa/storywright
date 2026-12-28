@@ -382,6 +382,8 @@ def main(argv):
         if len(argv) == 4 and argv[1] == "picked":
             found = fingerprints.logged(argv[3], "motion", picked(argv[2], argv[3]))
             lines = [f"{name}: {line}" for name, some in found.items() for line in some]
+            _, plan, cast = layout.opened(argv[2], argv[3])
+            print("".join(f"by eye: {line}\n" for s in plan["shots"] if s.get("beats") for line in scale.nobody(plan, cast, s["id"])), end="")
         elif len(argv) == 4 and argv[1] == "stills":
             lines = fingerprints.logged(argv[3], "keyframes", {"colour": colours_of_stills(argv[2], argv[3])})["colour"]
         else:
