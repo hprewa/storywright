@@ -150,6 +150,25 @@ class Stages(unittest.TestCase):
         staged.write(self.ep, episode=plan)
         self.assertEqual({s for s, seal in seals().items() if seal != before[s]}, {"animatic", "edit", "final"})
 
+    def test_another_language_leaves_what_was_approved_in_the_first_as_it_is(self):
+        """The others follow once the episode is locked: they may not make its own film look changed."""
+        def seals():
+            return {s: stage.seal(self.show, self.ep, s) for s in stage.STAGES}
+
+        def say(narration, voices, languages=("en",)):
+            self.change("episode", lambda p: (p.update(languages=list(languages)), p["shots"][1].update(narration=narration)))
+            staged.write(self.ep, takes={"calls": [], "picks": {"voices": voices}})
+        en = {"en": {"s02": "audio/en/s02_take1.wav"}}
+        say({"en": "Run!"}, en)
+        before = seals()
+        say({"en": "Run!", "hi": "भागो!"}, {**en, "hi": {"s02": "audio/hi/s02_take1.wav"}}, ("en", "hi"))
+        self.assertEqual(seals(), before)
+        say("Run!", en)  # words without a language are the first one's
+        self.assertEqual(seals(), before)
+        for narration, voices in (({"en": "Hide!", "hi": "भागो!"}, en), ({"en": "Run!", "hi": "भागो!"}, {"en": {"s02": "audio/en/s02_take2.wav"}})):
+            say(narration, voices, ("en", "hi"))
+            self.assertEqual({s for s, seal in seals().items() if seal != before[s]}, {"sound", "final"})
+
     def leave_open(self, *names):
         for s in ("beats", "layout"):
             stage.approve(self.show, self.ep, s, "Yes to all but the end of s02.", leave=names, today=DAY)
