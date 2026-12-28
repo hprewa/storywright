@@ -60,6 +60,11 @@ in the show's repo under `episodes/NN-slug/`.
   check finds the smile (say `why`, if it is meant). For the rest, read every beat and ask what each of them is doing about it.
 - **In a fight, every beat says what the opponent does as well as the hero.** It advances when it is winning, strains when it is losing,
   and reacts when it is hit. A boss that only stands and fires reads as a machine.
+- **A fight is cut fast, and filmed in exchanges.** An exchange runs from one blow to the next, and whoever takes the blow reacts in
+  between. It is one shot and one take, since no take costs less than three seconds, and the edit cuts it into short pieces (`cuts`; the
+  header of `tools/beats.py`): wide on the blow, close on the face that takes it, wide again on the answer. Cut within a second after every
+  blow, let no three pieces in a row be equally long, and hold a calm moment for three seconds or more: the two of them circling, or the
+  breath before the last blow. The check counts all of that. A fight that is meant to be slow says why (`slow`, beside its `threat`).
 - **Do it the way the real animal does,** or the real person. A heron grips its fish, lifts it, flicks it up and swallows it: four
   pictures. A beak that just shuts round someone looks fake.
 - **A move no model can do** (a somersault, a flip, a tumble, two who grapple) is either acted out by a person for the

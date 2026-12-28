@@ -45,6 +45,9 @@ and a file that phones play.
    a move no model can do: a burst of light, and in it the cut to the landing. The scenes'
    sounds overlap at every cut without asking. Where the light turns in a shot, a `grade` does it: a look that comes in while its
    cause is on screen, such as a shadow that falls over somebody. Look at the cut to the next shot: both sides in one light.
+   A shot with `cuts` comes out of the tool in its pieces already. Watch a fight at full speed for its beat: a cut right after each blow, on
+   the move, and the calm moment long enough to breathe. A piece may lie a few frames earlier or later in its take (`cuts` in the picks);
+   another length is a change of the plan.
 3. Lay the narration, then the music under it, lowered while the voice speaks.
 4. Add the title and any cards (the shots marked `"made_in": "edit"`).
 5. Make the Shorts: the strongest 30 to 60 seconds, cropped to 9:16 around the action, with

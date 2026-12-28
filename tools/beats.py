@@ -43,6 +43,17 @@ can give a list, one text for each step from beat to beat. "reacts_to" is what a
 when each beat is reached, in seconds from the cut (evenly spread, if it isn't said): the first one holds until its time, and the last from
 its time on. "camera_times": [3, 6] says from when to when the camera moves; without it, it moves all through the shot.
 
+A fight is filmed in exchanges: one take that runs from one blow to the next, because a take costs at least three seconds however short it
+is, and that the edit cuts into short pieces. Such a shot says its "cuts":
+
+    "seconds": 2.9, "cuts": [{"to": 1.2}, {"from": 1.4, "to": 2.1, "on": "giant"}, {"to": 3.1, "on": "hero", "zoom": 1.4}]
+
+"from" and "to" are moments of what happens in it, in seconds from its start still. A piece begins where the last one ended, unless it says so,
+and the last one ends on the end still. The times inside such a shot ("beat_times", "camera_times") are moments of the same kind, and what lies
+between two pieces isn't seen. The shot is as long as its pieces together. "on" shows a piece closer, round someone's face: "zoom" times as
+large (1.5, if it doesn't say), or round a point of the picture ("centre": [0.4, 0.3]). Where the real take has its blow sooner or later than the
+plan, takes.json says where its pieces lie (tools/assemble.py).
+
 The picture that people will choose the film by may be a still of its own, which is in no shot: "thumbnail": {"beat": "b3",
 "camera": "poster", "cast": ["hero", "giant"], "poses": {"hero": "turned"}, "shows": "The hero stands up to the giant."}. It is drawn,
 checked, asked for and approved like the stills of a shot. Checked:
@@ -56,8 +67,12 @@ checked, asked for and approved like the stills of a shot. Checked:
 - a move the models can't do (a somersault, a flip, a tumble, two who grapple) is filmed by a person first
   ("move"), or "split" says how a cut or a flash hides its middle;
 - a continuous join goes on from the end still before it, through the same camera, with no transition and no gap;
-- the cuts don't come at an even beat: with eight shots or more, one of them is at least twice as long as most. Shots joined
-  by continuous joins count as one long shot.
+- the cuts don't come at an even beat: with eight shots or more, one of them is at least twice as long as most. Shots with a join that nobody
+  sees count as one long shot, and every piece of a shot that is cut as one of its own;
+- the fight is cut fast (`rhythm`, for the approval of the beats and of the rough cut): most of what is seen between two cuts lasts two seconds
+  at the most; within a second after a blow lands there is a cut, to whoever reacts to it; a fight of more than a few cuts has a calm
+  moment that is held for three seconds or longer; and no three in a row are nearly as long as each other. A fight that is meant to be slow
+  says why, in "slow" beside its "threat".
 """
 
 import re
@@ -68,6 +83,11 @@ HEARD = 0.35  # seconds: how far from a contact its sound may be
 MANY, LONG = 8, 2  # from so many shots on, one of them lasts so many times as long as the middle one
 THUMBNAIL = "thumbnail"  # what its picture is called, among those of the shots
 SHORT = 10  # words, for what someone does in a shot: it goes on the screen
+CLOSER, CLOSEST = 1.5, 2  # how much larger a piece shows someone, if it doesn't say, and at the most: past that a take has too few points
+BLINK, TWICE = 0.25, 0.25  # seconds: the shortest piece that anyone can see, and how much of a take two pieces may both show, over a blow
+FAST, REACT, CALM, FEW = 2.0, 1.0, 3.0, 5  # seconds in a fight: most pieces, from a blow to a cut, a calm moment; and so few pieces need none
+ALIKE = 1.2  # three pieces in a row are an even beat, if the longest isn't this many times as long as the shortest
+SHORTEST = 3.0  # seconds: no take is shorter, and none costs less
 HARD = re.compile(r"\b(somersault\w*|cartwheel\w*|back-?flip\w*|flips?|flipping|tumbl\w+|grappl\w+|wrestl\w+)\b", re.I)
 
 
@@ -100,10 +120,42 @@ def poses(shot, end):
     return {who: pose if isinstance(pose, str) else pose[end] for who, pose in shot.get("poses", {}).items()}
 
 
+def pieces(shot):
+    """What the edit makes of a shot's take, in order: [{"from", "to": moments of what happens in it, "at", "until": when it comes and goes, in
+    seconds from the cut, and "on", "zoom" or "centre", where it is seen closer}]. A shot that isn't cut is one piece."""
+    out, at, last = [], 0.0, 0.0
+    for cut in shot.get("cuts") or [{"to": shot["seconds"]}]:
+        start = cut.get("from", last)
+        out.append({**cut, "from": start, "at": at, "until": at + cut["to"] - start})
+        at, last = out[-1]["until"], cut["to"]
+    return out
+
+
+def close(piece):
+    """Is a piece of a shot seen closer than the shot was filmed?"""
+    return any(key in piece for key in ("on", "zoom", "centre"))
+
+
+def action(shot):
+    """How long what happens in a shot takes, in seconds: longer than the shot, if the edit cuts some of it out."""
+    return shot["cuts"][-1]["to"] if shot.get("cuts") else shot["seconds"]
+
+
+def taken(shot, t):
+    """The moment of what happens in a shot that is seen `t` seconds after the cut to it."""
+    piece = next((p for p in reversed(pieces(shot)) if p["at"] <= t + 1e-9), pieces(shot)[0])
+    return min(piece["to"], piece["from"] + t - piece["at"])
+
+
+def shown(shot, moment):
+    """When a moment of what happens in a shot is seen, in seconds from the cut to it. If it is cut out: when the film goes on after it."""
+    return next((p["at"] + max(0, moment - p["from"]) for p in pieces(shot) if moment <= p["to"]), shot["seconds"])
+
+
 def times(shot):
-    """When a shot reaches each of its beats, in seconds from the cut."""
+    """When each of its beats comes in what happens in a shot, in seconds. In a shot that isn't cut, that is in seconds from the cut."""
     named = shot["beats"]
-    return shot.get("beat_times") or [shot["seconds"] * n / max(1, len(named) - 1) for n in range(len(named))]
+    return shot.get("beat_times") or [action(shot) * n / max(1, len(named) - 1) for n in range(len(named))]
 
 
 def does(shot, who, step=None):
@@ -250,7 +302,7 @@ def silent(plan):
 def written(shot):
     """What is wrong with how a shot writes down what happens in it, as lines of text. Whether all of it is there is for tools/moves.py."""
     sid, says, out = shot.get("id"), shot.get("does", {}), []
-    steps, secs = max(1, len(shot["beats"]) - 1), shot.get("seconds")
+    steps, secs = max(1, len(shot["beats"]) - 1), action(shot) if "seconds" in shot else None
     if not isinstance(says, dict):
         return [f"{sid}: 'does' must say who does what: {{\"hero\": \"ducks under the hand\"}}"]
     for who, what in says.items():
@@ -276,19 +328,138 @@ def written(shot):
     return out
 
 
+def badly_cut(shot):
+    """What is wrong with how a shot writes down its "cuts", as lines of text."""
+    sid, cuts, out = shot.get("id"), shot.get("cuts"), []
+    if cuts is None:
+        return []
+    if not isinstance(cuts, list) or len(cuts) < 2 or not all(isinstance(c, dict) and isinstance(c.get("to"), (int, float)) for c in cuts):
+        return [f"{sid}: 'cuts' must be two pieces of its take or more, each with the moment it goes on \"to\""]
+    out += [f"{sid}: a piece in 'cuts' has '{key}'; it takes from, to, on, zoom and centre" for c in cuts for key in c
+            if key not in ("from", "to", "on", "zoom", "centre")]
+    out += [f"{sid}: can't be cut and have '{key}' too" for key in ("continues", "grade", "film_seconds") if key in shot]
+    if shot.get("made_in", "video") != "video" or not shot.get("beats"):
+        out.append(f"{sid}: only a shot that is filmed between two beats can be cut")
+    if out:
+        return out
+    parts = pieces(shot)
+    if parts[0]["from"] != 0:
+        out.append(f"{sid}: its first piece must start at 0, on its start still")
+    for n, (before, p) in enumerate(zip([{"from": 0, "to": 0}, *parts], parts), 1):
+        if p["to"] - p["from"] < BLINK - 1e-9:
+            out.append(f"{sid}: its piece {n} lasts {p['to'] - p['from']:.2g} s, and nobody can see that: give it {BLINK:g} s or more")
+        elif n > 1 and p["from"] < max(before["from"], before["to"] - TWICE) - 1e-9:
+            out.append(f"{sid}: its piece {n} goes back to {p['from']:g} s, and the one before ran to {before['to']:g}: a blow may be seen twice "
+                       f"for {TWICE:g} s, not more")
+        if not isinstance(p.get("zoom", 1), (int, float)) or not 1 < p.get("zoom", CLOSER) <= CLOSEST:
+            out.append(f"{sid}: the 'zoom' of its piece {n} must be more than 1, and {CLOSEST:g} at the most")
+        if "on" in p and "centre" in p or "zoom" in p and "on" not in p and "centre" not in p:
+            out.append(f"{sid}: its piece {n} must be closer on someone (\"on\") or on a point (\"centre\"), one of the two")
+        if "on" in p and p["on"] not in shot.get("cast", []):
+            out.append(f"{sid}: its piece {n} is on '{p['on']}', who is not in the shot")
+        centre = p.get("centre", (0.5, 0.5))
+        if not isinstance(centre, (list, tuple)) or len(centre) != 2 or not all(isinstance(c, (int, float)) and 0 <= c <= 1 for c in centre):
+            out.append(f"{sid}: the 'centre' of its piece {n} must be a point of the picture, such as [0.4, 0.3]")
+    long = sum(p["to"] - p["from"] for p in parts)
+    if isinstance(shot.get("seconds"), (int, float)) and abs(long - shot["seconds"]) > 0.02:
+        out.append(f"{sid}: its pieces last {round(long, 2):g} s together, and the shot {shot['seconds']:g}: make the two the same")
+    return out
+
+
+def cut_up(plan):
+    """The film as it is cut: [(shot, when it comes, does the same picture go on, so that nobody sees a cut?)]. Every piece of a shot is a shot
+    of its own here, called "s08 piece 2". Only the first one comes in as the shot does, and only the last one ends as it does."""
+    out, at, before, on = [], 0.0, None, {f["shot"] for f in frames(plan) if f["same"] and f["which"] == "start"}
+    for shot in plan["shots"]:
+        parts = pieces(shot)
+        for n, p in enumerate(parts, 1):
+            one = {**shot, "seconds": p["to"] - p["from"]} if parts[1:] else shot
+            goes_on = n == 1 and bool(not out or shot.get("continuous") or shot.get("continues")
+                                      or shot["id"] in on and not close(before) and not close(p))
+            if parts[1:]:
+                one["id"] = f"{shot['id']} piece {n}"
+            for key in (*COVERS, "transition_seconds", "continuous") if n > 1 else ():
+                one.pop(key, None)
+            if n > 1:
+                one["jump"] = "a cut inside a take"
+            if n < len(parts):
+                one.pop("holds", None)
+            out.append((one, at + p["at"], goes_on))
+        at, before = at + shot["seconds"], parts[-1]
+    return out
+
+
+def runs(plan):
+    """What is seen between one cut and the next: [[the piece that it starts with, when it starts, how long it lasts]], in seconds."""
+    import episode  # here, because it needs this file first
+    out = []
+    for shot, at, goes_on in cut_up(plan):
+        if out and goes_on and not episode.transition(shot)[0]:
+            out[-1][2] += shot["seconds"]
+        else:
+            out.append([shot["id"], at, shot["seconds"]])
+    return out
+
+
 def even(plan):
     """Do the cuts come at an even beat? One line of text, or none."""
-    lengths = []
-    for s in plan["shots"]:
-        if isinstance(s.get("seconds"), (int, float)):
-            if s.get("continuous") and lengths:
-                lengths[-1] += s["seconds"]
-            else:
-                lengths.append(s["seconds"])
+    if not all(isinstance(s.get("seconds"), (int, float)) for s in plan["shots"]):
+        return []
+    lengths = [long for _, _, long in runs(plan)]
     if len(lengths) < MANY or max(lengths) >= LONG * statistics.median(lengths):
         return []
-    return [f"the {len(lengths)} shots last {min(lengths):g} to {max(lengths):g} s, so the cuts come at an even beat, like a machine's: let one "
-            f"of them run {LONG * statistics.median(lengths):g} s or more"]
+    return [f"the {len(lengths)} {'pieces' if any(s.get('cuts') for s in plan['shots']) else 'shots'} last {min(lengths):.3g} to {max(lengths):.3g} s, "
+            f"so the cuts come at an even beat, like a machine's: let one of them run {LONG * statistics.median(lengths):.3g} s or more"]
+
+
+def blows(plan):
+    """[(beat, the two who touch, when it is first seen)] for every blow of the fight: a contact with the threat that wasn't there a beat before."""
+    import episode
+    def pairs(beat):
+        return [{name.partition(".")[0] for name in pair} for pair in beat.get("contact", [])]
+    threat, fight, out, at = plan["fight"]["threat"], episode.fought(plan), {}, 0.0
+    new = {b["id"]: next((sorted(pair) for pair in pairs(b) if threat in pair and pair not in pairs(before)), None)
+           for before, b in zip([{}, *plan["beats"]], plan["beats"])}
+    for shot in plan["shots"]:
+        for bid, when in zip(shot.get("beats", []), times(shot) if shot.get("beats") else []):
+            if new[bid] and shot["id"] in fight:
+                out.setdefault(bid, (bid, new[bid], at + shown(shot, when)))
+        at += shot["seconds"]
+    return list(out.values())
+
+
+def rhythm(plan):
+    """What is wrong with the rhythm of the fight, as lines of text: for the approval of the beats and of the rough cut."""
+    import episode
+    fight = episode.fought(plan)
+    if not fight or str(plan["fight"].get("slow") or "").strip():
+        return []
+    seen, out, shots = runs(plan), [], [shot_of(plan, sid) for sid in fight]
+    mine = [run for run in seen if run[0].partition(" ")[0] in fight]
+    lengths = [long for _, _, long in mine]
+    if not mine or statistics.median(lengths) > FAST:  # without any, the whole fight is part of one look that began before it
+        out.append(f"the fight is slow: {f'half of what is seen between two cuts lasts {statistics.median(lengths):.2g} s or more' if mine else 'no cut is seen in it'}. "
+                   f"Film it in exchanges, from one blow to the next, and cut each into pieces of {FAST:g} s at the most (\"cuts\"), or say in the "
+                   'fight\'s "slow" why it is')
+    for a, b in zip(shots, shots[1:]):
+        if a.get("beats") and b.get("beats") and max(action(a), action(b)) < SHORTEST and a["beats"][-1] == b["beats"][0] and camera(a, -1) == camera(b, 0):
+            out.append(f"{b['id']}: goes on from {a['id']} in the same view, and both are shorter than a take can be, {SHORTEST:g} s: film the two as one "
+                       'and cut it ("cuts")')
+    if len(lengths) > FEW and max(lengths) < CALM:
+        out.append(f"the fight never rests: the longest of its {len(lengths)} pieces lasts {max(lengths):.2g} s. Hold a calm moment for {CALM:g} s or "
+                   "longer, such as the two of them circling, or the breath before the last blow")
+    starts = [at for _, at, _ in seen] + [sum(s["seconds"] for s in plan["shots"])]
+    for bid, pair, at in blows(plan):
+        after = next((start for start in starts if start >= at - 0.05), starts[-1])
+        if after > at + REACT + 1e-6:
+            out.append(f"{bid}: {' and '.join(pair)} touch, and the next cut comes {after - at:.2g} s later: cut to whoever reacts to it within "
+                       f"{REACT:g} s")
+    flat = [max(lengths[n:n + 3]) < ALIKE * min(lengths[n:n + 3]) for n in range(len(lengths) - 2)]
+    for n, same in enumerate(flat):
+        if same and not any(flat[max(0, n - 2):n]):  # one line for a long row of them
+            out.append(f"{mine[n][0]}: three pieces in a row last {', '.join(f'{round(long, 2):g}' for long in lengths[n:n + 3])} s, from "
+                       f"{mine[n][1]:.1f} s on: an even beat. Make one of them much shorter or longer")
+    return out
 
 
 def joins(plan):
@@ -305,14 +476,22 @@ def joins(plan):
             elif seen_through(before) and seen_through(shot) and camera(before, -1) != camera(shot, 0):
                 out.append(f"{sid}: is continuous, but its camera starts at '{camera(shot, 0)}' and the shot before ends at "
                            f"'{camera(before, -1)}'")
+            elif before and (close(pieces(before)[-1]) or close(pieces(shot)[0])):
+                out.append(f"{sid}: is continuous, so the piece before the join and the one after it can't be seen closer (\"on\", \"zoom\")")
         before = shot
     return out
 
 
 def problems(plan):
     """Everything wrong with the beats and with how the shots use them, as lines of text."""
+    import episode
     if "beats" not in plan:
-        return []
+        return [f"{s.get('id')}: only a shot that is filmed between two beats can be cut" for s in plan["shots"] if "cuts" in s]
+    out, most = [line for shot in plan["shots"] for line in badly_cut(shot)], {**episode.DEFAULTS, **plan.get("rules", {})}["max_shot_seconds"]
+    out = out or [f"{s['id']}: what happens in it takes {action(s):g} s, and a take has room for {most:g}: make two exchanges of it"
+                  for s in plan["shots"] if s.get("cuts") and action(s) > most]
+    if out:
+        return out  # until they can be read, nothing else about them can be said
     out, order = even(plan) + joins(plan), [b.get("id") for b in plan["beats"]]
     by_id, cast = {b.get("id"): b for b in plan["beats"]}, {c.get("id") for c in plan["cast"]}
     out += [f"{b}: two beats have this id" for b in dict.fromkeys(order) if order.count(b) > 1]

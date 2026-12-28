@@ -342,3 +342,19 @@ Append-only, newest at the bottom.
   tall as the picture. Why: that is how the shots of an off-screen voice were framed before there was a check, and nobody can miss lips they can't see.
 - 2026-12-28: A plan in which no beat says what we hear still passes `episode.py check`, with a note, but new beats aren't approved without it. Why:
   a finished episode must not start to fail.
+- 2026-12-28: A fight is filmed in exchanges, one take from blow to blow, and the edit cuts that take. Why: Harsh asked for it, and a take costs at
+  least three seconds. From blow to blow, because a contact has to be on a still, and only at its two stills does a model put one where it is
+  wanted.
+- 2026-12-28: A piece is a part of the filmed picture, not a camera of its own. Why: another camera needs stills and a take of its own. A crop is free,
+  can be judged in the rough cut, and needs no new approval of the layout. At most twice as close, or too few points are left.
+- 2026-12-28: The times inside a shot that is cut count what happens in it, and not the film. Why: the take is asked for by them, and a cut that moves
+  must not change what was filmed.
+- 2026-12-28: What two cuts have between them is measured as it is seen, so a join that nobody sees counts for nothing, in the check for an even
+  beat too. Why: a fight of ten shots had four cuts to the eye.
+- 2026-12-28: In a fight, half of what is seen between two cuts lasts 2 seconds at the most, a cut comes within a second after a blow, a fight of more
+  than five pieces has one of 3 seconds or more, and three in a row are never nearly as long as each other. Why: it is Harsh's rule in numbers. They
+  are a first guess, to be moved when a fight that feels right fails, and `slow` lets a fight be.
+- 2026-12-28: The approvals of the beats and of the rough cut ask for that rhythm, and `episode.py check` only where the beats say what we hear. Why: a
+  finished episode must not start to fail.
+- 2026-12-28: takes.json says where the pieces lie in the picked take, and where a closer one has its middle; the plan says how long they are. Why: a
+  blow lands a few frames off, and a head is never quite where it was drawn, but the lengths were approved.

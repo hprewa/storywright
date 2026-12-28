@@ -63,8 +63,8 @@ def problems(prod, prices):
 
 def filmed(shot, prices, spare=(1, 1)):
     """How many seconds of video are made for a shot: a staged one runs a second longer at both ends, but not at a continuous
-    join (`spare`: beats.spare)."""
-    long = shot.get("film_seconds", shot["seconds"] + (sum(spare) if shot.get("beats") else 0))
+    join (`spare`: beats.spare). What the edit cuts out of it is filmed too."""
+    long = shot.get("film_seconds", beats.action(shot) + (sum(spare) if shot.get("beats") else 0))
     return max(math.ceil(long), prices["video"].get("min_seconds", 0))
 
 

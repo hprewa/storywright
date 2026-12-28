@@ -63,7 +63,8 @@ others are made meanwhile, and that one, with whatever shows the same moment, wa
 - **What we hear is planned with the beats,** not added at the end: every beat says its line, what the music does and its key sounds, and
   something new is heard in each. Words are few, since each is recorded again in every language: at most 12 in a line, and 30 for each
   minute. No lips move in a take, so a line comes from the narrator, or from somebody whose face we don't see while it is said.
-- **What the checks see.** That the cuts don't come at an even beat; that every beat says what we hear, and the words are few;
+- **What the checks see.** That the cuts don't come at an even beat; that a fight is cut fast, with a cut after every blow and one calm
+  moment; that every beat says what we hear, and the words are few;
   that nobody is in a picture twice or does the same thing twice, that everyone who is seen has something to do, that a camera
   that moves says what it answers, and that no face we see is speaking; that everyone is placed, on their own side, in the
   picture and as big as the lineup says; that nobody vanishes, and every contact is on a picture; that nobody far off seems to
@@ -143,6 +144,8 @@ Each part has "done when" criteria. "Looks fine" does not move it forward.
   from the first shot, and in every shot after it: itself, or something of it, such as its shadow. In an episode made in
   stages, the layout's check looks for it in the rough frames, not only in the plan's words.
 - An episode made in stages has its beats in the plan ("Stages"), and the check holds them across every cut.
+- A fight is filmed in exchanges, one take each, from blow to blow, and the plan says how the edit cuts them (`cuts`): into short pieces of
+  what was filmed, some of them closer. The rough cut, the animatic and the edit cut them all alike.
 - **Done when:** a first episode of a real show passes the check and Harsh approves its script.
 
 ### Part 2: cast

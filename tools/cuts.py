@@ -169,14 +169,10 @@ def loud(samples, spoken=False):
 
 
 def planned(plan):
-    """[(shot, first frame, last frame + 1, how it comes in)] for each shot. How: "cut", "on" (the same picture goes on, so no
-    cut is seen), or the name of its transition."""
-    out, at, on = [], 0.0, {f["shot"] for f in beats.frames(plan) if f["same"] and f["which"] == "start"}
-    for n, shot in enumerate(plan["shots"]):
-        how = episode.transition(shot)[0] or ("on" if shot.get("continues") or shot.get("continuous") or shot["id"] in on or not n else "cut")
-        out.append((shot, round(at * FPS), round((at + shot["seconds"]) * FPS), how))
-        at += shot["seconds"]
-    return out
+    """[(shot, first frame, last frame + 1, how it comes in)] for each shot, and for each piece of a shot that is cut (beats.cut_up). How:
+    "cut", "on" (the same picture goes on, so no cut is seen), or the name of its transition."""
+    return [(shot, round(at * FPS), round((at + shot["seconds"]) * FPS), episode.transition(shot)[0] or ("on" if goes_on else "cut"))
+            for shot, at, goes_on in beats.cut_up(plan)]
 
 
 def misplaced(seen, shots, pale=()):
@@ -259,7 +255,7 @@ def main(argv):
     if len(argv) == 3:
         fingerprints.logged(argv[2], "edit", {k: lines for k, lines in wrong.items() if k != "jump"}, argv[1])
         fingerprints.logged(argv[2], "sound", {"jump": wrong["jump"]}, argv[1])
-    print(f"{len(plan['shots'])} shots, {sum(1 for s in planned(plan) if s[3] != 'on')} cuts or transitions between them")
+    print(f"{len(plan['shots'])} shots, {sum(1 for s in planned(plan) if s[3] != 'on')} cuts or transitions")
     for name, lines in wrong.items():
         print(f"{name}: " + ("ok" if not lines else f"{len(lines)} to fix"))
         print("".join(f"  {line}\n" for line in lines), end="")

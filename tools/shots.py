@@ -192,11 +192,11 @@ def between(show, ep, plan, shot, takes):
                                                                          frames[-1]["camera"] if len(frames) > 1 else beats.camera(shot, -1),
                                                                          into=lay["places"][last["place"]])
     if moves.startswith("moves slowly") and not shot.get("camera_move"):
-        since, until = shot.get("camera_times", (0, shot["seconds"]))
+        since, until = shot.get("camera_times", (0, beats.action(shot)))
         moves = (f"stands still for the first {before + since:g} seconds, then " if since else "") + moves + (
             " all the way through, from what the first picture shows to what the last one shows" if "camera_times" not in shot else
             ", from what the first picture shows to what the last one shows" + (
-                f", and is there after {before + until:g} seconds" if until < shot["seconds"] else ""))
+                f", and is there after {before + until:g} seconds" if until < beats.action(shot) else ""))
     why = told(shot.get("reacts_to", ""))
     words = " ".join(filter(None, [
         "For about the first second they only go on with what they are doing in the first picture." if before else "",

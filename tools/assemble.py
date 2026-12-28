@@ -6,6 +6,7 @@ It reads episode.json for the order and lengths, and takes.json for what was pic
   picks.shots    {"s01": "path"}            the take for each shot made by a video model
   picks.voices   {"en": {"s01": "path"}}    the recording of each line
   picks.trims    {"s01": {"from": 0, "to": 4.7}}   the good part of a take, retimed to the shot
+  picks.cuts     {"s08": [{"from": 1.1, "to": 2.2}, {"from": 2.6, "to": 3.3, "centre": [0.6, 0.4]}]}   see below
   picks.music    "path"                     optional: looped under everything, as "music_mix" in episode.json says
 Paths are relative to SHOW_DIR. --review fills a voice nobody has picked yet with the newest
 recording that fits, so a cut can be watched before its voices are approved.
@@ -16,6 +17,11 @@ dissolve or a page turn shows both shots at once, and a take is seldom longer th
 slowed a little to cover it, never below 80% of its speed. The scenes' own sounds overlap by a second at
 every cut, whatever the picture does; where a take has no more sound, its last moment plays back.
 A shot's "grade" turns its light with a look, from one moment of it to another (tools/grade.py).
+
+A shot with "cuts" (tools/beats.py) is one take that is cut into short pieces: an exchange of a fight, from blow to blow. Each piece is
+shown as close as the plan says. In a real take a blow never lands at the very moment that was planned, so picks.cuts says where each of its
+pieces lies in the picked take, in seconds; without it they lie where the plan has them. Look at the take frame by frame, and let a piece
+end on the frame after the blow. A closer piece may have its "centre" there too, where the take has the face somewhere else.
 
 A shot may set "ambience" (the volume of the take's own sound: 1 is as filmed, 0 mutes it),
 "voice_volume" and "music_volume" (1 is the usual level for each), "voice_at" (when its line starts, in
@@ -50,6 +56,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import beats  # noqa: E402
 import episode  # noqa: E402
 import grade  # noqa: E402
 import images  # noqa: E402
@@ -89,13 +96,31 @@ def newest_that_fits(takes, sid, lang, secs, show, words):
     return None
 
 
-def cutting_list(show, plan, takes, cast, lang, review=False):
-    """One entry per shot: what to show, what is heard, and when. Refused if anything is missing."""
+def in_pieces(show, ep, plan, takes, shot, item):
+    """An entry of the cutting list as one for each piece of its shot: stretches of the same take, and the first has all that is heard."""
+    import layout  # here, because these need this file first
+    import takes as filmed
+    sid, out = shot["id"], []
+    lie = filmed.pieces(shot, takes, item["take"], seconds_of(show / item["take"]), beats.spare(plan, sid))
+    seen = filmed.views(show, layout.load(ep), plan, shot, takes, item["take"])
+    for n, (piece, (a, b), part) in enumerate(zip(beats.pieces(shot), lie, seen)):
+        if not part:
+            raise Refused(f"{sid}: its piece {n + 1} is closer on '{piece['on']}', who isn't in the picture then")
+        out.append({**item, "start": item["start"] + piece["at"], "seconds": piece["until"] - piece["at"], "part": part,
+                    "trim": {"from": a, "to": b}, **({"id": f"{sid}_{n + 1}", "transition": ("", 0), "voice": None, "sounds": [], "beds": [],
+                                                      "music_volume": 1} if n else {})})
+    return out
+
+
+def cutting_list(show, plan, takes, cast, lang, review=False, ep=None):
+    """One entry per shot, or per piece of a shot that is cut: what to show, what is heard, and when. Refused if anything is missing. The
+    layout in the episode's folder, `ep`, knows how close a piece is."""
     picks, primary = takes.get("picks", {}), episode.languages(plan)[0]
     out, missing, t = [], [], 0.0
     for shot in plan["shots"]:
         sid, secs = shot["id"], shot["seconds"]
-        item = {"id": sid, "start": t, "seconds": secs, "ambience": shot.get("ambience", 0 if "beats" in plan else 1),
+        item = {"id": sid, "start": t, "seconds": secs, "lasts": secs, "part": None,
+                "ambience": shot.get("ambience", 0 if "beats" in plan else 1),
                 "voice_volume": shot.get("voice_volume", 1), "music_volume": shot.get("music_volume", 1),
                 "card": shot.get("card", "") if shot.get("made_in") == "edit" else None,
                 "card_at": shot.get("card_at", 0), "sound": None, "still": None, "pending": False,
@@ -139,7 +164,8 @@ def cutting_list(show, plan, takes, cast, lang, review=False):
                 item["voice_at"] = round(item["start"] + lead, 3)
             who = shot.get("speaker", "narrator")
             item["effect"] = cast.get(who, {}).get("effect")
-        out.append(item)
+        cut = shot.get("cuts") and item["take"] and (show / item["take"]).is_file()
+        out += in_pieces(show, ep, plan, takes, shot, item) if cut else [item]
     if missing:
         raise Refused("; ".join(missing))
     for a, b in zip(out, out[1:]):  # what each pair shares: picture (tail, head), dark (sink, rise), sound
@@ -182,6 +208,12 @@ def own_sound(source, sid, a, b, speed, at, seconds):
             f"[to{sid}]areverse[ro{sid}]"], (
         f"[ro{sid}][on{sid}]concat=n=2:v=0:a=1,aloop=loop=-1:size={2 * good},"
         f"atrim=start_sample={first}:end_sample={first + round(seconds * RATE)},asetpts=PTS-STARTPTS,")
+
+
+def nearer(part):
+    """The filter that shows only a part of a picture: (left, top, how much of its width and height)."""
+    left, top, share = part or (0, 0, 1)
+    return "" if share == 1 else f"crop=iw*{share:.5f}:ih*{share:.5f}:iw*{left:.5f}:ih*{top:.5f},"
 
 
 def filled():
@@ -238,7 +270,7 @@ def scenes(cuts, show, music=None, length_of=seconds_of, marks=""):
             if not trimmed:  # a whole take is only ever slowed for its transitions
                 speed = min(1, speed) if head + tail else 1
             speed = max(0.5, speed)
-            f.append(f"[{i}:v:0]trim={a}:{b},setpts=(PTS-STARTPTS)/{speed:.5f},fps={FPS},scale={WIDTH}:{HEIGHT},"
+            f.append(f"[{i}:v:0]trim={a}:{b},setpts=(PTS-STARTPTS)/{speed:.5f},fps={FPS},{nearer(c['part'])}scale={WIDTH}:{HEIGHT},"
                      f"setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=2,{finish}")
             done, sound = own_sound(f"[{i}:a:0]", sid, a, b, speed, head - early, early + secs + late)
             steps = "+".join(f"{x['ambience'] - (run[k - 1]['ambience'] if k else 0):g}"
@@ -301,7 +333,7 @@ def scenes(cuts, show, music=None, length_of=seconds_of, marks=""):
     if music:
         i, mix = len(inputs), cuts[0]["mix"]
         level = f"{mix['volume']:g}" + "".join(  # each change eases in and out over half a second
-            f"*(1+({c['music_volume']}-1)*clip((t-{c['start']})*2,0,1)*clip(({c['start'] + c['seconds']}-t)*2,0,1))"
+            f"*(1+({c['music_volume']}-1)*clip((t-{c['start']})*2,0,1)*clip(({c['start'] + c['lasts']}-t)*2,0,1))"
             for c in cuts if c["music_volume"] != 1)
         inputs.append(["-stream_loop", "-1", "-i", str(show / music)])
         fades = (f",afade=t=in:d={mix['fade_in']:g}" if mix["fade_in"] else "") + (
@@ -452,7 +484,7 @@ def marks_of(take):
 def make(show, ep, lang, out, review=False):
     show, ep, out = Path(show), Path(ep), Path(out)
     plan, takes, cast = opened(show, ep)
-    cuts = cutting_list(show, plan, takes, cast, lang, review)
+    cuts = cutting_list(show, plan, takes, cast, lang, review, ep)
     return cuts, film(show, cuts, takes.get("picks", {}).get("music"), out)
 
 
@@ -484,7 +516,8 @@ def main(argv):
     except (Refused, OSError, ValueError) as e:
         print(f"refused: {e}")
         return 1
-    print(f"wrote {args[3]}: {len(cuts)} shots, {sum(c['seconds'] for c in cuts):g} s, {loudness(args[3]):g} LUFS")
+    print(f"wrote {args[3]}: {len(cuts)} {'pieces' if any(c['lasts'] != c['seconds'] for c in cuts) else 'shots'}, "
+          f"{sum(c['seconds'] for c in cuts):g} s, {loudness(args[3]):g} LUFS")
     print("\n".join(wrong) if wrong else "ok: length, loudness, picture and lines all pass")
     return 1 if wrong else 0
 

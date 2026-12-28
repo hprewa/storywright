@@ -18,11 +18,14 @@ Checked, before the rough cut can be approved:
 - does: everyone who is seen in a shot does something in it ("does"), and more than stand there and watch;
 - camera: a camera that moves says what it reacts to ("reacts_to"), and moves between two views, so that the rough cut can show it;
 - voice: nobody says a line while we can see their mouth, because no lips move in a take. It comes from the narrator, or from somebody who
-  is out of the picture, far off, or seen from behind.
+  is out of the picture, far off, or seen from behind;
+- pieces: where the edit cuts inside a take ("cuts", tools/beats.py), whoever a piece is closer "on" is in the picture then, and two pieces
+  in a row don't show nearly the same, or the cut looks like a stutter.
 """
 
 import bisect
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -35,7 +38,9 @@ import images  # noqa: E402
 import layout  # noqa: E402
 import view  # noqa: E402
 
-LOOKS = 9  # moments of a shot at which its picture is looked at
+LOOKS, APART = 9, 0.5  # moments of a shot at which its picture is looked at; of a piece of one, a moment every so many seconds
+WHOLE, HEADROOM = (0, 0, 1), 0.1  # all of the picture that is filmed; how far below its middle a closer piece has someone's face, so to speak
+ALIKE = 0.6  # two pieces show nearly the same, if they have more than this of what they show in common
 LIPS = 0.2  # of the picture's height: we can see the mouth of whoever is at least as tall as this in it
 SAME = 1.2  # so many times as high, at the most, may one drawing of someone have their face as another of the same moment
 IDLE = re.compile(r"\W*(just |only )?(stand|wait|watch|look|sit|stay|listen)(e?s|ing)?"
@@ -73,12 +78,21 @@ def on_the_way(first, last, share):
             **{key: mix(first[key], last[key], share) for key in ("horizon", "middle")}}
 
 
+def nearer(eye, part):
+    """What a camera sees, if only a part of its picture is shown: (left, top, how much of its width and height)."""
+    left, top, share = part
+    return eye if part == WHOLE else {**eye, "lens": eye["lens"] / share, "horizon": (eye["horizon"] - top) / share,
+                                      "middle": (eye["middle"] - left) / share}
+
+
 class Way:
-    """The way through one shot, from its cut (0 seconds) to its end."""
+    """The way through one shot, from its start still (0 seconds) to its end still. A moment is one of what happens in it: where the edit cuts
+    some of that out, the film goes through it faster (beats.taken)."""
 
     def __init__(self, lay, plan, shot):
         by_id = {b["id"]: b for b in plan["beats"]}
-        self.lay, self.plan, self.shot, self.secs = lay, plan, shot, shot["seconds"]
+        self.lay, self.plan, self.shot, self.secs = lay, plan, shot, beats.action(shot)
+        self.pieces, self.parts = beats.pieces(shot), {}
         self.beats, self.times = [by_id[b] for b in shot["beats"]], beats.times(shot)
         self.places = [lay["places"][b["place"]] for b in self.beats]
         self.views = [view.camera(self.places[end], beats.camera(shot, end)) for end in (0, -1)]
@@ -116,10 +130,27 @@ class Way:
         start, end = self.shot.get("camera_times", (0, self.secs))
         return course((0, 1), (start, end), t, (start > 0, end < self.secs))
 
-    def eye(self, t):
-        """What the camera sees at a moment, as view.camera gives it."""
+    def eye(self, t, part=WHOLE):
+        """What the camera sees at a moment, as view.camera gives it; or what a part of its picture shows."""
         share = self.gone(t)
-        return self.views[share > 0] if share in (0, 1) else on_the_way(*self.views, share)
+        return nearer(self.views[share > 0] if share in (0, 1) else on_the_way(*self.views, share), part)
+
+    def part(self, show, n):
+        """The part of the filmed picture that its piece n shows, from 0: (left, top, how much of its width and height). None if whoever it is
+        on isn't in the picture then. It stays where it is for the whole piece, with their face where it is half-way through."""
+        piece = self.pieces[n]
+        if not beats.close(piece):
+            return WHOLE
+        if n not in self.parts:
+            share, middle, found = 1 / piece.get("zoom", beats.CLOSER), (piece["from"] + piece["to"]) / 2, piece.get("centre")
+            if not found:
+                there = self.people(show, middle)
+                f = next((f for f in there if f["who"] == piece["on"] and f["who"] in view.present(show, there)), None)
+                left, top, wide, tall = f["box"] if f else (0, 0, 0, 0)
+                x, y, *_ = f["points"].get("face", (left + wide / 2, top + 0.15 * tall)) if f else (None, 0)
+                found = f and (x, y + HEADROOM * share)
+            self.parts[n] = found and (*(max(0, min(1 - share, at - share / 2)) for at in found), share)
+        return self.parts[n]
 
     def spot(self, who, n, t):
         """Where someone stands at a moment that is nearest to beat n: on the way through every beat before and after it that has them."""
@@ -147,9 +178,9 @@ class Way:
             who[name] = now
         return {**self.beats[n], "who": who}
 
-    def people(self, show, t):
-        """Everyone as the camera sees them at a moment, the furthest first (see view.figures)."""
-        beat, eye, place, poses = self.beat(t), self.eye(t), self.places[self.nearest(t)], self.drawing(t)
+    def people(self, show, t, part=WHOLE):
+        """Everyone as the camera sees them at a moment, or a part of its picture, the furthest first (see view.figures)."""
+        beat, eye, place, poses = self.beat(t), self.eye(t, part), self.places[self.nearest(t)], self.drawing(t)
         found = (view.figure(show, self.lay, place, eye, beat, who, poses) for who in beat["who"])
         return sorted(({**f, "dark": bool(eye.get("against")) or f["who"] in self.shot.get("dark", []), "dim": False}
                        for f in found if f), key=lambda f: -f["away"])
@@ -180,9 +211,17 @@ def ways(lay, plan):
     return [Way(lay, plan, shot) for shot in plan["shots"] if shot.get("beats")]
 
 
-def looks(way):
-    """The moments at which a shot is looked at, its first and its last among them."""
-    return [way.secs * n / (LOOKS - 1) for n in range(LOOKS)]
+def looks(show, way):
+    """The moments at which a shot is looked at, the first and the last of every piece among them: [(the moment, the part of the picture that is
+    seen, the stretch of the film that it stands for, from and to, in seconds from the cut to the shot)]."""
+    out = []
+    for n, piece in enumerate(way.pieces):
+        long, part = piece["until"] - piece["at"], way.part(show, n) or WHOLE
+        steps = max(2, math.ceil(long / APART)) if way.pieces[1:] else LOOKS - 1
+        for k in range(steps + 1):
+            since, until = (piece["at"] + long * max(0, min(steps, k + half)) / steps for half in (-0.5, 0.5))
+            out.append((piece["from"] + long * k / steps, part, since, until))
+    return out
 
 
 def called(lay, who):
@@ -208,8 +247,8 @@ def twice(show, lay, plan):
                    f"{called(lay, who)}'s pose '{pose}', and the layout doesn't say so: \"has\": {json.dumps(list(others))}")
     for way in ways(lay, plan):
         sid = way.shot["id"]
-        for t in looks(way):
-            people, eye, same = way.people(show, t), way.eye(t), {}
+        for t, part, *_ in looks(show, way):
+            people, eye, same = way.people(show, t, part), way.eye(t, part), {}
             there = view.present(show, people)
             alone = [f["who"] for f in people if f["file"] and f["who"] in there]
             for who in sorted(there):
@@ -286,8 +325,8 @@ def idle(show, lay, plan):
     out = []
     for way in ways(lay, plan):
         shot, seen, leads, unsaid = way.shot, set(), {}, []
-        for t in looks(way):
-            seen |= view.present(show, way.people(show, t))
+        for t, part, *_ in looks(show, way):
+            seen |= view.present(show, way.people(show, t, part))
             leads.update({who: now["with"] for who, now in way.beats[way.nearest(t)]["who"].items() if "with" in now})
         for who in sorted(seen):
             texts = [beats.does(shot, who, n) for n in range(max(1, len(way.beats) - 1))]
@@ -323,19 +362,41 @@ def voices(show, lay, plan):
     for way in ways(lay, plan):
         shot, who, words = way.shot, way.shot.get("speaker", "narrator"), episode.words(episode.narration(way.shot, first, first))
         since = shot.get("voice_at", assemble.LEAD)
-        for t in [min(way.secs, since + words / rate * k / 4) for k in range(5)] if words and who != "narrator" else ():
+        for at in [min(shot["seconds"], since + words / rate * k / 4) for k in range(5)] if words and who != "narrator" else ():
+            n = max(k for k, piece in enumerate(way.pieces) if piece["at"] <= at + 1e-9)
             if any(f["who"] == who and f["box"][3] >= LIPS and view.face_shows(f) and not f["dark"]
-                   for f in view.glimpsed(show, way.people(show, t)).values()):
+                   for f in view.glimpsed(show, way.people(show, beats.taken(shot, at), way.part(show, n) or WHOLE)).values()):
                 out.append(f"{shot['id']}: we see {called(lay, who)}'s face while they say the line, and no lips move in a take: let the voice come "
                            "from out of the picture, turn them away, or give the line to the narrator")
                 break
     return out
 
 
+def shared(one, other):
+    """How much two parts of a picture have in common, as a share of all that the two show."""
+    both = 1
+    for k in (0, 1):
+        both *= max(0, min(one[k] + one[2], other[k] + other[2]) - max(one[k], other[k]))
+    return both / (one[2] ** 2 + other[2] ** 2 - both)
+
+
+def pieces(show, lay, plan):
+    """What is wrong with the pieces that the edit cuts out of the takes, as lines of text."""
+    out = []
+    for way in ways(lay, plan):
+        parts, sid = [way.part(show, n) for n in range(len(way.pieces))], way.shot["id"]
+        out += [f"{sid}: its piece {n} is closer on {called(lay, piece['on'])}, who isn't in the picture then: show somebody who is, or cut it "
+                "from another moment" for n, (piece, part) in enumerate(zip(way.pieces, parts), 1) if part is None]
+        out += [f"{sid}: its pieces {n} and {n + 1} show nearly the same, so the cut between them looks like a stutter: show one of them closer, "
+                f"{(1 / ALIKE) ** 0.5:.1f} times or more, or somebody else" for n, (a, b) in enumerate(zip(parts, parts[1:]), 1)
+                if a and b and shared(a, b) > ALIKE]
+    return out
+
+
 def checks(show, lay, plan):
     """{check: [what is wrong, as lines of text]} for all of the above."""
     return {"twice": twice(show, lay, plan), "again": again(lay, plan), "sizes": sizes(show, lay, plan), "does": idle(show, lay, plan),
-            "camera": reasons(lay, plan), "voice": voices(show, lay, plan)}
+            "camera": reasons(lay, plan), "voice": voices(show, lay, plan), "pieces": pieces(show, lay, plan)}
 
 
 def main(argv):
