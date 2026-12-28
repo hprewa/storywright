@@ -17,7 +17,7 @@ image, and never retries by itself. It refuses to start when:
 - the step's route in production.json is not "api";
 - the episode is made in stages, and its rough cut isn't approved yet: until then nothing at all is paid for (tools/stage.py);
 - it is a still of an episode made in stages, and the stage before, or this one picture, isn't approved (tools/stage.py);
-- this call would take the episode's recorded spend over budget_per_episode;
+- this call would take the episode's recorded spend over its limit (tools/budget.py);
 - an attachment is missing.
 
 Every call is written to EPISODE_DIR/takes.json: step, id, file, model, version, cost. The file
@@ -200,7 +200,7 @@ def make(kind, show, ep, who, go=False, prices=None, transport=send, change=None
     show, ep, notes = Path(show), Path(ep), {}
     prices = prices or read(budget.PRICES)
     prod = read(show / "production.json")
-    found = budget.problems(prod, prices)
+    found = budget.problems(prod, prices, show)
     if found:
         raise Refused("; ".join(found))
     step, prompt, attachments, stem = job(kind, show, ep, who)
@@ -226,7 +226,7 @@ def make(kind, show, ep, who, go=False, prices=None, transport=send, change=None
     size = prod.get("image_size", "2k")
     cost = prices["image"]["per_image"][size]
     model = prices["image"]["model"].split()[0]
-    limit = prod["budget_per_episode"]
+    limit = budget.limit(prod, show, ep)
     takes = load_takes(ep)
     afford(takes, cost, limit)
     lines = [f"{step} {who}: {model}, {size}, ${cost:.3f}; ${spent(takes):.2f} of ${limit:.2f} spent so far",

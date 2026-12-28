@@ -15,8 +15,8 @@ Each show lives in its own repo (private by default), with its media in the show
 ```
 bible.md          the world, the characters, the narrator, the style line, how to say the names
 cast.json         one entry per character: id, name, sheet, look, voice
-production.json   the route (api or hand) for each step, the budget per episode, tries and takes, and the stage each
-                  episode is at, with every approval
+production.json   the route (api or hand) for each step, the budget per episode, a limit of its own for one that has another
+                  (`budgets`), tries and takes, and the stage each episode is at, with every approval
 launch.json       the launch phases: languages and platforms, and which phase is live
 metrics.csv       views, watch time and subscribers per video, per week
 episodes/NN-slug/ episode.md (the script), episode.json (the plan and its beats), layout.json and layout/ (the rough
@@ -54,7 +54,8 @@ At every stage:
 
 1. `python3 tools/stage.py show SHOW_DIR EPISODE_DIR` says where the episode is. Once the plan has beats, `start` begins it.
 2. Do the stage's work with its skill. Before the first paid picture, and again before the first take, run `tools/budget.py`. Over
-   budget: show the person the list it prints and let them choose. Never change a route or the budget yourself.
+   budget: show the person the list it prints and let them choose. Never change a route or the budget yourself. If they name a limit for one
+   episode, it goes under `budgets` in `production.json`, by the episode's folder, and every tool that pays for something stops there.
 3. `tools/stage.py check SHOW_DIR EPISODE_DIR [FILE]` runs the stage's checks and logs what fails. Fix the cause, not the line.
 4. Send the person what the stage made, on one page or as one film, with what the checks couldn't judge, and wait.
 5. `tools/stage.py approve SHOW_DIR EPISODE_DIR STAGE "their words" [FILE]` records the approval. Only ever their own words. If

@@ -1,15 +1,23 @@
 """The budget estimate adds up the example by hand, and flags spend over the budget."""
 
+import contextlib
+import io
 import json
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests"))
 import budget  # noqa: E402
+import images  # noqa: E402
+import music  # noqa: E402
+import shots  # noqa: E402
+import stage  # noqa: E402
 import staged  # noqa: E402
+import voices  # noqa: E402
 
 EXAMPLE = ROOT / "examples" / "thirsty-crow"
 
@@ -81,6 +89,64 @@ class OverBudget(unittest.TestCase):
         prod = load("production.json")
         prod["resolution"]["final"] = "8k"
         self.assertTrue(any("resolution 'final'" in p for p in budget.problems(prod, PRICES)))
+
+
+class OwnLimit(unittest.TestCase):
+    """One episode may cost less, or more, than the show's others."""
+
+    def setUp(self):
+        self.show, self.ep = staged.show(self)
+        self.prod = json.loads((self.show / "production.json").read_text())
+
+    def write(self, **more):
+        (self.show / "production.json").write_text(json.dumps({**self.prod, **more}))
+
+    def test_an_episode_has_its_own_or_the_shows(self):
+        for budgets, most in (({}, 15.0), ({"episodes/01": 4}, 4), ({"episodes/01": 40.5}, 40.5), ({"episodes/02": 4}, 15.0)):
+            self.assertEqual(budget.limit({**self.prod, "budgets": budgets}, self.show, self.ep), most)
+
+    def test_a_limit_for_no_episode_and_one_that_is_no_number_are_refused(self):
+        """With its folder written wrong, the episode would go on with the show's limit, and nobody would know."""
+        for budgets, says in (({"episodes/1": 4}, ["production: 'budgets' has a limit for 'episodes/1', and there is no such episode"]),
+                              ({"episodes/01": "4"}, ["production: the limit for 'episodes/01' in 'budgets' must be a number, not \"4\""]),
+                              ({"episodes/01": 4}, [])):
+            self.assertEqual(budget.problems({**self.prod, "budgets": budgets}, REAL, self.show), says)
+
+    def test_the_estimate_is_held_against_it(self):
+        def run():
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                code = budget.main(["budget.py", str(self.show / "production.json"), str(self.ep / "episode.json")])
+            return code, said.getvalue()
+        code, said = run()
+        self.assertEqual((code, "of a $15.00 budget" in said), (0, True), said)
+        self.write(budgets={"episodes/01": 1})
+        code, said = run()
+        self.assertEqual((code, "of a $1.00 budget" in said, "over budget by" in said), (1, True, True), said)
+        self.write(budgets={"episodes/one": 1})
+        self.assertEqual(run(), (1, "production: 'budgets' has a limit for 'episodes/one', and there is no such episode\n"))
+
+    def test_whatever_costs_money_stops_at_it(self):
+        self.write(budgets={"episodes/01": 0.0001})
+        plan = staged.fresh()[0]
+        plan["music"], plan["shots"][0]["narration"], plan["beats"][0]["hear"]["line"] = "A calm flute.", "It came.", "It came."
+        staged.write(self.ep, episode=plan)
+        staged.picked(self.show, self.ep, plan=plan)
+        with images.locked(self.ep) as log:
+            log["calls"] = [{"step": "shots", "id": "s01", "status": "ok", "file": "episodes/01/take.mp4", "resolution": "360p", "seconds": 4, "cost": 0}]
+        (self.ep / "take.mp4").write_bytes(b"a take")
+        cast = images.read(self.show / "cast.json")
+        staged.write(self.show, cast={**cast, "cast": [*cast["cast"], {"id": "narrator", "name": "The narrator", "voice": "Warm, slow."}]})
+        with mock.patch.object(stage, "need"):  # the gates have tests of their own
+            for name, ask in {"a still": lambda: images.make("still", self.show, self.ep, "s01"),
+                              "a take": lambda: shots.make(self.show, self.ep, "s01"),
+                              "a take put right": lambda: shots.fix(self.show, self.ep, "s01", "Less dust."),
+                              "a line": lambda: voices.make(self.show, self.ep, "s01", "en", voice="Kore"),
+                              "the music": lambda: music.make(self.show, self.ep)}.items():
+                with self.subTest(name), self.assertRaisesRegex(images.Refused, r"over budget: .* the budget is \$0\.00"):
+                    ask()
+
+    def test_no_tool_reads_the_shows_figure_by_itself(self):
+        self.assertEqual([p.name for p in (ROOT / "tools").glob("*.py") if '["budget_per_episode"]' in p.read_text(encoding="utf-8")], ["budget.py"])
 
 
 class MadeInStages(unittest.TestCase):

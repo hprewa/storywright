@@ -28,6 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import assemble  # noqa: E402
 import beats  # noqa: E402
+import budget  # noqa: E402
 import episode  # noqa: E402
 import grade  # noqa: E402
 import hear  # noqa: E402
@@ -455,7 +456,7 @@ def rough_page(show, ep, film):
                   + "".join(f'<i style="left:{p["at"] / shot["seconds"]:.1%}"></i>' for p in beats.pieces(shot)[1:]) + "</button>"
                   for n, (shot, at) in enumerate(zip(shots, starts), 1))
     long, short = (pick(shots, key=lambda s: s["seconds"]) for pick in (max, min))
-    waits, limit = unpainted(show, ep, plan, cast), images.read(show / "production.json")["budget_per_episode"]
+    waits, limit = unpainted(show, ep, plan, cast), budget.limit(images.read(show / "production.json"), show, ep)
     title, questions = f"{plan['title']}: the rough cut", (*QUESTIONS, *([BOTH_WAYS] if plan.get("fight") else []))
     body = [f"<h1>{escape(title)}</h1>", '<p class="soft">The whole episode, moving, at its true length, before anything is paid for. It is rough on '
             "purpose: cut-outs that slide over the set, and a temporary voice. Judge the story, the lengths and the moves, not the looks.</p>",

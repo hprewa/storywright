@@ -387,3 +387,7 @@ Append-only, newest at the bottom.
 - 2026-12-28: Whoever helps against the threat is on one side with the hero. Why: a friend who steps in turns the fight as much as the hero does.
 - 2026-12-28: The request for a clip says that feet never slide, unless its own words have somebody pushed, slipping or falling. Why: a shove would
   have been asked for and forbidden in one breath. Not tried on a paid take yet.
+- 2026-12-28: An episode can have a limit of its own, by its folder in `production.json`, and the show's budget holds for the others. Why: Harsh sets one
+  at the start of each episode, and one figure for all would either stop a finished episode's next Short or let the new one spend too much.
+- 2026-12-28: A limit for an episode that doesn't exist stops every paid call. Why: with its folder written wrong, the episode would go on with the
+  show's higher limit, and nobody would know.

@@ -111,7 +111,7 @@ def ready(show, ep, sid, prices):
     """(production, plan, shot, takes) once the plan, the route and the shot are all in order."""
     prod = images.read(show / "production.json")
     plan = episode.load(ep / "episode.json")
-    found = budget.problems(prod, prices) + episode.problems(plan)
+    found = budget.problems(prod, prices, show) + episode.problems(plan)
     if found:
         raise Refused("; ".join(found))
     if prod["routes"]["shots"] != "api":
@@ -135,7 +135,7 @@ def fix(show, ep, sid, change, go=False, prices=None, transport=send, final=Fals
         raise Refused(f"there is no take of {sid} in the log to change" + (f" (its pick is {pick})" if pick else ""))
     resolution, seconds = prod["resolution"]["final"] if final else source["resolution"], source["seconds"]
     cost = round(seconds * prices["video"]["per_second"][resolution], 4)
-    model, limit = prices["video"]["model"].split()[0], prod["budget_per_episode"]
+    model, limit = prices["video"]["model"].split()[0], budget.limit(prod, show, ep)
     prompt = f"{change.strip()} Keep everything else the same."
     images.afford(takes, cost, limit)
     lines = [f"shots {sid}: {model}, {seconds} s at {resolution}, ${cost:.3f}; "
@@ -250,7 +250,7 @@ def make(show, ep, sid, final=False, go=False, prices=None, transport=send):
     resolution = prod["resolution"]["final" if final else "try"]
     seconds = budget.filmed(shot, prices, beats.spare(plan, sid))
     cost = round(seconds * prices["video"]["per_second"][resolution], 4)
-    model, limit = prices["video"]["model"].split()[0], prod["budget_per_episode"]
+    model, limit = prices["video"]["model"].split()[0], budget.limit(prod, show, ep)
     prompt = (f"Use the {'first ' if sheets or move or end else ''}attached picture as the exact first frame"
               + (" and the second as the exact last frame, and film what happens between them. " if end
                  else " and animate it. ")
