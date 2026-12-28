@@ -20,6 +20,9 @@ images.py and shots.py refuse to make the next thing until it is given again. Th
 of its gate: a still before the layout is approved, a take before the animatic is. Sheets can always be made. An
 episode made before there were stages has no entry, and works as it did.
 
+`show` also says how many paid tries each kept still took, whatever became of the others: a number that climbs means that
+things are repainted which could be mended for nothing.
+
 "Yes to everything but the end of s08" is an approval too: --open=s08_end (the name tools/keyframes.py gives a picture). The stills of
 all the others can then be made. The open one can't, nor any other picture of the same moment, until it is approved by itself, in
 their words. Until then only what no other picture uses may change: its beat, its poses, its spots and its camera. Only the beats and
@@ -279,6 +282,16 @@ def back(show, ep, stage, why, today=None):
     write(show, ep, entry)
 
 
+def tries(ep):
+    """How many paid tries the stills took for each one that is picked, as a line to print; or none, if none was paid for."""
+    takes = images.load_takes(ep)
+    paid = sum(1 for c in takes["calls"] if c["step"] == "stills" and c.get("cost"))
+    kept = len({f for ends in ("stills", "ends") for f in takes.get("picks", {}).get(ends, {}).values()})
+    if not paid:
+        return []
+    return [f"  stills: {paid} paid tries" + (f" for {kept} kept, {paid / kept:.1f} each" if kept else ", none kept yet")]
+
+
 def told(show, ep):
     """Where an episode is, as lines to print."""
     entry = where(show, ep)
@@ -292,7 +305,7 @@ def told(show, ep):
                                   + (f", but for {', '.join(done['open'])}" if done.get("open") else "")
                                   + (", but it has changed since" if s in moved else "") if done
                                   else "<- here" if s == entry["at"] else ""))
-    return [line.rstrip() for line in out]
+    return [line.rstrip() for line in out + tries(ep)]
 
 
 def known(what, args):

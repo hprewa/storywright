@@ -29,10 +29,14 @@ back in every take made from it.
 3. **Look at each one enlarged before anything is made from it:** faces, hands, clothes, what everyone holds, how many
    people there are, the door and the dust. A flaw in a start still is in its end still too, and then in the take.
 4. Pick it, and run the two checks. They also list what they can't measure: judge those by eye, and say so on the board.
-5. **One thing wrong:** `images.py fix`, one change at a time. **Wrong twice:** the shot asks too much. Change the pose, the
-   camera or the beat, which means the layout goes back to Harsh.
+5. **Something is wrong. Does it break the story or the look?** If not, it goes under "you may notice" on the board, and the
+   still stays. If it does, **fix it in code before repainting:** move, scale, crop, shade or recolour the part, or paste it in
+   from another still. That is free, and it changes nothing else. Only what code can't fix is paid for again: `images.py fix`,
+   one change at a time. **Wrong twice:** the shot asks too much. Change the pose, the camera or the beat, which means the layout
+   goes back to Harsh.
 6. **The board:** `python3 tools/board.py keyframes SHOW_DIR EPISODE_DIR OUT.html`, every still in the order it will be seen.
-   Send it, and wait. The answer goes in with `tools/stage.py approve ... keyframes "Harsh's words"`.
+   Send it with the paid tries per kept still (`tools/stage.py show`), and wait. The answer goes in with `tools/stage.py approve
+   ... keyframes "Harsh's words"`.
 
 ## Rules
 

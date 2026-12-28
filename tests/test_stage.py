@@ -49,6 +49,17 @@ class Stages(unittest.TestCase):
         self.assertEqual((entry["approved"]["beats"]["on"], entry["approved"]["beats"]["said"]), (DAY, "Looks good."))
         self.assertIn('approved 2026-01-05: "Looks good."', "\n".join(stage.told(self.show, self.ep)))
 
+    def test_the_status_says_how_many_tries_each_kept_still_took(self):
+        said = lambda: "\n".join(stage.told(self.show, self.ep))  # noqa: E731
+        self.assertNotIn("stills:", said())
+        with images.locked(self.ep) as takes:
+            takes["calls"] = [{"step": step, "id": sid, "cost": cost} for step, sid, cost in (
+                ("stills", "s01", 0.07), ("stills", "s01", 0.07), ("stills", "s01_end", 0.07), ("stills", "s02", 0), ("shots", "s01", 0.2))]
+        self.assertIn("stills: 3 paid tries, none kept yet", said())
+        with images.locked(self.ep) as takes:
+            takes["picks"] = {"stills": {"s01": "a.jpg"}, "ends": {"s01": "b.jpg"}, "shots": {"s01": "c.mp4"}}
+        self.assertIn("stills: 3 paid tries for 2 kept, 1.5 each", said())
+
     def test_stages_go_in_order_and_need_their_words(self):
         self.refuses("it is at 'beats', so 'layout' can't be approved now", self.approve, "layout")
         self.refuses("needs the person's own words", stage.approve, self.show, self.ep, "beats", "  ")

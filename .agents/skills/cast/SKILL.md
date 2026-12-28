@@ -65,6 +65,9 @@ and add new ones:
 
 ## Rules
 
+- **Keep the show's look.** Look for every character, place and pose in the show's `cast.json` first, and use the sheets that are
+  there. A sheet in another look is made only after the person has said, in answer to a plain question, that they want a new
+  look (skill `director`, "Keep the show's look").
 - One sheet per character and look, made once and reused for every episode. Never redraw a character
   for one shot; change the shot instead.
 - A character shared with a game uses the game's own sheet as the style reference.

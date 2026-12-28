@@ -19,8 +19,11 @@ description: "Turn the approved start and end stills into moving shots, by hand 
    beats and the rules below. A long shot's beats on the way are in them already. Say in the shot's `video_prompt` what else happens
    in between, and in which order ("Only when the last child is out of sight inside does the door shut"). A shot with two cameras
    moves from the one to the other; `camera_move` says it in words of your own.
+   **Every request names three things:** the camera's move, what that move is a reaction to ("it follows him as he runs"), and
+   what everyone in the frame does, the ones at the back too.
 3. Make two takes at the trial resolution, the shots that matter most first. Run the check on them: it puts the one with the
-   fewest faults first. Up to four takes. If none is good, change the shot, not the prompt: that means its keyframes too.
+   fewest faults first. Up to four takes. **Only a fault that breaks the story or the look gets a retake;** the rest go under "you may
+   notice" when the shots are sent. If none is good, change the shot, not the prompt: that means its keyframes too.
 4. Look at every take at full speed, then at the frames the check names, enlarged. Pick one, and set its trim (`trims` in the
    picks): from where it is well under way to before it slows down.
 5. `tools/takes.py picked` checks all the picks. Send Harsh the shots in order, and record the answer with `tools/stage.py`.
@@ -30,6 +33,12 @@ description: "Turn the approved start and end stills into moving shots, by hand 
 - **Never from words alone.** A clip starts from its approved start still, and has its end still whenever the ending matters.
 - **Contact is on screen.** A grab, a swallow or a hit shows the moment they touch, in the wide shot or in a close-up put in
   between. Someone leaves the picture, or is hidden, only if a keyframe shows where they went.
+- **In a fight the opponent fights too.** Every beat, and every request made from it, says what the opponent does as well as the hero:
+  it advances when it is winning, strains when it is losing, and reacts when it is hit. One that only stands and fires reads as a machine.
+- **Hide a hard turn of the camera.** The place melts in the middle of it. Let something pass close to the lens, or let a burst of light
+  fill the picture, and have the new view behind it.
+- **Say how long the camera stands still, and when it moves:** "the camera stands still for three seconds, then glides to the left",
+  with who goes where. That keeps the sizes, and nobody turns up twice.
 - **What the model can't do,** it isn't asked to: somersaults, flips, tumbling through the air, two who grapple. Either a
   person acts it out on video (the shot's `move`, `tools/cards.py --moves`), or the shot is split so that a cut or a flash
   hides the impossible middle (`split`): a burst of light, then the landing. The plan check finds these words.
@@ -46,6 +55,9 @@ description: "Turn the approved start and end stills into moving shots, by hand 
 - **One thing is wrong in a good take or still:** `fix` in `tools/shots.py` and `tools/images.py`, one change at a time.
 - **Rehearse small, then make it sharp:** try a shot at the "try" resolution until a take is right, pick it, and have the same clip made again in high
   definition with `fix ... --final`. Say what should be seen, never what shouldn't.
+- **The sharp version is a new take, not a copy.** It can add marks, jewellery, teeth or another colour. Lay it beside the small one. Where
+  the two disagree, enlarge the small take with an upscaler that runs here, which is free, and put that part back; if they disagree
+  in much, use the enlarged one for the whole shot.
 - **The look drifts during a take** (jewellery, a painted mark, other clothes): clean the end still. Words alone don't hold it.
 - **A filmed move** must show an adult; only the movement is taken from it, and it is never committed.
 
