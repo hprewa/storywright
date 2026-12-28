@@ -14,8 +14,9 @@ picture an earlier card makes. With --moves, one card per shot whose action a pe
 for the video model to copy (the shot's "move"). The plan must pass `episode.py check` first.
 
 An episode made in stages has its cards made stage by stage, each set only once the stage before is approved
-(tools/stage.py): --keyframes prints a card for every start and end still that isn't picked yet, --motion one for every
-shot's clip, between its two approved stills. They are the requests the API route would send.
+(tools/stage.py): --sheets once the rough cut is; --keyframes prints a card for every start and end still that isn't
+picked yet, --motion one for every shot's clip, between its two approved stills. They are the requests the API route
+would send.
 """
 
 import sys
@@ -199,6 +200,8 @@ def main(argv):
         print("this plan is made in stages: ask for --keyframes first, and for --motion once the animatic is approved")
         return 1
     try:
+        if kind == "--sheets":
+            stage.paid(*args[:2])
         text = {"--sheets": lambda: sheet_cards(args[0], plan), "--moves": lambda: move_cards(plan),
                 "--keyframes": lambda: keyframe_cards(*args[:2], plan), "--motion": lambda: motion_cards(*args[:2], plan),
                 None: lambda: cards(plan, only)}[kind]()

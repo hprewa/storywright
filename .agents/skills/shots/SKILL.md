@@ -20,7 +20,8 @@ description: "Turn the approved start and end stills into moving shots, by hand 
    in between, and in which order ("Only when the last child is out of sight inside does the door shut"). A shot with two cameras
    moves from the one to the other; `camera_move` says it in words of your own.
    **Every request names three things:** the camera's move, what that move is a reaction to ("it follows him as he runs"), and
-   what everyone in the frame does, the ones at the back too.
+   what everyone in the frame does, the ones at the back too. They stand in the plan since the rough cut (`reacts_to`, `does`), and
+   the request takes them from there. What was approved there isn't changed in a prompt.
 3. Make two takes at the trial resolution, the shots that matter most first. Run the check on them: it puts the one with the
    fewest faults first. Up to four takes. **Only a fault that breaks the story or the look gets a retake;** the rest go under "you may
    notice" when the shots are sent. If none is good, change the shot, not the prompt: that means its keyframes too.
@@ -38,7 +39,7 @@ description: "Turn the approved start and end stills into moving shots, by hand 
 - **Hide a hard turn of the camera.** The place melts in the middle of it. Let something pass close to the lens, or let a burst of light
   fill the picture, and have the new view behind it.
 - **Say how long the camera stands still, and when it moves:** "the camera stands still for three seconds, then glides to the left",
-  with who goes where. That keeps the sizes, and nobody turns up twice.
+  with who goes where. That keeps the sizes, and nobody turns up twice. `camera_times` in the plan puts it into the request.
 - **What the model can't do,** it isn't asked to: somersaults, flips, tumbling through the air, two who grapple. Either a
   person acts it out on video (the shot's `move`, `tools/cards.py --moves`), or the shot is split so that a cut or a flash
   hides the impossible middle (`split`): a burst of light, then the landing. The plan check finds these words.

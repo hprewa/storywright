@@ -7,8 +7,8 @@
     python3 tools/stage.py approve SHOW_DIR EPISODE_DIR PICTURE "Their words."  # one that was left open, now that it is right
     python3 tools/stage.py back SHOW_DIR EPISODE_DIR STAGE "Why."             # take a stage, and all after it, back
 
-The stages, in order: beats, layout, keyframes, animatic, motion, edit, sound, final. SPEC.md ("Stages") says what
-each one makes. The animatic, the edit, the sound and the final review are judged by watching a file, so those take
+The stages, in order: beats, layout, roughcut, keyframes, animatic, motion, edit, sound, final. SPEC.md ("Stages") says what
+each one makes. The rough cut, the animatic, the edit, the sound and the final review are judged by watching a file, so those take
 its path. production.json holds where each episode is, and every approval with its date and the person's own words:
 
     "stage": {"episodes/01-name": {"at": "layout", "approved": {
@@ -17,16 +17,24 @@ its path. production.json holds where each episode is, and every approval with i
 A stage is approved only when its automatic checks pass, and only with the person's words: never write any they didn't
 say. The seal is a short sum of what was approved. If that changes afterwards the approval no longer holds, and
 images.py and shots.py refuse to make the next thing until it is given again. They also refuse anything that runs ahead
-of its gate: a still before the layout is approved, a take before the animatic is. Sheets can always be made. An
-episode made before there were stages has no entry, and works as it did.
+of its gate: a still before the rough cut is approved, a take before the animatic is. An episode made before there were stages has no
+entry, and works as it did.
+
+Nothing is paid for before the rough cut is approved: no sheet, no still, no voice and no music, by API or by hand. Until then whoever has
+no sheet is a stand-in (tools/standins.py). The layout is approved with those, and the approval lists them ("unpainted"). Once they are
+painted, their cut-outs go into the layout without a new approval; before the first still its checks have to pass with them, and its rough
+frames be drawn again. The rough cut's approval holds what the stills and the takes must follow: the order of the shots, their beats and
+cameras, what everyone does, and what the camera reacts to. The lengths are locked later, with the animatic. An episode that was past this
+point before there was a rough cut goes on without one, until it is taken back to the layout or further.
 
 `show` also says how many paid tries each kept still took, whatever became of the others: a number that climbs means that
 things are repainted which could be mended for nothing.
 
 "Yes to everything but the end of s08" is an approval too: --open=s08_end (the name tools/keyframes.py gives a picture). The stills of
 all the others can then be made. The open one can't, nor any other picture of the same moment, until it is approved by itself, in
-their words. Until then only what no other picture uses may change: its beat, its poses, its spots and its camera. Only the beats and
-the layout can be approved like that, because the stage after them is made picture by picture; the gate of the keyframes stays shut.
+their words. Until then only what no other picture uses may change: its beat, its poses, its spots and its camera. Only the beats,
+the layout and the rough cut can be approved like that, because the stills are made picture by picture; the gate of the keyframes stays shut.
+If the rough cut was approved without it, a new one goes with its approval: `approve SHOW_DIR EPISODE_DIR s08_end "Their words." FILE`.
 
 Every failed check goes into the episode's log (tools/fingerprints.py).
 """
@@ -41,12 +49,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import beats  # noqa: E402
 import episode  # noqa: E402
 import images  # noqa: E402
+import standins  # noqa: E402
 from images import Refused  # noqa: E402
 
-STAGES = "beats", "layout", "keyframes", "animatic", "motion", "edit", "sound", "final"
-WATCHED = "animatic", "edit", "sound", "final"  # judged by watching a file
+ROUGH = "roughcut"  # the last stage that is free
+STAGES = "beats", "layout", ROUGH, "keyframes", "animatic", "motion", "edit", "sound", "final"
+WATCHED = ROUGH, "animatic", "edit", "sound", "final"  # judged by watching a file
 TIMING = "id", "seconds", "transition", "transition_seconds"
-PIECEMEAL = "beats", "layout"  # what comes after these is made picture by picture, so they can be approved with one left open
+INSIDE = "beat_times", "camera_times"  # when things happen within a shot, if its plan says so
+PIECEMEAL = "beats", "layout", ROUGH  # what comes after these is made picture by picture, so they can be approved with one left open
+PLAYED = "id", "beats", "camera", "does", "reacts_to", "camera_move", "continuous"  # what the stills and the takes follow a rough cut in
 HEARD = "id", "sounds", "ambience", "voice_at", "voice_volume", "music_volume", "narration"
 
 
@@ -75,7 +87,13 @@ def sum_of(path):
 def timing(show, shot):
     """When a shot comes and goes, and how its light turns in the edit, if it does."""
     look = beats.look(shot)
-    return [*(shot.get(k) for k in TIMING), *([shot["grade"], sum_of(Path(show) / look)] if look else [])]
+    return [*(shot.get(k) for k in TIMING), *([shot["grade"], sum_of(Path(show) / look)] if look else []),
+            *([{k: shot[k] for k in INSIDE if k in shot}] if any(k in shot for k in INSIDE) else [])]
+
+
+def older(entry):
+    """Was an episode past the rough cut before there was one? Then it does without."""
+    return ROUGH not in entry["approved"] and (*STAGES, "done").index(entry["at"]) > STAGES.index(ROUGH)
 
 
 def name_in(frame):
@@ -103,8 +121,9 @@ def kept(plan, lay, frames):
     return {**lay, "people": people, "places": places}
 
 
-def content(show, ep, stage, left=()):
-    """What an approval of a stage is an approval of, but for what belongs to the pictures `left` open alone."""
+def content(show, ep, stage, left=(), unpainted=None):
+    """What an approval of a stage is an approval of, but for what belongs to the pictures `left` open alone, and for what was still
+    `unpainted` then (standins.waiting)."""
     show, ep = Path(show), Path(ep)
     plan, picks = episode.load(ep / "episode.json"), images.load_takes(ep).get("picks", {})
     shots = plan["shots"]
@@ -118,11 +137,14 @@ def content(show, ep, stage, left=()):
         return [plan.get("beats"), [[s["id"], s.get("beats"), s.get("gap"), *([s["shows"]] if s.get("shows") else [])] for s in shots + own]]
     if stage == "layout":
         lay = {k: v for k, v in images.read(ep / "layout.json").items() if k not in ("ask", "answers")}
-        faces = {who: c.get("expressions") for who, c in images.cast_of(show).items() if who in lay["people"]}
+        lay, faces = standins.without(lay, {who: c.get("expressions") for who, c in images.cast_of(show).items() if who in lay["people"]}, unpainted)
         if left:
             rest = [f for f in every if f["beat"] not in moments]
             return [kept(plan, lay, rest), faces, [[name_in(f), f["camera"], f["poses"], f["dark"]] for f in rest]]
         return [lay, faces, [[s["id"], s.get("camera"), s.get("poses"), *([s["dark"]] if s.get("dark") else [])] for s in shots + own]]
+    if stage == ROUGH:
+        waits = {f["shot"] for f in every if name_in(f) in left}
+        return [[s.get(k) for k in PLAYED] for s in shots if s["id"] not in waits]
     if stage == "keyframes":
         files = {f"{f['shot']} {f['which']}": (images.keyframe({"picks": picks}, f), f["look"]) for f in beats.stills(plan)}
         return {name: [file, sum_of(show / file) if file else None, *([sum_of(show / look)] if look else [])] for name, (file, look) in files.items()}
@@ -136,14 +158,15 @@ def content(show, ep, stage, left=()):
     return heard if stage == "sound" else [content(show, ep, "edit"), heard]
 
 
-def seal(show, ep, stage, left=()):
-    text = json.dumps(content(show, ep, stage, left), sort_keys=True, ensure_ascii=False)
+def seal(show, ep, stage, left=(), unpainted=None):
+    text = json.dumps(content(show, ep, stage, left, unpainted), sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(text.encode()).hexdigest()[:12]
 
 
 def changed(show, ep, entry):
     """The approved stages whose work is no longer what was approved."""
-    return [s for s, done in ((s, entry["approved"].get(s)) for s in STAGES) if done and seal(show, ep, s, done.get("open", ())) != done["seal"]]
+    return [s for s, done in ((s, entry["approved"].get(s)) for s in STAGES)
+            if done and seal(show, ep, s, done.get("open", ()), done.get("unpainted")) != done["seal"]]
 
 
 def still_open(show, ep):
@@ -156,6 +179,29 @@ def still_open(show, ep):
             + ": the rest was approved without it" for name, n in like.items() if n}
 
 
+def paid(show, ep):
+    """Refused, as long as the rough cut isn't approved: until then nothing is paid for."""
+    entry = where(show, ep)
+    if entry is None:
+        need(show, ep, STAGES[0])
+    elif ROUGH not in entry["approved"] and not older(entry):
+        raise Refused(f"nothing is paid for before the rough cut is approved, and this episode is at '{entry['at']}' (stage.py show)")
+
+
+def painted(show, ep, waited):
+    """Refused, unless the layout still holds with what has been painted since it was approved, and is drawn with it. `waited` is what wasn't
+    painted then. The pictures that are still open may be anything yet."""
+    import layout  # here, because it needs this file
+    lay, plan, cast = layout.opened(show, ep)
+    found, left = layout.outdated(show, ep, lay, plan), still_open(show, ep)
+    if standins.waiting(show, images.read(Path(ep) / "layout.json"), cast) != waited:
+        found = layout.problems(show, lay, plan, cast) + found
+    theirs = tuple(f"{f['shot']} {f['which']}:" for f in beats.stills(plan) if name_in(f) in left)
+    found = [line for line in found if not line.startswith(theirs)]
+    if found:
+        raise Refused("the layout was approved with stand-ins, and its checks don't pass with what is painted since: " + "; ".join(found))
+
+
 def need(show, ep, stage, picture=None):
     """Refused, unless every stage before this one is approved, and still is what was approved; and, for one `picture` of it, that one."""
     entry, plan = where(show, ep), episode.load(Path(ep) / "episode.json")
@@ -163,7 +209,7 @@ def need(show, ep, stage, picture=None):
         if "beats" in plan:
             raise Refused("the plan has beats, so it is made in stages: begin with stage.py start")
         return
-    before = STAGES[:STAGES.index(stage)]
+    before = [s for s in STAGES[:STAGES.index(stage)] if s != ROUGH or not older(entry)]
     waiting = next((s for s in before if s not in entry["approved"]), None)
     if waiting:
         raise Refused(f"the {stage} stage comes after {waiting}, which isn't approved yet")
@@ -173,6 +219,9 @@ def need(show, ep, stage, picture=None):
                       f"change, or take it back (stage.py back) and have it approved again")
     if picture in still_open(show, ep):
         raise Refused(still_open(show, ep)[picture])
+    waited = entry["approved"].get("layout", {}).get("unpainted")
+    if stage == "keyframes" and waited:
+        painted(show, ep, waited)
 
 
 def checks(show, ep, stage, file=None):
@@ -181,6 +230,8 @@ def checks(show, ep, stage, file=None):
     import assemble
     import cuts
     import layout
+    import moves
+    import roughcut
     import scale
     import takes
     show, ep = Path(show), Path(ep)
@@ -193,7 +244,11 @@ def checks(show, ep, stage, file=None):
         lay, plan, cast = layout.opened(show, ep)
         gone = [f"{f['shot']} {f['which']}: its rough frame isn't drawn yet (layout.py draw)" for f in layout.drawn(plan)
                 if not layout.picture(ep, f).is_file()]
-        return {"layout": layout.problems(show, lay, plan, cast) + list(dict.fromkeys(gone))}
+        found = layout.problems(show, lay, plan, cast)
+        return {"layout": found + list(dict.fromkeys(gone or ([] if found else layout.outdated(show, ep, lay, plan))))}
+    if stage == ROUGH:
+        lay, plan, _ = layout.opened(show, ep)
+        return {**moves.checks(show, lay, plan), "film": roughcut.problems(show, ep, file)}
     if stage == "keyframes":
         return {"scale": scale.stills(show, ep), "colour": takes.colours_of_stills(show, ep)}
     if stage == "animatic":
@@ -227,7 +282,7 @@ def ready(show, ep, entry, stages, said, file=None):
     """Refused, unless there are the person's words, the checks of these stages pass, and what was approved before still holds."""
     if not said.strip():
         raise Refused("an approval needs the person's own words")
-    found = [line for s in stages for line in check(show, ep, s, file)]
+    found = [line for s in stages for line in check(show, ep, s, file if s in WATCHED else None)]
     if found:
         raise Refused("the automatic checks come first: " + "; ".join(found))
     moved = changed(show, ep, entry)
@@ -245,25 +300,29 @@ def approve(show, ep, what, said, file=None, today=None, leave=()):
         waiting = [s for s in PIECEMEAL if what in entry["approved"].get(s, {}).get("open", [])]
         if not waiting:
             raise Refused(f"there is no open picture '{what}'")
-        ready(show, ep, entry, waiting, said)
+        ready(show, ep, entry, waiting, said, file)
         for s in waiting:
             done = entry["approved"][s]
             rest = [n for n in done.pop("open") if n != what]
-            done.update({"open": rest} if rest else {}, seal=seal(show, ep, s, rest))
+            done.update({"open": rest} if rest else {}, seal=seal(show, ep, s, rest, done.get("unpainted")),
+                        **({"file": Path(file).name, "sum": sum_of(file)} if s in WATCHED else {}))
             done.setdefault("then", []).append({"on": today, "of": what, "said": said.strip()})
         write(show, ep, entry)
         return
     if what != entry["at"]:
         raise Refused(f"it is at '{entry['at']}', so '{what}' can't be approved now")
     if leave and what not in PIECEMEAL:
-        raise Refused(f"only the {' and the '.join(PIECEMEAL)} can be approved with a picture left open: what comes after the {what} needs them all")
+        raise Refused(f"only the {', the '.join(PIECEMEAL[:-1])} and the {PIECEMEAL[-1]} can be approved with a picture left open: what comes after "
+                      f"the {what} needs them all")
     unknown = [n for n in leave if n not in {name_in(f) for f in beats.stills(episode.load(Path(ep) / "episode.json"))}]
     if unknown:
         raise Refused(f"the plan has no picture '{unknown[0]}'")
     if what not in PIECEMEAL and still_open(show, ep):
         raise Refused(next(iter(still_open(show, ep).values())))
     ready(show, ep, entry, [what], said, file)
-    entry["approved"][what] = {"on": today, "said": said.strip(), **({"open": list(leave)} if leave else {}), "seal": seal(show, ep, what, leave),
+    waits = standins.waiting(show, images.read(Path(ep) / "layout.json"), images.cast_of(show)) if what == "layout" else {}
+    entry["approved"][what] = {"on": today, "said": said.strip(), **({"open": list(leave)} if leave else {}),
+                               **({"unpainted": waits} if waits else {}), "seal": seal(show, ep, what, leave, waits),
                                **({"file": Path(file).name, "sum": sum_of(file)} if what in WATCHED else {})}
     entry["at"] = (*STAGES, "done")[STAGES.index(what) + 1]
     write(show, ep, entry)
@@ -276,7 +335,7 @@ def back(show, ep, stage, why, today=None):
         raise Refused(f"'{stage}' isn't approved, so there is nothing to take back")
     if not why.strip():
         raise Refused("say why")
-    entry["approved"] = {s: entry["approved"][s] for s in STAGES[:STAGES.index(stage)]}
+    entry["approved"] = {s: entry["approved"][s] for s in STAGES[:STAGES.index(stage)] if s in entry["approved"]}
     entry["at"] = stage
     entry.setdefault("taken_back", []).append({"on": today or datetime.date.today().isoformat(), "stage": stage, "why": why.strip()})
     write(show, ep, entry)
@@ -304,7 +363,8 @@ def told(show, ep):
                                   + "".join(f"; {t['of']} on {t['on']}: \"{t['said']}\"" for t in done.get("then", []))
                                   + (f", but for {', '.join(done['open'])}" if done.get("open") else "")
                                   + (", but it has changed since" if s in moved else "") if done
-                                  else "<- here" if s == entry["at"] else ""))
+                                  else "<- here" if s == entry["at"] else "none: this episode was past it before there was one"
+                                  if s == ROUGH and older(entry) else ""))
     return [line.rstrip() for line in out + tries(ep)]
 
 

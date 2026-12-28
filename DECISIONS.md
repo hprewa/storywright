@@ -303,3 +303,24 @@ Append-only, newest at the bottom.
   reached 3.5. The line is at 2.5, so that a real cut in the middle of a fast move is still found: a rare flicker may still be named.
 - 2026-12-28: A `continuous` join that lies in the dark or in a flash is no fault, and a shot made of two takes that meet in a flash says so in
   `joined`. A straight cut to black, before a title, is a cut like any other. Why: the check called all three faults.
+- 2026-12-28: The rough cut is a stage of its own, between the layout and the keyframes, and nothing is paid for before it is approved: no sheet,
+  still, take, voice or music, by API or by hand. Why: Harsh asked for it. The episode before took 96 paid tries for 22 stills, and whoever had
+  nothing to do in a shot was found in a paid take.
+- 2026-12-28: Whoever has no sheet yet is a stand-in made of plain shapes, kept in the computer's folder for temporary files, and no still is asked
+  for with one. Why: a sheet costs money, so without stand-ins nobody new could be in a rough cut. And a drawing that lies in the show's folder
+  is taken for a sheet sooner or later.
+- 2026-12-28: The layout's approval lists what wasn't painted then (`unpainted`), and that can go in later without a new approval. Before the
+  first still the layout's checks have to pass with it. Why: otherwise the first sheet would end the approval of the layout, and of the rough
+  cut with it. But a painted pose can have its hand elsewhere than the stand-in had.
+- 2026-12-28: A face whose sheet isn't made yet is no fault of the layout any more. The still that needs it is refused instead. Why: the same.
+- 2026-12-28: The rough cut's approval holds the order of the shots, their beats and cameras, what everyone does and what the camera answers, but
+  not the lengths. Why: no still depends on a length, and the animatic is there to tune them. They are locked with that one.
+- 2026-12-28: An episode that was past the layout before there was a rough cut goes on without one, until it is taken back to the layout or further.
+  Why: otherwise a film that only waits for its last yes would have to go back to its beginning.
+- 2026-12-28: The temporary voice is the free one inside ffmpeg (`flite`), in English only; in any other language the lines are only written. Why:
+  it is there for the length of a line, costs nothing and needs nothing installed.
+- 2026-12-28: At most two captions stand in the rough cut at a time. More of them take turns, each while the one it is about is in the picture. Why:
+  five at once were too small to read on a phone, and gone before anyone could.
+- 2026-12-28: Where the camera looks past the picture of a place, the picture is mirrored for a fifth of its size, and beyond that the place is drawn
+  in plain shapes behind a soft edge. Why: stretched points looked like a fault of the film. Plain shapes say what is true: nobody has painted
+  that part yet.

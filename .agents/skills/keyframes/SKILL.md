@@ -1,11 +1,11 @@
 ---
 name: keyframes
-description: "Make the start still and the end still of every shot from the approved layout and the sheets, check their sizes and colours, and show them in order on one board. Use once the layout is approved, before the animatic and before any video."
+description: "Make the start still and the end still of every shot from the approved layout and the sheets, check their sizes and colours, and show them in order on one board. Use once the rough cut is approved, before the animatic and before any video."
 ---
 
 # Keyframes
 
-**In:** an approved layout (skill `layout`) and the sheets.
+**In:** an approved rough cut (skill `roughcut`), the layout under it, and the sheets.
 **Out:** a picked still for the start and the end of every shot, in `takes.json` (`picks`: `stills` and `ends`), and the
 keyframe board.
 **Made by:** the request `tools/keyframes.py` writes, on the show's route for `stills`. By API: `tools/images.py still
@@ -21,7 +21,10 @@ back in every take made from it.
 
 ## Steps
 
-1. `python3 tools/keyframes.py SHOW_DIR EPISODE_DIR` lists every picture the plan needs. Run `tools/budget.py`, and read a
+1. **Paint the stand-ins first.** Whoever is still drawn in plain shapes gets a sheet (skill `cast`), and a new place its picture. Put
+   them in the layout, then run `layout.py draw` and `layout.py check`. The approvals hold as long as nobody moves. A still is refused until
+   then: a painter copies whatever the rough frame shows.
+   Then `python3 tools/keyframes.py SHOW_DIR EPISODE_DIR` lists every picture the plan needs. Run `tools/budget.py`, and read a
    dry run (without `--go`) before each paid call: it shows the words and every picture that goes with them. With `--rough` it
    prints every request before anything is paid for, with the rough frames in place of the stills to come.
 2. **The order.** The widest view of a place first, since the others take its light from it. Then shot by shot: the start,

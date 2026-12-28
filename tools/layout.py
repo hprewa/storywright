@@ -84,6 +84,8 @@ each shot it shows, at one end at least, the face of either side of a fight that
 Someone is in a picture when their outline is: the empty corner under a wing is nobody.
 """
 
+import hashlib
+import json
 import math
 import os
 import re
@@ -95,6 +97,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import beats  # noqa: E402
 import episode  # noqa: E402
 import images  # noqa: E402
+import stage  # noqa: E402
+import standins  # noqa: E402
 import view  # noqa: E402
 from images import Refused  # noqa: E402
 
@@ -108,7 +112,31 @@ FAR, ROOM = 1.5, 1.5  # someone so many times as far away as another seems to to
 
 
 def load(ep):
-    return images.read(Path(ep) / "layout.json")
+    """layout.json, with a drawing in the place of every cut-out that waits for its sheet."""
+    return standins.put_in(images.read(Path(ep) / "layout.json"))
+
+
+def summed(what):
+    """A short sum of anything that can be written down, to see later whether it has changed."""
+    return hashlib.sha256(json.dumps(what, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+
+
+def drawn_from(show, lay, plan, frame):
+    """A short sum of all that one rough frame is drawn from: where another one comes out, the frame is out of date."""
+    beat = next(b for b in plan["beats"] if b["id"] == frame["beat"])
+    place, there = lay["places"][beat["place"]], {}
+    eye = view.camera(place, frame["camera"])
+    for who, now in beat["who"].items():
+        if "at" in now:
+            man = lay["people"][who]
+            pose = man["poses"][frame["poses"].get(who) or now.get("pose", "stand")]
+            there[who] = [{k: man.get(k) for k in ("tall", "glows")},
+                          {k: v for k, v in pose.items() if k not in ("file", "props", "has", "sheet")},
+                          None if pose.get("waits") else stage.sum_of(Path(show) / pose["file"]), view.spot(place, now["at"]),
+                          {k: v for k, v in now.items() if k not in ("face", "props", "why")}]
+    return summed([there, {k: place.get(k) for k in ("things", "sun", "colours")}, {k: v for k, v in eye.items() if k not in ("from", "has")},
+                   eye["picture"] and stage.sum_of(Path(show) / eye["picture"]), beat.get("state"), beat.get("effects"),
+                   place["spots"] if beat.get("effects") else None, frame["dark"]])
 
 
 def misplaced(show, lay, plan, cast):
@@ -137,8 +165,6 @@ def misplaced(show, lay, plan, cast):
             sheet = cast.get(who, {}).get("expressions", {}).get(now.get("face"))
             if "hidden" not in now and not sheet:
                 out.append(f"{bid}: {who}'s face '{now['face']}' is on no sheet: draw it first ('expressions' in cast.json)")
-            elif "hidden" not in now and not (show / sheet).is_file():
-                out.append(f"{bid}: the sheet of {who}'s face '{now['face']}' isn't made yet: {sheet}")
             if "at" not in now:
                 continue
             if isinstance(now["at"], str) and now["at"] not in place["spots"]:
@@ -445,6 +471,14 @@ def drawn(plan):
     return beats.stills(plan, middle=True) + [beats.as_filmed(f) for f in beats.stills(plan) if f["look"]]
 
 
+def outdated(show, ep, lay, plan):
+    """The rough frames that were drawn before the layout changed, as lines of text. layout/drawn.json says what each was drawn from."""
+    path = Path(ep) / "layout" / "drawn.json"
+    was = images.read(path) if path.is_file() else {}
+    return list(dict.fromkeys(f"{f['shot']} {f['which']}: its rough frame was drawn before the layout changed (layout.py draw)" for f in drawn(plan)
+                              if not f["same"] and picture(ep, f).name in was and was[picture(ep, f).name] != drawn_from(show, lay, plan, f)))
+
+
 def draw(show, ep):
     """Draw the lineup and every rough frame. Returns the lines to print."""
     lay, plan, _ = opened(show, ep)
@@ -455,6 +489,8 @@ def draw(show, ep):
     wanted = [f for f in drawn(plan) if not f["same"]]
     with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
         list(pool.map(view.rough, *zip(*((show, lay, plan, f, picture(ep, f)) for f in wanted))))
+    made = {picture(ep, f).name: drawn_from(show, lay, plan, f) for f in wanted}
+    (Path(ep) / "layout" / "drawn.json").write_text(json.dumps(made, indent=1) + "\n", encoding="utf-8")
     return [f"wrote {Path(ep) / 'layout'}: the lineup and {len(wanted)} rough frames"]
 
 

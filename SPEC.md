@@ -20,7 +20,8 @@ lives in its own private repo.
 ## The pipeline
 
 ```
-idea → beats (the script and the plan) → layout (the map, the sizes, every shot in rough) → keyframes (start and end stills)
+idea → beats (the script and the plan) → layout (the map, the sizes, every shot in rough)
+     → rough cut (all of it moving, drawn in code: the last stage that is free) → keyframes (start and end stills)
      → animatic (the stills in time) → motion (takes between the stills) → edit (the cut) → sound → final review
      → publish (YouTube episode + Shorts, with a sound track per language)
 ```
@@ -33,26 +34,34 @@ still and take that came back, its model and version, and which one was picked. 
 
 A shot made in one step, from words and a character sheet, leaves the model to decide where everyone is, how big they are, and
 how the shot ends. It decides afresh each time, so people change size, vanish and swap places between shots, however good each
-shot is. So an episode is settled in stills first, and moved afterwards.
+shot is. So an episode is settled in stills first, and moved afterwards. And before the first still is paid for, all of it is played
+as a rough film that is drawn in code: what is too long, who has nothing to do and what is shown twice can be seen there for nothing.
 
 Every stage ends at a gate: its automatic checks pass, then Harsh approves. `tools/stage.py` keeps the order, runs the checks,
 and records each approval with its date, Harsh's own words, and a seal of what was approved. If that changes later, the approval no
-longer holds. The tools that spend money refuse to run ahead of a gate. The beats and the layout can also be approved but for one
+longer holds. The tools that spend money refuse to run ahead of a gate. The beats, the layout and the rough cut can also be approved but for one
 picture: the stills of the others are made meanwhile, and that one, with whatever shows the same moment, waits for its own approval.
 
 | Stage | What is made | Checked by | Approved on |
 | --- | --- | --- | --- |
 | 1. beats | the script, and in the plan every moment a picture must show: who is where, facing what, in which pose, with which face, holding what; who is out of sight and where; the light; the state of things | `tools/episode.py check` (`tools/beats.py`) | the script |
-| 2. layout | the place in metres (a map from above, the cameras, everyone's height), a sheet for every face and pose, a rough frame for the start and end of every shot, to scale and lit from the place's own sun, the continuity sheet | `tools/layout.py check` | the layout pack (`tools/board.py layout`) |
-| 3. keyframes | a painted start still for every shot, an end still wherever the ending matters, and the thumbnail if it is a still of its own, made from the rough frames and the sheets (`tools/keyframes.py`) | `tools/scale.py stills`, `tools/takes.py stills` | the board (`tools/board.py keyframes`) |
-| 4. animatic | the stills in time, with temporary voice, music and effects | `tools/animatic.py` | the film, watched at full speed |
-| 5. motion | two to four takes of every shot, from its start still to its end still | `tools/takes.py` | the picks |
-| 6. edit | the cut: on the move, without the settling frames, a flash over what no model can move, and a look on a shot whose light turns (`tools/grade.py`) | `tools/cuts.py` | the cut |
-| 7. sound | one continuous track: a bed, the music, an effect on every contact, the voices | `tools/cuts.py`, `tools/assemble.py` | the cut with its sound |
-| 8. final | the finished film, held against the pass bar of its brief | all of the above, on the finished file | the film |
+| 2. layout | the place in metres (a map from above, the cameras, everyone's height), a cut-out or a stand-in for every pose, a rough frame for the start and end of every shot, to scale and lit from the place's own sun, the continuity sheet | `tools/layout.py check` | the layout pack (`tools/board.py layout`) |
+| 3. roughcut | the whole episode moving, in code: the layout's cut-outs go through every shot's moves over the place, the camera makes its own, every shot has its true length and its join, short captions say what can't be drawn yet, and a temporary voice says the lines (`tools/roughcut.py`) | `tools/moves.py`, and that the film shows the plan as it is now | the film, with a few plain questions beside it (`tools/board.py roughcut`) |
+| 4. keyframes | a sheet for every new face and pose, a painted start still for every shot, an end still wherever the ending matters, and the thumbnail if it is a still of its own, made from the rough frames and the sheets (`tools/keyframes.py`) | `tools/scale.py stills`, `tools/takes.py stills` | the board (`tools/board.py keyframes`) |
+| 5. animatic | the stills in time, with temporary voice, music and effects | `tools/animatic.py` | the film, watched at full speed |
+| 6. motion | two to four takes of every shot, from its start still to its end still | `tools/takes.py` | the picks |
+| 7. edit | the cut: on the move, without the settling frames, a flash over what no model can move, and a look on a shot whose light turns (`tools/grade.py`) | `tools/cuts.py` | the cut |
+| 8. sound | one continuous track: a bed, the music, an effect on every contact, the voices | `tools/cuts.py`, `tools/assemble.py` | the cut with its sound |
+| 9. final | the finished film, held against the pass bar of its brief | all of the above, on the finished file | the film |
 
-- **What the checks see.** That the cuts don't come at an even beat; that everyone is placed, on their own side, in the picture
-  and as big as the lineup says; that nobody vanishes, and every contact is on a picture; that nobody far off seems to touch
+- **Nothing is paid for before the rough cut is approved:** no sheet, no still, no take and no voice, by API or by hand. Until then
+  whoever has no sheet, and any place without a picture, is drawn in plain shapes (`tools/standins.py`). What is painted afterwards goes
+  into the layout without a new approval, as long as nobody moves, and the layout's checks run again with it before the first still. The
+  stills and the takes follow the rough cut: a still is painted over a rough frame that it went through, and a take is asked for the moves
+  that it showed.
+- **What the checks see.** That the cuts don't come at an even beat; that nobody is in a picture twice or does the same thing twice, that
+  everyone who is seen has something to do, and that a camera that moves says what it answers; that everyone is placed, on their own
+  side, in the picture and as big as the lineup says; that nobody vanishes, and every contact is on a picture; that nobody far off seems to touch
   someone near, that a pose holds what its beat says, and that the words of a picture name nobody who isn't in it; that a
   picture against the light is dark all over, with the sun in it, that the light doesn't jump at a cut inside one place, nor
   turn in a take, which the edit does better, and that the thumbnail shows the hero's face, big; that an upright cut from the
@@ -70,12 +79,14 @@ picture: the stills of the others are made meanwhile, and that one, with whateve
   subscription. They should save more than that in takes, since a fault seen in a still is never filmed.
 - **Still to come:** the craft checks (among them the retell test) and the reference profile that the final review compares
   with. They were written elsewhere and aren't in this repo yet; the places for them are marked.
-- An episode made before there were stages has no entry in `production.json`, and works as it did.
+- An episode made before there were stages has no entry in `production.json`, and works as it did. One that was past the layout before
+  there was a rough cut goes on without one.
 
 ## How it stays cheap
 
 - Quality bar: the same faces and voice in every shot, and a clear story. Not studio polish.
-- Plan in text first, then in rough frames that cost nothing, then in stills. A shot is only filmed between approved stills.
+- Plan in text first, then in rough frames and a rough cut that cost nothing, then in stills. A shot is only filmed between
+  approved stills.
 - Try at low resolution (360p or 720p), make finals at 1080p, and only for shots in the cut.
 - Narration is a separate track, never the video model's voice, so it never changes.
 - Every language shares the same picture. No lip-sync and no words in the picture, so a new
@@ -136,14 +147,15 @@ Each part has "done when" criteria. "Looks fine" does not move it forward.
   look has entries and sheets of its own, made from the first look's sheets. An entry can carry its own words
   and pictures (`sheet_prompt`, `sheet_refs`), and a place that shots must match can have a sheet too.
 - By hand, `tools/cards.py --sheets` writes a card for every sheet the episode still needs.
-- Every face and pose the beats name is drawn on a sheet before a picture needs it. No model is asked to invent one.
+- Every face and pose the beats name is drawn on a sheet before a picture needs it, and after the rough cut is approved. No model is
+  asked to invent one.
 - Each character has a key colour, by which `tools/scale.py` measures them, or a note that says why they can't have one. In a finished
   still, an outline that runs exactly where the layout has it settles their size and place, whatever the light does to the colour.
 - **Done when:** Harsh approves every sheet the first episode needs, and the check finds every
   cast member a shot names.
 
 ### Part 3: shots (hand route first)
-- Skills `layout`, `keyframes` and `shots`: the stages from the map to the takes ("Stages"). On both routes the request is
+- Skills `layout`, `roughcut`, `keyframes` and `shots`: the stages from the map to the takes ("Stages"). On both routes the request is
   written by a tool from the approved work. By hand, `tools/cards.py --keyframes` and `--motion` say for each picture and take
   what to attach, what to paste, the settings, and the file name to save the download as.
 - Skill `intake`: stills and takes come back named by shot (`s03_take2.mp4`); tools check each one against the plan, the

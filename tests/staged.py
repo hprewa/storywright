@@ -2,7 +2,7 @@
 
 Its pictures are drawn here, in a temporary folder, out of flat shapes, and its clips are made of them by ffmpeg, so the
 repo holds no media. `show(self)` gives a test its own copy to break; `picked(...)` adds keyframes that are right, `film(...)`
-a take that is right, and each has ways to go wrong.
+a take that is right, and each has ways to go wrong. `rough(...)` is a rough cut of it that nobody would want to watch.
 """
 
 import copy
@@ -20,6 +20,7 @@ import beats  # noqa: E402
 import budget  # noqa: E402
 import images  # noqa: E402
 import layout  # noqa: E402
+import roughcut  # noqa: E402
 import view  # noqa: E402
 
 budget.PRICES = ROOT / "tests" / "prices.json"  # fixed, so refreshing a price can't change what the tests show
@@ -92,9 +93,11 @@ PLAN = {
     "beats": BEATS,
     "shots": [
         {"id": "s01", "seconds": 1.5, "picture": "The giant reaches for the hero.", "cast": ["hero", "giant", "child"], "beats": ["b1", "b2"],
-         "camera": "main"},
-        {"id": "s02", "seconds": 1.5, "picture": "Closer: he ducks.", "cast": ["hero", "giant", "child"], "beats": ["b2", "b3"], "camera": "close"},
-        {"id": "s03", "seconds": 1, "picture": "It backs away.", "cast": ["hero", "giant"], "beats": ["b3", "b4"], "camera": "main"}]}
+         "camera": "main", "does": {"hero": "lifts his stick", "child": "runs for the doorway", "giant": "strides in and grabs at the hero"}},
+        {"id": "s02", "seconds": 1.5, "picture": "Closer: he ducks.", "cast": ["hero", "giant", "child"], "beats": ["b2", "b3"], "camera": "close",
+         "does": {"hero": "ducks under the hand", "child": "slips inside", "giant": "swings its hand and misses"}},
+        {"id": "s03", "seconds": 1, "picture": "It backs away.", "cast": ["hero", "giant"], "beats": ["b3", "b4"], "camera": "main",
+         "does": {"hero": "gets up and grins", "giant": "stumbles back, holding its chest"}}]}
 PRODUCTION = {"budget_per_episode": 15.0, "routes": dict.fromkeys(("cast", "stills", "shots", "narration", "music"), "api"),
               "resolution": {"try": "360p", "final": "720p"}, "image_size": "2k"}
 
@@ -230,6 +233,14 @@ def picked(folder, ep, change=None, plan=PLAN):
                 out.parent.mkdir(exist_ok=True)
                 shutil.copy(layout.picture(ep, frame), out)
             picks["ends" if frame["which"] == "end" else "stills"][frame["shot"]] = out.relative_to(folder).as_posix()
+
+
+def rough(folder, ep, name="rough.mp4"):
+    """A film as long as the plan, with the record that it was made of the plan as it is now. Returns its path."""
+    plan, out = json.loads((Path(ep) / "episode.json").read_text(encoding="utf-8")), Path(ep) / name
+    run("-f", "lavfi", "-i", f"color=gray:s=64x36:r=24:d={sum(s['seconds'] for s in plan['shots'])}", out)
+    roughcut.record(out).write_text(json.dumps({"made_of": roughcut.made_of(folder, plan, layout.load(ep))}))
+    return out
 
 
 def film(folder, ep, sid, name="take1", seconds=4.0, stops=99, only=None, people="", clip=""):

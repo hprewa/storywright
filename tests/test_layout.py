@@ -114,9 +114,11 @@ class PlantedFaults(Case):
         self.plan["beats"][3]["place"] = "moon"
         self.expect("b4: the layout has no place 'moon'")
 
-    def test_a_face_is_drawn_before_it_is_needed(self):
+    def test_a_face_may_wait_for_its_sheet_until_something_is_painted(self):
+        """Nothing is paid for before the rough cut is approved, and a sheet is. tools/keyframes.py asks for it before the first still."""
         (self.show / "cast" / "faces" / "giant_shocked.png").unlink()
-        self.expect("b3: the sheet of giant's face 'shocked' isn't made yet")
+        self.assertEqual(layout.problems(self.show, self.lay, self.plan, self.cast), [])
+        self.assertIn("not made yet", board.layout_pack(self.show, self.ep))
 
     def test_everyone_has_a_height_and_a_picture(self):
         del self.lay["people"]["hero"]["tall"]
@@ -538,7 +540,7 @@ class Drawing(Case):
         for file in (self.ep / "layout").iterdir():
             file.unlink()
         self.assertIn("the lineup and 6 rough frames", layout.draw(self.show, self.ep)[0])
-        self.assertEqual(len(list((self.ep / "layout").iterdir())), 7)
+        self.assertEqual(len(list((self.ep / "layout").glob("*.jpg"))), 7)
 
     def test_a_pose_is_cut_off_its_sheet(self):
         sheet = view.Layer((300, 200))

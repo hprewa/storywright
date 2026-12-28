@@ -199,7 +199,7 @@ def figure(show, lay, place, view, beat, who, poses={}):
             "stands": None if up else (x, y, 0.45 * man["tall"] * per, 0.45 * man["tall"] * per * min(1, view["at"][2] / away)),
             "ground": None if up or at[2:] and at[2] else (at, (u, v), broad * ASPECT / per, tall / per),
             "front": [flip(p) for p in pose.get("front", [])], "back": pose.get("back", pose.get("looks") == "away"),
-            "glows": man.get("glows"), "shines": pose.get("shines", False), "sheet": pose.get("sheet"),
+            "glows": man.get("glows"), "shines": pose.get("shines", False), "sheet": pose.get("sheet"), "waits": pose.get("waits", False),
             "points": {k: (left + flip(p)[0] * broad, top + p[1] * tall) for k, p in pose.get("points", {}).items()}}
 
 

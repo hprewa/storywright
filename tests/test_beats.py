@@ -155,6 +155,27 @@ class PlantedFaults(unittest.TestCase):
         for wrong in (["main"], ["main", "close", "main"], ["main", ""], []):
             self.shot(0, "s01: needs its beats and a camera", camera=wrong)
 
+    def test_what_happens_in_a_shot_is_written_so_that_it_can_be_shown(self):
+        fine = {"does": {"hero": ["lifts his stick"]}, "reacts_to": "the hand", "beat_times": [0, 1.2], "camera": ["main", "close"],
+                "camera_times": [0.5, 1.5], "again": "the hand is what it is about"}
+        self.assertEqual(self.found(lambda plan: plan["shots"][0].update(fine)), [])
+        self.shot(0, "s01: 'does' must say who does what", does="everyone runs")
+        self.shot(2, "s03: 'does' names child, who is not in the shot", does={"child": "waves"})
+        self.shot(0, "s01: 'does' has 2 texts for hero, and the shot has 1 step from beat to beat", does={"hero": ["ducks", "runs"]})
+        self.shot(0, "s01: 'does' must say what hero does", does={"hero": " "})
+        self.shot(0, "s01: 'does' has 11 words for hero; at most 10", does={"hero": "ducks and rolls and gets up and runs off up there"})
+        self.shot(0, "s01: 'reacts_to' must say something, or not be there", reacts_to="")
+        for wrong in ([1.2, 0.3], [0, 1, 1.5], [0, 2], "at once"):
+            self.shot(0, "s01: 'beat_times' must be 2 beats, one after the other, within its 1.5 s", beat_times=wrong)
+        self.shot(0, "s01: 'camera_times' must be 2 moments, one after the other, within its 1.5 s", camera=["main", "close"], camera_times=[0, 9])
+        self.shot(0, "s01: has 'camera_times', but its camera stays where it is", camera_times=[0, 1])
+
+    def test_what_someone_does_may_change_from_step_to_step(self):
+        shot = {"seconds": 6, "beats": ["b1", "b2", "b3"], "does": {"hero": ["ducks", "runs"], "giant": "looks round"}}
+        self.assertEqual([beats.does(shot, who, step) for who, step in (("hero", 0), ("hero", 1), ("hero", None), ("giant", 1), ("child", 0))],
+                         ["ducks", "runs", "ducks, then runs", "looks round", ""])
+        self.assertEqual((beats.times(shot), beats.times({**shot, "beat_times": [1, 2, 6]})), ([0, 3, 6], [1, 2, 6]))
+
     def test_every_shot_names_its_beats_and_its_camera(self):
         self.shot(0, "s01: needs its beats and a camera", camera="")
         self.shot(0, "s01: needs its beats and a camera; there is no beat b9", beats=["b1", "b9"])

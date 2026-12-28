@@ -1,6 +1,6 @@
 ---
 name: director
-description: "Run a Storywright show from chat: set up a new show, or make its next episode, trailer or Short one checked stage at a time (beats, layout, keyframes, animatic, motion, edit, sound, final review, publishing), on the routes and budget the show sets. Use when the person asks to start a show, make the next episode, or continue one, or asks where an episode stands."
+description: "Run a Storywright show from chat: set up a new show, or make its next episode, trailer or Short one checked stage at a time (beats, layout, rough cut, keyframes, animatic, motion, edit, sound, final review, publishing), on the routes and budget the show sets. Use when the person asks to start a show, make the next episode, or continue one, or asks where an episode stands."
 ---
 
 # Director
@@ -33,14 +33,15 @@ person before any model is used.
 
 ## Making an episode
 
-Stills first, then motion. Every stage ends at a gate: its checks pass, then the person approves. `tools/stage.py` keeps the
+First a rough cut that costs nothing, then stills, then motion. Every stage ends at a gate: its checks pass, then the person approves. `tools/stage.py` keeps the
 order and the approvals, and the tools that spend money refuse to run ahead of it.
 
 | Stage | Skill | What the person approves |
 | --- | --- | --- |
 | beats | `story` | the script, and who is where, holding and showing what, at every beat |
-| layout | `layout`, and `cast` for a new sheet, face or pose | the layout pack: the map, the sizes, every shot in rough |
-| keyframes | `keyframes` | the board: the start and end still of every shot, in order |
+| layout | `layout` | the layout pack: the map, the sizes, every shot in rough |
+| roughcut | `roughcut` | the whole episode as a rough moving film, at its true length. This yes lets the first picture be paid for |
+| keyframes | `cast` for a new sheet, face or pose; `keyframes` | the board: the start and end still of every shot, in order |
 | animatic | `assemble` | the stills in time with temporary sound, watched at full speed |
 | motion | `shots`, `intake` | the picked takes |
 | edit | `assemble` | the cut |
@@ -52,7 +53,7 @@ Then `publish`: `tools/launch.py check`, and the package. The person posts it.
 At every stage:
 
 1. `python3 tools/stage.py show SHOW_DIR EPISODE_DIR` says where the episode is. Once the plan has beats, `start` begins it.
-2. Do the stage's work with its skill. Before the first keyframe, and again before the first take, run `tools/budget.py`. Over
+2. Do the stage's work with its skill. Before the first paid picture, and again before the first take, run `tools/budget.py`. Over
    budget: show the person the list it prints and let them choose. Never change a route or the budget yourself.
 3. `tools/stage.py check SHOW_DIR EPISODE_DIR [FILE]` runs the stage's checks and logs what fails. Fix the cause, not the line.
 4. Send the person what the stage made, on one page or as one film, with what the checks couldn't judge, and wait.
