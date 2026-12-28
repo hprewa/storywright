@@ -391,3 +391,18 @@ Append-only, newest at the bottom.
   at the start of each episode, and one figure for all would either stop a finished episode's next Short or let the new one spend too much.
 - 2026-12-28: A limit for an episode that doesn't exist stops every paid call. Why: with its folder written wrong, the episode would go on with the
   show's higher limit, and nobody would know.
+- 2026-12-28: A place can have palms: a bare trunk, and leaves at the top only. Why: a grove of round trees hides everyone who fights in it.
+- 2026-12-28: Whoever stands on a spot given in numbers is said to be at the nearest one that has a name. Why: in a long fight hardly anybody stands on
+  a named spot, and the map and the pages said nothing of where they went.
+- 2026-12-28: Poses change half-way between two beats, but those of a blow or a flash only just before it. Why: in the first long fight every kick
+  was seen a second before it hit.
+- 2026-12-28: A thing that moves, such as a tree that falls, is in the cast, and its face is "none". Why: only what is in the cast can go anywhere,
+  and a model was about to be asked for the tree's expression.
+- 2026-12-28: The captions of the rough cut stand in the corner where they hide the least of anyone, and a face counts most. Why: they lay over the
+  very people whose doings were to be judged.
+- 2026-12-28: In a place with many beats the steps are drawn on several maps, a few shots on each. Why: sixty beats of a fight on one map were a
+  heap of numbers.
+- 2026-12-28: In the table of a fight, whoever is ahead of the threat at some time stands on the side of the hero. Why: one hero was knocked down and
+  another fought on, and the page had nothing to say of that side for seven shots.
+- 2026-12-28: The page of the rough cut has one list of questions, and only counts the poses and the cameras that wait to be painted. Why: it is
+  answered from a phone, and a hundred lines stood between the film and the shots.
