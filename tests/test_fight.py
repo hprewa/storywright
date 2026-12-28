@@ -1,7 +1,9 @@
 """A fight is filmed in exchanges, and the edit cuts each into short pieces: from the plan to the film, every tool has to mean the same moments by
 them, and a fight that drags, never rests or beats like a machine is found while it is still words."""
 
+import contextlib
 import copy
+import io
 import subprocess
 import sys
 import unittest
@@ -41,6 +43,11 @@ class Case(unittest.TestCase):
 
     def save(self):
         staged.write(self.ep, episode=self.plan, layout=self.lay)
+
+    def run_tool(self, tool, *args):
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            code = tool.main([tool.__name__, *map(str, args)])
+        return code, said.getvalue()
 
 
 class Moments(unittest.TestCase):
@@ -166,6 +173,22 @@ class Rhythm(unittest.TestCase):
             stage.approve(show, ep, "beats", "Fine.")
         self.assertIn("the fight is slow", str(e.exception))
         self.assertTrue(stage.checks(show, ep, "roughcut", staged.rough(show, ep))["rhythm"])
+
+
+class ByHand(Case):
+    def test_the_check_of_a_plan_says_that_its_fight_drags(self):
+        del self.shot["cuts"]
+        self.plan["target_seconds"] = 12
+        for shot, long in zip(self.plan["shots"], (4, 5, 3)):
+            shot["seconds"] = long
+        self.save()
+        code, said = self.run_tool(episode, "check", self.ep / "episode.json")
+        self.assertEqual((code, "the fight is slow" in said), (1, True), said)
+        for beat in self.plan["beats"]:
+            del beat["hear"]
+        self.save()  # a plan from before its beats said what we hear: its film is made, and it stays as right as it was
+        code, said = self.run_tool(episode, "check", self.ep / "episode.json")
+        self.assertEqual((code, "the fight is slow" in said), (0, False), said)
 
 
 class Views(Case):
@@ -328,6 +351,19 @@ class Takes(Case):
         found = takes.checked(self.show, self.ep, "s02", file)["aim"]
         self.assertEqual(len(found), 1)
         self.assertIn("s02_take1.mp4: its piece 2 is on the giant, and cuts off their head: in this take their top is at", found[0])
+
+    def test_a_closer_piece_on_someone_who_cannot_be_measured_goes_to_the_eye(self):
+        """The check can't know if their head is in it, so it says so, and stops nothing."""
+        self.save()
+        staged.picked(self.show, self.ep, plan=self.plan)
+        file = staged.film(self.show, self.ep, "s02")
+        code, said = self.run_tool(takes, "check", self.show, self.ep, "s02", file)
+        self.assertEqual((code, "by eye" in said), (0, False), said)
+        staged.write(self.show, cast={"cast": [{**{k: v for k, v in c.items() if k != "key"}, "unkeyed": "grey on grey"} if c["id"] == "giant" else c
+                                               for c in staged.CAST]})
+        code, said = self.run_tool(takes, "check", self.show, self.ep, "s02", file)
+        self.assertEqual(code, 0, said)
+        self.assertIn("by eye: s02: its piece 2 is on 'giant', who has no colour of their own to be measured by: is their head in it?", said)
 
     def test_a_take_is_asked_for_as_long_as_what_happens_in_it(self):
         self.shot.update(camera=["main", "close"], reacts_to="the hand", camera_times=[0.2, 1.7])
