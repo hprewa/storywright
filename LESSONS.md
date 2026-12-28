@@ -22,6 +22,13 @@ Watch every cut at full speed, not just each shot on its own.
   stands and fires reads as a machine. (28 Dec)
 - **Don't show the same action twice from two sides.** He ran in with the camera behind him, and then ran in again, seen from inside.
   Each take was right, and the cut made him do it twice. (28 Dec)
+- **A fight goes to and fro, and takes its time.** Harsh sent back a story whose fight was over after one good idea: real ones don't end that
+  fast. Let the lead change hands several times, each turn coming out of the one before, and give the fight half of the film or more. The
+  beats say who is ahead, and the check counts it. (28 Dec)
+- **Take the moves from real fights.** The two size each other up, fake, and miss more often than they hit. They grab, shove and fall, and
+  getting up takes a moment. Someone heavy can't stop at once, and that is the smaller one's chance. Nobody is caught by the same trick twice.
+  They tire, breathe hard, and stay as dirty as they got. And it ends on a slip or an opening, not on one more blow that is somehow bigger.
+  (28 Dec)
 - **Cut a fight fast, and let it rest once.** Short shots between each blow and whoever reacts to it, a calm moment held long, and never an
   even beat: so Harsh asked, after a fight of 55 seconds in which only four cuts could be seen. Within a second after a blow there is a cut,
   most pieces last two seconds at the most, and one is held for three or more. The approval of the beats asks for it. (28 Dec)

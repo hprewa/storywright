@@ -283,6 +283,14 @@ class ThePage(Case):
         del self.shots[2]["does"]
         self.assertEqual([rows()[0], rows()[-1]], [head, "<td>s03</td><td>–</td><td>its shadow</td>"])
 
+    def test_a_fight_shows_who_is_ahead(self):
+        for beat, who in zip(self.plan["beats"], ("giant", None, "nobody", "hero")):
+            beat.update({"ahead": who} if who else {})
+        self.shots[1]["beats"] = ["b2", "b3", "b4"]
+        self.shots[2]["beats"] = ["b4", "b4"]
+        last = re.findall(r">([^<]*)</t[hd]></tr>", "".join(board.exchange(self.lay, self.plan)))
+        self.assertEqual(last, ["Who is ahead", "The giant", "Nobody, then The hero", "The hero"])
+
     def test_only_a_fight_is_asked_about(self):
         del self.plan["fight"]
         page = self.page()

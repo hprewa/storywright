@@ -480,6 +480,16 @@ class OnTheApiRoute(Case):
                       "natural motion blur", "feet step and grip the ground and never slide", "The camera doesn't move."):
             self.assertIn(words, data)
 
+    def test_whoever_is_pushed_back_may_slide(self):
+        staged.picked(self.show, self.ep)
+        for does, words in (("strides in and grabs at the hero", "and never slide"), ("shoves the hero back", "and slide only where somebody is pushed")):
+            plan = staged.fresh()[0]
+            plan["shots"][0]["does"]["giant"] = does
+            staged.write(self.ep, episode=plan)
+            self.reach("motion")
+            self.make("s01", go=True)
+            self.assertIn(f"feet step and grip the ground {words}", json.dumps(self.sent[-1]))
+
     def test_a_clip_is_filmed_without_the_light_that_the_edit_draws(self):
         staged.picked(self.show, self.ep)
         self.reach("motion")

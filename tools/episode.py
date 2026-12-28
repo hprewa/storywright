@@ -32,7 +32,7 @@ shot and what is wrong. Rules (SPEC.md, Part 1):
   shot ("from", "to"). The threat is in the cast of every shot between them, or the shot's "threat_seen"
   says what of it we see (its shadow, its beam); in the first shot it is there itself, before anyone reacts.
   In a beat where it is there, nobody else has a smiling face, unless their "why" says that it is meant. "slow" says why the
-  fight isn't cut fast, if it isn't (tools/beats.py);
+  fight isn't cut fast, if it isn't, and "one_way" why it doesn't go to and fro (tools/beats.py);
 - "thumbnail" names the picture that will stand for the episode where viewers choose: a shot's still ("s08"), or the
   still of its end ("s08_end"). In an episode made in stages it can be a still of its own (tools/beats.py says how);
 - an episode made in stages has "beats", and they hold (tools/beats.py). Its shots need no prompts: stills and
@@ -309,7 +309,7 @@ def asked(plan):
     """What the approval of the beats asks of a plan that has no faults, as {check: [what is wrong]}. `problems` leaves it out, or an episode that
     was finished before a check was there would be wrong all of a sudden."""
     import hear
-    return {"hear": hear.unheard(plan), "rhythm": beats.rhythm(plan), "light": beats.stray(plan)}
+    return {"hear": hear.unheard(plan), "rhythm": beats.rhythm(plan), "to and fro": beats.tussle(plan), "light": beats.stray(plan)}
 
 
 def main(argv):

@@ -33,6 +33,8 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
 - [x] S.3d Fights that are cut fast: an exchange is one take, and the edit cuts it into short pieces (`cuts`), in the rough cut, the animatic and
       the film alike. The approval of the beats asks for the rhythm. Built and tested, and tried on one take of a finished fight; merged by
       Harsh (2026-12-28)
+- [ ] S.3e Fights that go to and fro, as real ones do: the beats say who is ahead, the approval of the beats asks that each side is, twice at
+      least, and the page of the rough cut shows it, shot by shot. Built and tested (2026-12-28); waiting for Harsh
 - [ ] S.4 The keyframes: skill, `tools/keyframes.py`, the board. Built and tested. A real episode's stills are made (2026-12-26),
       each as an edit of its rough frame, but for three that wait for the approval of one picture. What that needed is in too: requests
       that say what stays before what changes, and a size check that looks at outlines where the light changes the colours

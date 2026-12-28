@@ -381,3 +381,9 @@ Append-only, newest at the bottom.
   was approved. Without any light the seal is what it was, so that the approvals of finished episodes hold.
 - 2026-12-28: A flash or an impact belongs to the first shot that reaches its beat, and a flash goes on after the cut. Why: a blow is seen once, and a
   light that stops dead at a cut shows the cut.
+- 2026-12-28: In a fight the beats say who is ahead, and each side has to be, twice at least. Why: Harsh asked for fights that go to and fro and last
+  longer ("fight doesn't end this fast, so let's replicate real scenario of real fight"). A script can't judge a fight, but it can count its turns.
+  Up to 20 seconds a fight needs none, and `one_way` says why another one has none.
+- 2026-12-28: Whoever helps against the threat is on one side with the hero. Why: a friend who steps in turns the fight as much as the hero does.
+- 2026-12-28: The request for a clip says that feet never slide, unless its own words have somebody pushed, slipping or falling. Why: a shove would
+  have been asked for and forbidden in one breath. Not tried on a paid take yet.
