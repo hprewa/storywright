@@ -232,6 +232,30 @@ class TheWords(Case):
         self.assertEqual(len(said), 3)
         self.assertLess(max(end for _, _, end in said), 1.1)
 
+    def test_the_captions_keep_clear_of_everyone(self):
+        """They stood at the bottom left, whatever was there: over the feet of two who had just thrown somebody, and nobody saw them do it."""
+        way = self.way(0)
+        clip = roughcut.Clip(self.show, way, 0, 0, self.ep)
+        written = roughcut.texts(self.show, way, 0, clip.long, "He lifts his stick.")
+
+        def where(*boxes):
+            clip.people = [[{"box": box, "points": {}} for box in boxes]] * clip.long
+            return next(at for text, _, _, at, *_ in roughcut.over(written, clip, 0) if text.startswith("the hero:"))
+        self.assertEqual(where(), "x=16:y=h-th-56")  # above the line that is said
+        self.assertEqual(where((0.1, 0.5, 0.1, 0.4)), "x=w-tw-16:y=h-th-56")
+        self.assertEqual(where((0.1, 0.5, 0.1, 0.4), (0.8, 0.5, 0.1, 0.4)), "x=16:y=84")  # below the shot's number and the sounds
+        self.assertEqual(where((0.1, 0.1, 0.1, 0.8), (0.8, 0.5, 0.1, 0.4)), "x=w-tw-16:y=84")
+        self.assertEqual(where((0, 0, 1, 1)), "x=16:y=h-th-56")  # no place is better than another
+        everyone = [{"box": (0, 0.6, 1, 0.4), "points": {}}, {"box": (0, 0, 1, 0.6), "points": {"face": [0.1, 0.18]}}]
+        clip.people = [everyone] * clip.long
+        self.assertEqual(roughcut.over(written, clip, 0)[2][3], "x=w-tw-16:y=84")  # a face counts for more than a sleeve
+        self.shots[0]["does"]["hero"] = "lifts his stick high over his head and shakes it at whoever comes in by the gate"
+        written = roughcut.texts(self.show, self.way(0), 0, clip.long, "")
+        clip.people = [[{"box": (0, 0.6, 1, 0.4), "points": {}}]] * clip.long
+        lines = [(at, text) for text, _, colour, at, *_ in roughcut.over(written, clip, 0) if colour == "0xffe08a"]
+        self.assertEqual([at for at, _ in sorted(lines)], ["x=16:y=121", "x=16:y=84"])
+        self.assertTrue(dict(lines)["x=16:y=84"].startswith("the hero: lifts"))  # its first line is the upper one
+
     def test_a_line_is_written_and_said_by_a_temporary_voice(self):
         self.plan["languages"] = ["en", "hi"]
         self.shots[1]["narration"] = {"en": "He ducked.", "hi": "वह झुक गया।"}
