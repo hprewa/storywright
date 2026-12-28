@@ -3,7 +3,7 @@
     python3 tools/animatic.py SHOW_DIR EPISODE_DIR LANG OUT.mp4 [--rough]
 
 Each shot shows its start still for the first half of its length and its end still for the second, each with the shot's id in
-a corner. Then the cut is made as the film will be (tools/assemble.py): the same lengths, transitions, effects, beds,
+a corner. A shot that the edit cuts ("cuts", tools/beats.py) shows them piece by piece, as close as each piece will be. Then the cut is made as the film will be (tools/assemble.py): the same lengths, transitions, effects, beds,
 music and voices, as far as they are there yet. A line that has no recording is written in the picture instead, and an
 effect whose file is missing is left out; both are listed, so nobody takes the silence for the plan. --rough uses the
 layout's rough frame where a keyframe isn't picked yet.
@@ -25,6 +25,7 @@ import beats  # noqa: E402
 import episode  # noqa: E402
 import images  # noqa: E402
 import layout  # noqa: E402
+import moves  # noqa: E402
 import stage  # noqa: E402
 from images import Refused  # noqa: E402
 
@@ -49,23 +50,45 @@ def made_of(show, ep, plan, takes, rough=False):
     return [[*stage.timing(show, s), [stage.sum_of(p) if p else None for p in found.get(s["id"], [])]] for s in plan["shots"]]
 
 
-def clip(pictures, seconds, label, words, out):
-    """A silent clip of a shot's stills, one after the other, with its id, and its line if nobody has said it yet."""
-    frames = round(seconds * assemble.FPS)
-    parts = [frames - frames // 2, frames // 2] if len(pictures) > 1 else [frames]
-    graph = [f"[{k}:v]{assemble.filled()}setsar=1,fps={assemble.FPS},trim=end_frame={n},setpts=PTS-STARTPTS,format=yuv420p[p{k}]"
-             for k, n in enumerate(parts)]
-    text = [(label, 22, "x=16:y=h-th-14")] + ([(line, 34, f"x=(w-tw)/2:y=h-{44 * (len(words) - k) + 20}") for k, line in enumerate(words)])
+def label(shot, n=None):
+    """What stands in a corner of a shot: its id and length, or those of one of its pieces, from 0."""
+    if n is None or not shot.get("cuts"):
+        return f"{shot['id']} · {shot['seconds']:g} s"
+    piece = beats.pieces(shot)[n]
+    return f"{shot['id']} · {n + 1} of {len(shot['cuts'])} · {round(piece['to'] - piece['from'], 2):g} s"
+
+
+def timed(shot, pictures, frames, way=None, show=None):
+    """[(a still, for how many frames, the part of it that is seen, what stands in its corner)] for a shot: the nearer of its two at every
+    moment. `frames` is all that is needed of it, a transition's share included. `way` (tools/moves.py) knows how close its pieces are."""
+    if len(pictures) < 2 or not shot.get("cuts"):
+        parts = [frames - frames // 2, frames // 2] if len(pictures) > 1 else [frames]
+        return [(still, long, moves.WHOLE, shot["id"]) for still, long in zip(pictures, parts)]
+    out, half = [], beats.action(shot) / 2
+    for n, piece in enumerate(beats.pieces(shot)):
+        begins, turns, ends = (round(at * assemble.FPS) for at in (
+            piece["at"], min(piece["until"], max(piece["at"], piece["at"] + half - piece["from"])), piece["until"]))
+        ends = frames if n + 1 == len(shot["cuts"]) else ends
+        out += [(still, b - a, way.part(show, n) or moves.WHOLE, label(shot, n))
+                for still, a, b in ((pictures[0], begins, turns), (pictures[1], turns, ends)) if b > a]
+    return out
+
+
+def clip(stills, words, out):
+    """A silent clip of a shot's stills (`timed`), one after the other, with its id, and its line if nobody has said it yet."""
+    frames = sum(long for _, long, *_ in stills)
     with tempfile.TemporaryDirectory() as tmp:
-        draw = []
-        for k, (line, size, at) in enumerate(text):
+        def written(k, line, size, at):
             path = Path(tmp) / f"{k}.txt"
             path.write_text(line, encoding="utf-8")
-            draw.append(f"drawtext=textfile={path}:fontsize={size}:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=7:{at}")
-        graph.append("".join(f"[p{k}]" for k in range(len(parts))) + f"concat=n={len(parts)}:v=1:a=0,{','.join(draw)}[v]")
-        assemble.ffmpeg(*[a for p in pictures[:len(parts)] for a in ("-loop", "1", "-framerate", str(assemble.FPS), "-i", str(p))],
+            return f"drawtext=textfile={path}:fontsize={size}:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=7:{at}"
+        graph = [f"[{k}:v]{assemble.nearer(part)}{assemble.filled()}setsar=1,fps={assemble.FPS},trim=end_frame={long},setpts=PTS-STARTPTS,"
+                 f"format=yuv420p,{written(f'corner{k}', says, 22, 'x=16:y=h-th-14')}[p{k}]" for k, (_, long, part, says) in enumerate(stills)]
+        draw = [written(k, line, 34, f"x=(w-tw)/2:y=h-{44 * (len(words) - k) + 20}") for k, line in enumerate(words)]
+        graph.append("".join(f"[p{k}]" for k in range(len(stills))) + f"{','.join([f'concat=n={len(stills)}:v=1:a=0', *draw])}[v]")
+        assemble.ffmpeg(*[a for still, *_ in stills for a in ("-loop", "1", "-framerate", str(assemble.FPS), "-i", str(still))],
                         "-f", "lavfi", "-t", f"{frames / assemble.FPS:.5f}", "-i", f"anullsrc=r={assemble.RATE}:cl=stereo",
-                        "-filter_complex", ";".join(graph), "-map", "[v]", "-map", f"{len(parts)}:a", "-c:v", "libx264", "-crf", "20",
+                        "-filter_complex", ";".join(graph), "-map", "[v]", "-map", f"{len(stills)}:a", "-c:v", "libx264", "-crf", "20",
                         "-preset", "veryfast", "-c:a", "aac", str(out))
 
 
@@ -109,7 +132,10 @@ def make(show, ep, lang, out, rough=False):
                 chosen[sid] = str(Path(tmp) / f"{sid}.mp4")
                 # a transition shows a little more of a shot than its own length
                 over = sum(episode.transition(s)[1] / 2 for s in (shot, *plan["shots"][plan["shots"].index(shot) + 1:][:1]))
-                jobs.append((found[sid], shot["seconds"] + over, sid, wrapped(words) if not voice else [], chosen[sid]))
+                way = moves.Way(layout.load(ep), plan, shot) if shot.get("cuts") else None
+                jobs.append((timed(shot, found[sid], round((shot["seconds"] + over) * assemble.FPS), way, show),
+                             wrapped(words) if not voice else [], chosen[sid]))
+            shot.pop("cuts", None)  # they are in the clip
         gone = [b["file"] for b in plan.get("beds", []) if not (show / b["file"]).is_file()]
         later += [f"no sound file yet: {f}" for f in gone]
         plan["beds"] = [b for b in plan.get("beds", []) if b["file"] not in gone]

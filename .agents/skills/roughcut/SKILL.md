@@ -23,9 +23,11 @@ under it. Whoever has no sheet yet is drawn in plain shapes (`tools/standins.py`
    answers (`reacts_to`). When something doesn't take the whole shot, say when: `beat_times` for the people, `camera_times` for the camera.
 2. `python3 tools/moves.py SHOW_DIR EPISODE_DIR`, and fix every line it prints: someone who is in a picture twice, an action that is shown
    twice, a size that jumps at a cut, somebody with nothing to do, a camera that moves without a reason, a line that is said by someone
-   whose face we see.
+   whose face we see, two pieces of a take that show nearly the same.
 3. **Make the film, and watch it once at full speed** before you look at anything else. Then shot by shot: where does the eye go, what
-   is over too soon, where does nothing happen? In a fight, read only what the opponent does, from shot to shot. Mend it now.
+   is over too soon, where does nothing happen? In a fight, read only what the opponent does, from shot to shot, and feel its beat: short
+   pieces after every blow, one calm moment that is held, never an even beat. The pieces of an exchange (`cuts`) are in this film as they will
+   be in the finished one, as close and as long. Mend it now.
 4. **The page.** Send Harsh the film and its questions, and wait: Does the story read? Does everyone do something in every shot? Is
    anything too long, too short or in the wrong place? Does the fight go both ways?
 5. **They want something changed.** A length, a caption or a time inside a shot: change the plan, and make the film again. Somebody

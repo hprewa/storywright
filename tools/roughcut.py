@@ -5,7 +5,8 @@
 Every shot has its true length and is joined to the others as the plan says (tools/assemble.py). In it everyone goes over the set from
 beat to beat, at their true size, and the camera makes its move (tools/moves.py). A place that has a picture is shown in it, and moves as
 the camera does; where the camera goes from one picture of it to another, the two melt into each other half-way. A place without one is
-drawn in plain shapes. Effects are drawn in code. Whoever has no sheet yet is there as a stand-in (tools/standins.py).
+drawn in plain shapes. Effects are drawn in code. Whoever has no sheet yet is there as a stand-in (tools/standins.py). Where the edit cuts
+inside a take ("cuts", tools/beats.py), so does this: every piece is there, as close as it will be.
 
 What can't be drawn yet is said in a short caption, from the shot's "does": whatever someone does without going anywhere or changing
 their pose, and a camera that shakes. What can't be heard yet stands at the top right: every turn of the music, and the key sounds of a beat
@@ -123,15 +124,17 @@ def painted(source, eyes, picture):
 
 
 class Clip:
-    """One shot of the rough cut: what goes into ffmpeg, and how it is put together."""
+    """One shot of the rough cut, or one piece of it (`n`, from 0): what goes into ffmpeg, and how it is put together."""
 
-    def __init__(self, show, way, head, tail, tmp):
-        self.show, self.way, self.tmp, self.inputs, self.graph = Path(show), way, Path(tmp), [], []
-        self.long = head + round(way.secs * FPS) + tail
-        self.at = [min(way.secs, max(0, (n - head) / FPS)) for n in range(self.long)]  # the moment that each frame shows
-        self.eyes = [way.eye(t) for t in self.at]
-        self.people = [way.people(show, t) for t in self.at]
-        self.head = head
+    def __init__(self, show, way, head, tail, tmp, n=0):
+        self.show, self.way, self.tmp, self.inputs, self.graph, self.n = Path(show), way, Path(tmp), [], [], n
+        piece, part = way.pieces[n], way.part(show, n) or moves.WHOLE
+        self.first, last = round(piece["at"] * FPS), round(piece["until"] * FPS)
+        self.long = head + last - self.first + tail
+        # the moment that each frame shows
+        self.at = [min(piece["to"], max(piece["from"], piece["from"] - piece["at"] + (self.first + k - head) / FPS)) for k in range(self.long)]
+        self.eyes = [way.eye(t, part) for t in self.at]
+        self.people = [way.people(show, t, part) for t in self.at]
 
     def file(self, *before, path):
         self.inputs += [[*before, "-i", str(path)]]
@@ -139,7 +142,7 @@ class Clip:
 
     def layers(self, drawn, size):
         """An input made of pictures drawn here, one after the other. If all of them are the same it is one, held; so (input, filters)."""
-        path, first, held = self.tmp / f"{self.way.shot['id']}_{len(self.inputs)}.raw", None, True
+        path, first, held = self.tmp / f"{self.way.shot['id']}_{self.n}_{len(self.inputs)}.raw", None, True
         with open(path, "wb") as out:
             for layer in drawn:
                 data = bytes(layer.data)
@@ -305,7 +308,7 @@ class Clip:
         """The captions over all of it: [(text, how large, where, its first frame, the one after its last)]."""
         steps = []
         for k, (text, size, colour, at, first, last) in enumerate(texts):
-            path = self.tmp / f"{self.way.shot['id']}_{k}.txt"
+            path = self.tmp / f"{self.way.shot['id']}_{self.n}_{k}.txt"
             path.write_text(text, encoding="utf-8")
             steps.append(f"drawtext=textfile={path}:fontsize={size}:fontcolor={colour}:box=1:boxcolor=black@0.55:boxborderw=6:{at}"
                          + ("" if (first, last) == (0, self.long) else f":enable='between(n,{first},{last - 1})'"))
@@ -320,10 +323,16 @@ class Clip:
             if len(";".join(self.graph)) < MOST:
                 break
             off *= 2
-        silence = ["-f", "lavfi", "-t", f"{self.long / FPS:.5f}", "-i", f"anullsrc=r={assemble.RATE}:cl=stereo"]
-        assemble.ffmpeg(*[a for i in self.inputs for a in i], *silence, "-filter_complex", ";".join(self.graph), "-map", "[v]", "-map",
-                        f"{len(self.inputs)}:a", "-r", str(FPS), "-frames:v", str(self.long), "-c:v", "libx264", "-crf", "20", "-preset",
-                        "veryfast", "-c:a", "aac", str(out))
+        assemble.ffmpeg(*[a for i in self.inputs for a in i], "-filter_complex", ";".join(self.graph), "-map", "[v]", "-r", str(FPS),
+                        "-frames:v", str(self.long), "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", str(out))
+
+
+def one_after_the_other(clips, out):
+    """Clips without sound, joined to one with a silent sound: a shot out of its pieces."""
+    names = out.with_suffix(".txt")
+    names.write_text("".join(f"file '{clip}'\n" for clip in clips), encoding="utf-8")
+    assemble.ffmpeg("-f", "concat", "-safe", "0", "-i", str(names), "-f", "lavfi", "-i", f"anullsrc=r={assemble.RATE}:cl=stereo", "-map", "0:v",
+                    "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-shortest", str(out))
 
 
 def drawn(way, who, step):
@@ -345,9 +354,9 @@ def drawn(way, who, step):
 def captions(show, way, news=()):
     """What a shot's captions say, and when, in seconds: [(text, from, to)]. What someone does is said while they are in the picture, or all
     the time if the shot never shows them. There are never more than two at a time: where there are more, they take turns. `news` comes first."""
-    shot, looks, words = way.shot, moves.looks(way), way.shot.get("camera_move", "")
-    there = [view.present(show, way.people(show, t)) for t in looks]
-    ends, out, near = [0, *way.times[1:-1], way.secs], [], way.secs / (len(looks) - 1) / 2
+    shot, looks, words = way.shot, moves.looks(show, way), way.shot.get("camera_move", "")
+    there = [view.present(show, way.people(show, t, part)) for t, part, *_ in looks]
+    ends, out = [0, *(beats.shown(shot, t) for t in way.times[1:-1]), shot["seconds"]], []
     for step, (start, end) in enumerate(zip(ends, ends[1:])):
         said = [(line, start, end) for line in news] if not step else []
         said += [(f"the camera: {words}", start, end)] if moves.SHAKES.search(words) else []
@@ -355,10 +364,10 @@ def captions(show, way, news=()):
             says = beats.does(shot, who, step)
             if says and not drawn(way, who, step):
                 them = {who, *(b["who"].get(who, {}).get("with", who) for b in way.beats[step:step + 2])}
-                seen = [t for t, some in zip(looks, there) if some & them]
-                now = [t for t in seen if start <= t <= end]
+                seen = [(since, until) for (*_, since, until), some in zip(looks, there) if some & them]
+                now = [(since, until) for since, until in seen if start <= (since + until) / 2 <= end]
                 if now or not seen:
-                    when = (max(start, now[0] - near), min(end, now[-1] + near)) if now else (start, end)
+                    when = (max(start, now[0][0]), min(end, now[-1][1])) if now else (start, end)
                     said.append((f"{moves.called(way.lay, who)}: {says}", *when))
         said.sort(key=lambda line: line[1] + line[2])
         turns = math.ceil(len(said) / 2)
@@ -371,26 +380,26 @@ def captions(show, way, news=()):
 
 def sounds(way):
     """What can't be heard yet in a shot, and when, in seconds: [(its row, text, from, to)], the turns of the music over its key sounds."""
-    out, music = [], hear.turns(way.plan)
+    out, music, secs = [], hear.turns(way.plan), way.shot["seconds"]
     for row, says in enumerate(("music", "sound")):
         heard = [music[b["id"]] if says == "music" else ", ".join(b.get("hear", {}).get("sounds", [])) for b in way.beats]
-        some = [(t, text) for t, text in zip(way.times, heard) if text]
+        some = [(beats.shown(way.shot, t), text) for t, text in zip(way.times, heard) if text]
         for n, (t, text) in enumerate(some):
-            end = min([way.secs, t + LATER, *(after - SOONER for after, _ in some[n + 1:])])
+            end = min([secs, t + LATER, *(after - SOONER for after, _ in some[n + 1:])])
             out.append((row, f"{says}: {text}", max(0, t - SOONER), end))
     return out
 
 
 def texts(show, way, head, long, line, news=()):
     """Everything that is written over a shot, for Clip.words: its id and length, its line, its captions above that, and its sounds."""
-    said, up = animatic.wrapped(line, 64), 12
-    out = [(f"{way.shot['id']} · {way.secs:g} s", 18, "white", "x=12:y=10", 0, long)]
+    said, up, secs = animatic.wrapped(line, 64), 12, way.shot["seconds"]
+    out = [(animatic.label(way.shot), 18, "white", "x=12:y=10", 0, long)]
     for text in reversed(said):
         out.append((text, 28, "white", f"x=(w-tw)/2:y=h-th-{up}", 0, long))
         up += 40
 
     def frames(start, end):
-        return (0 if start == 0 else head + round(start * FPS)), (long if end == way.secs else head + round(end * FPS))
+        return (0 if start == 0 else head + round(start * FPS)), (long if end == secs else head + round(end * FPS))
     now = {}
     for text, *when in captions(show, way, news):
         first, last = frames(*when)
@@ -398,6 +407,13 @@ def texts(show, way, head, long, line, news=()):
             out.append((part, 25, "0xffe08a", f"x=16:y=h-th-{up + 4 + 37 * now.get(first, 0)}", first, last))
             now[first] = now.get(first, 0) + 1
     return out + [(text, 22, "0xa8dcff", f"x=w-tw-14:y={12 + 34 * row}", *frames(*when)) for row, text, *when in sounds(way)]
+
+
+def over(texts, clip, head):
+    """What of a shot's texts is written over one piece of it, and when."""
+    first = clip.first + (head if clip.n else 0)
+    out = [(*text, max(0, a - first), min(clip.long, b - first)) for *text, a, b in texts if a < first + clip.long and b > first]
+    return out if len(clip.way.pieces) < 2 else [(animatic.label(clip.way.shot, clip.n), *out[0][1:]), *out[1:]]
 
 
 def shaded():
@@ -447,7 +463,7 @@ def make(show, ep, lang, out):
         raise Refused("; ".join(found))
     primary, picks, later, met = episode.languages(plan)[0], takes.get("picks", {}), [], set()
     with tempfile.TemporaryDirectory() as tmp:
-        jobs, chosen, spoken = [], {}, {}
+        jobs, chosen, spoken, pieces = [], {}, {}, {}
         shadow = Path(tmp) / "shadow.raw"
         shadow.write_bytes(shaded())
         for n, shot in enumerate(plan["shots"]):
@@ -471,12 +487,14 @@ def make(show, ep, lang, out):
             if shot.get("beats"):
                 way = moves.Way(lay, plan, {**shot, "camera": beats.camera(shot, 0)} if beats.look(shot) else shot)  # the edit turns that light
                 head, tail = melts(plan, n)
-                clip = Clip(show, way, head, tail, tmp)
-                new = sorted({f["who"] for people in clip.people for f in people if f["file"] and f["waits"]} - met)
+                clips = [Clip(show, way, 0 if k else head, 0 if k + 1 < len(way.pieces) else tail, tmp, k) for k in range(len(way.pieces))]
+                new = sorted({f["who"] for clip in clips for people in clip.people for f in people if f["file"] and f["waits"]} - met)
                 met |= set(new)
-                chosen[sid] = str(Path(tmp) / f"{sid}.mp4")
-                jobs.append((clip, texts(show, way, head, clip.long, line, [f"{moves.called(lay, who)}: a stand-in, not painted yet" for who in new]),
-                             shadow, chosen[sid]))
+                written = texts(show, way, head, sum(clip.long for clip in clips), line,
+                                [f"{moves.called(lay, who)}: a stand-in, not painted yet" for who in new])
+                chosen[sid], pieces[sid] = str(Path(tmp) / f"{sid}.mp4"), [str(Path(tmp) / f"{sid}_{clip.n}.mp4") for clip in clips]
+                jobs += [(clip, over(written, clip, head), shadow, file) for clip, file in zip(clips, pieces[sid])]
+            shot.pop("cuts", None)  # they are in the clip
         gone = [b["file"] for b in plan.get("beds", []) if not (show / b["file"]).is_file()]
         later += [f"no sound file yet: {f}" for f in gone]
         plan["beds"] = [b for b in plan.get("beds", []) if b["file"] not in gone]
@@ -484,6 +502,7 @@ def make(show, ep, lang, out):
         later += [] if music else ["no music yet"]
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(lambda job: job[0].make(*job[1:]), jobs))
+            list(pool.map(lambda sid: one_after_the_other(pieces[sid], Path(chosen[sid])), pieces))
         cuts = assemble.cutting_list(show, plan, {"calls": takes["calls"], "picks": {"shots": chosen, "voices": {lang: spoken}}}, cast, lang, True)
         wrong = [line for line in assemble.film(show, cuts, music, out) if " s long" in line or "phones" in line]  # the rest is for the film itself
     plan = episode.load(ep / "episode.json")

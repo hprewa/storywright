@@ -31,7 +31,8 @@ shot and what is wrong. Rules (SPEC.md, Part 1):
 - "fight", for a plan with a fight or a chase, names its "threat" (a cast member) and its first and last
   shot ("from", "to"). The threat is in the cast of every shot between them, or the shot's "threat_seen"
   says what of it we see (its shadow, its beam); in the first shot it is there itself, before anyone reacts.
-  In a beat where it is there, nobody else has a smiling face, unless their "why" says that it is meant;
+  In a beat where it is there, nobody else has a smiling face, unless their "why" says that it is meant. "slow" says why the
+  fight isn't cut fast, if it isn't (tools/beats.py);
 - "thumbnail" names the picture that will stand for the episode where viewers choose: a shot's still ("s08"), or the
   still of its end ("s08_end"). In an episode made in stages it can be a still of its own (tools/beats.py says how);
 - an episode made in stages has "beats", and they hold (tools/beats.py). Its shots need no prompts: stills and
@@ -319,7 +320,7 @@ def main(argv):
         return 0
     import hear
     found, says = problems(plan), any("hear" in b for b in plan.get("beats", []))
-    found = found or (hear.unheard(plan) if says else [])
+    found = found or (hear.unheard(plan) + beats.rhythm(plan) if says else [])
     for line in found:
         print(line)
     if not found and "beats" in plan and not says:

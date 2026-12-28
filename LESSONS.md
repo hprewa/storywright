@@ -22,6 +22,11 @@ Watch every cut at full speed, not just each shot on its own.
   stands and fires reads as a machine. (28 Dec)
 - **Don't show the same action twice from two sides.** He ran in with the camera behind him, and then ran in again, seen from inside.
   Each take was right, and the cut made him do it twice. (28 Dec)
+- **Cut a fight fast, and let it rest once.** Short shots between each blow and whoever reacts to it, a calm moment held long, and never an
+  even beat: so Harsh asked, after a fight of 55 seconds in which only four cuts could be seen. Within a second after a blow there is a cut,
+  most pieces last two seconds at the most, and one is held for three or more. The approval of the beats asks for it. (28 Dec)
+- **Film an exchange as one take, and cut it in the edit.** A take costs at least three seconds, and each has a second more at both ends.
+  Five pieces of a second each are 15 seconds of video when they are filmed one by one, and 7 as one exchange. (28 Dec)
 - **Someone who is grabbed or swallowed is either fully hidden or fully visible, never half in.** But don't hide the bite in
   the cut: in the second test that looked as if he had vanished. Show it in a quick close-up of its own, which starts with him
   whole between the open jaws and ends with them shut.
@@ -166,6 +171,10 @@ From playing the layout of a finished episode as a film, in code (28 Dec).
   still, as if it had shrunk. (26 Dec)
 - **Ask who is really in the picture.** The box round a cut-out has empty corners: a monster counted as there by the air under its
   wing. And where only its shadow showed, its colour was looked for in the roof. (26 Dec)
+
+- **A real take has the face somewhere else than the plan.** In the first one that was cut into closer pieces, as a try, the monster's head was
+  a third of the picture higher than planned, and the piece meant for it cut it off. `tools/takes.py` finds that for whoever has a colour of
+  their own. For the others, look at every closer piece. (28 Dec)
 
 ## Stills (the image model)
 

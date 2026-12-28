@@ -136,7 +136,7 @@ def make(show, ep, out, *langs):
     for lang in langs:
         if lang not in episode.languages(plan):
             raise Refused(f"the episode has no '{lang}'")
-        tongues[lang] = assemble.cutting_list(show, plan, takes, cast, lang)
+        tongues[lang] = assemble.cutting_list(show, plan, takes, cast, lang, ep=ep)
         if not any(c["voice"] for c in tongues[lang]):
             raise Refused(f"nothing is said in '{lang}'")
     first = next((show / c["take"] for c in tongues[langs[0]] if c["take"]), None)

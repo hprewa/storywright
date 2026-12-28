@@ -69,7 +69,8 @@ dl{margin:.4em 0 0;font-size:.95rem}dt{font-weight:600;margin-top:.45em}dd{margi
 video{display:block;width:100%;max-height:46vh;border-radius:8px;background:#000}
 button{font:inherit;font-size:.95rem;color:var(--mark);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 12px;
 cursor:pointer}
-.bar{display:flex;gap:2px;margin-top:6px}.bar button{flex:1 1 0;min-width:0;padding:6px 0;font-size:.72rem;border-radius:4px;overflow:hidden}
+.bar{display:flex;gap:2px;margin-top:6px}.bar button{flex:1 1 0;min-width:0;padding:6px 0;font-size:.72rem;border-radius:4px;overflow:hidden;position:relative}
+.bar i{position:absolute;top:0;bottom:0;width:1px;background:var(--mark);opacity:.6}.bar .now i{background:#fff;opacity:1}
 .bar .now{background:var(--mark);color:#fff}.shot[data-from]{scroll-margin-top:48vh}.shot.now{border-color:var(--mark)}
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
 .head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px}
@@ -403,6 +404,12 @@ def exchange(lay, plan):
             f"<table><tr><th></th>{heads}</tr>{''.join(rows)}</table>"]
 
 
+def in_pieces(lay, shot):
+    """How a shot is cut, in words."""
+    return "; ".join(f"{round(p['until'] - p['at'], 2):g} s" + (
+        f", closer on {lay['people'][p['on']]['name']}" if "on" in p else ", closer" if beats.close(p) else "") for p in beats.pieces(shot))
+
+
 def rough_page(show, ep, film):
     """The rough cut, to watch and answer: the film, the questions, and what every shot of it is meant to do."""
     show, ep = Path(show), Path(ep)
@@ -427,6 +434,7 @@ def rough_page(show, ep, film):
             acts.setdefault(beats.does(shot, who), []).append(lay["people"][who]["name"] if who in lay["people"] else who)
         says = [(first_up(listed(them)), what) for what, them in acts.items()]
         says += [("The camera", moves + (f"; it reacts to {shot['reacts_to']}" if shot.get("reacts_to") else ""))] if moves else []
+        says += [("Cut into", in_pieces(lay, shot))] if shot.get("cuts") else []
         says += [("We hear", "; ".join(sounds[shot["id"]]))] if sounds.get(shot["id"]) else []
         says += [("The line", f"“{line}”")] if line else []
         cards.append(f'<section class="shot" data-from="{at:g}" data-to="{at + shot["seconds"]:g}"><h3>{n + 1}. {escape(shot["picture"])}</h3>'
@@ -435,7 +443,9 @@ def rough_page(show, ep, film):
                      f'<div class="three">{"".join(stills[3 * n:3 * n + 3])}</div><dl>'
                      + "".join(f"<dt>{escape(who)}</dt><dd>{escape(what)}</dd>" for who, what in says) + "</dl></section>")
     bar = "".join(f'<button style="flex-grow:{shot["seconds"]:g}" data-at="{at:g}" data-from="{at:g}" data-to="{at + shot["seconds"]:g}" '
-                  f'title="{escape(shot["id"])}, {shot["seconds"]:g} s">{n}</button>' for n, (shot, at) in enumerate(zip(shots, starts), 1))
+                  f'title="{escape(shot["id"])}, {shot["seconds"]:g} s">{n}'
+                  + "".join(f'<i style="left:{p["at"] / shot["seconds"]:.1%}"></i>' for p in beats.pieces(shot)[1:]) + "</button>"
+                  for n, (shot, at) in enumerate(zip(shots, starts), 1))
     long, short = (pick(shots, key=lambda s: s["seconds"]) for pick in (max, min))
     waits, limit = unpainted(show, ep, plan, cast), images.read(show / "production.json")["budget_per_episode"]
     title, questions = f"{plan['title']}: the rough cut", (*QUESTIONS, *([BOTH_WAYS] if plan.get("fight") else []))
@@ -443,8 +453,8 @@ def rough_page(show, ep, film):
             "purpose: cut-outs that slide over the set, and a temporary voice. Judge the story, the lengths and the moves, not the looks.</p>",
             f'<div class="film">{plays}<div class="bar">{bar}</div></div>',
             f'<p class="soft">{len(shots)} shots, {starts[-1]:g} s, {sum(map(episode.words, lines))} words to say. The bar shows how long each '
-            f'one is: tap one to play it. The shortest is {escape(short["id"])}, {short["seconds"]:g} s; the longest {escape(long["id"])}, '
-            f'{long["seconds"]:g} s.</p>',
+            f'one is{", with a line at every cut inside one" if any(s.get("cuts") for s in shots) else ""}: tap one to play it. The shortest is '
+            f'{escape(short["id"])}, {short["seconds"]:g} s; the longest {escape(long["id"])}, {long["seconds"]:g} s.</p>',
             f'<div class="ask"><h3>What you decide</h3><ol>{"".join(f"<li>{escape(q)}</li>" for q in questions)}</ol>'
             "<p>Your yes lets the first paid picture be made, and the stills and takes will follow this cut. Spent so far: "
             f"${images.spent(images.load_takes(ep)):.2f} of ${limit:.2f}.</p></div>", *asked(lay),

@@ -151,7 +151,7 @@ def heard(plan):
     out, at, known = {}, 0.0, by_id(plan)
     for shot in plan["shots"]:
         for bid, when in zip(shot.get("beats", []), beats.times(shot) if known and shot.get("beats") else []):
-            out.setdefault(bid, (at + when, shot, known[bid]))
+            out.setdefault(bid, (at + beats.shown(shot, when), shot, known[bid]))
         at += shot["seconds"]
     return list(out.values())
 

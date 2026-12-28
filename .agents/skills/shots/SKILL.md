@@ -26,7 +26,10 @@ description: "Turn the approved start and end stills into moving shots, by hand 
    fewest faults first. Up to four takes. **Only a fault that breaks the story or the look gets a retake;** the rest go under "you may
    notice" when the shots are sent. If none is good, change the shot, not the prompt: that means its keyframes too.
 4. Look at every take at full speed, then at the frames the check names, enlarged. Pick one, and set its trim (`trims` in the
-   picks): from where it is well under way to before it slows down.
+   picks): from where it is well under way to before it slows down. **An exchange that the edit cuts** gets the place of each piece instead
+   (`cuts` in the picks; the header of `tools/assemble.py`). Look at the take frame by frame, one second at a time
+   (`ffmpeg -ss 2 -t 1 -i TAKE -vf "scale=320:-1,tile=6x4" -frames:v 1 OUT.png`), find the frame where each blow lands, and let a piece end
+   just after it. A closer piece needs the face in it: a real take has it somewhere else than the plan, so give it its `centre`.
 5. `tools/takes.py picked` checks all the picks. Send Harsh the shots in order, and record the answer with `tools/stage.py`.
 
 ## Motion rules
@@ -36,6 +39,9 @@ description: "Turn the approved start and end stills into moving shots, by hand 
   between. Someone leaves the picture, or is hidden, only if a keyframe shows where they went.
 - **In a fight the opponent fights too.** Every beat, and every request made from it, says what the opponent does as well as the hero:
   it advances when it is winning, strains when it is losing, and reacts when it is hit. One that only stands and fires reads as a machine.
+- **An exchange of a fight is one take.** Ask for all of it in order, from the one blow to the next, and never for a cut. The two stills are
+  the two blows, because only there does the model put a contact where it is wanted. A piece that is seen much closer has fewer points: half
+  again as close is fine for a second, and a face that is held longer wants a take in 1080p, which costs half as much again.
 - **Hide a hard turn of the camera.** The place melts in the middle of it. Let something pass close to the lens, or let a burst of light
   fill the picture, and have the new view behind it.
 - **Say how long the camera stands still, and when it moves:** "the camera stands still for three seconds, then glides to the left",
