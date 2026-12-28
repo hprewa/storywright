@@ -297,3 +297,9 @@ Append-only, newest at the bottom.
 - 2026-12-28: A shot where nobody has a colour of their own passes the size and colour checks, and every check of its takes says "by eye: nobody
   in it can be measured", also when cast.json gives the reason. Why: the check stopped with an error, and that stopped the motion gate for the
   whole episode. A failure would have shut the gate for good over something no tool can judge; a silent pass would have looked like "all is well".
+- 2026-12-28: `cuts.py` counts a cut only where one frame changes far more of the outlines than the frames on either side of it. Why: a bush that
+  swept past the lens, and two beams that flickered, were called more than 50 cuts in one film, and no edit can be approved while a check fails.
+  There a real cut changed at least 50 times as much as its neighbours, a sweep or a flicker at most 1.5 times. In the rough cut one flicker
+  reached 3.5. The line is at 2.5, so that a real cut in the middle of a fast move is still found: a rare flicker may still be named.
+- 2026-12-28: A `continuous` join that lies in the dark or in a flash is no fault, and a shot made of two takes that meet in a flash says so in
+  `joined`. A straight cut to black, before a title, is a cut like any other. Why: the check called all three faults.

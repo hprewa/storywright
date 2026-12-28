@@ -5,11 +5,13 @@ the sound jump at it?
 
 A cut is found by its shapes: how much of one frame's outline is still there in the next. Two shots of one place share
 their colours, so a check of the colours misses the cut between them; and a white flash changes every colour and no
-shape. A flash or a dip counts as a cut only when the outlines after it are others than before it.
+shape. A flash or a dip counts as a cut only when the outlines after it are others than before it. Something that sweeps past
+the camera, or a light that flickers, changes the outlines on every frame: a cut is one change that stands out from those next to it.
 
 - cuts: every cut the plan has is seen, and there are no others. A cut nobody can see looks like a stutter, and one the
   plan doesn't have was made by the video model, inside its take.
-  A join the plan marks as "continuous" (tools/beats.py) is the other way round: there a cut that shows is the fault.
+  A join the plan marks as "continuous" (tools/beats.py) is the other way round: there a cut that shows is the fault. One that
+  lies in the dark or in a flash doesn't show. A shot made of two takes that meet in a flash says what it is in "joined".
 - settle: just before a cut the picture still moves. A generated take slows down at its end; a cut there makes the film
   stop and start. Movement is measured where the picture moves most, against the shot's own.
 - jump: the half second after a cut is within 3 dB of the half second before it. Where someone speaks, only what is
@@ -33,6 +35,7 @@ from images import Refused  # noqa: E402
 
 FPS, WIDE, HIGH = 24, 160, 90
 SAME, FADE = 0.7, 0.8  # what two frames of one shot share of their outlines, at the least: both ways round, and the better way
+OUT = 2.5  # how many times more of the outlines a cut changes than the frames on either side of it do
 FEW = 0.4  # a frame with less than this share of the outlines round it is washed out: a flash, a dip
 NEAR = 3  # frames: how far a cut may be from where the plan has it
 BLOCKS = 32, 18  # the parts of the picture whose movement is measured
@@ -87,6 +90,13 @@ def another(a, b, by=2):
     return sum(both) / 2 < SAME and max(both) < FADE
 
 
+def sudden(shapes, n):
+    """Does the picture change at frame n far more than just before and just after? In a cut it does."""
+    def change(k):
+        return 1 - sum(shared(shapes[k - 1], shapes[k])) / 2
+    return change(n) > OUT * max((change(k) for k in (n - 1, n + 1) if 0 < k < len(shapes)), default=0)
+
+
 def slid(shape, across, down):
     """The outlines moved over the picture, for a camera that went on moving while nothing could be seen."""
     for step, mask, times in ((8, LEFT if across > 0 else RIGHT, abs(across)), (8 * WIDE, ALL, abs(down))):
@@ -120,7 +130,7 @@ def found(shapes):
         hidden.update(range(first, last + 2))
         if first > 0 and last + 1 < len(shapes) and hidden_cut(shapes[first - 1], shapes[last + 1]):
             out.append((first, last + 1))
-    return sorted(out + [(n, n) for n in range(1, len(shapes)) if n not in hidden and another(shapes[n - 1], shapes[n])])
+    return sorted(out + [(n, n) for n in range(1, len(shapes)) if n not in hidden and another(shapes[n - 1], shapes[n]) and sudden(shapes, n)])
 
 
 def movement(path):
@@ -176,17 +186,21 @@ def misplaced(seen, shots, pale=()):
         half = round(episode.transition(shot)[1] / 2 * FPS)
         near = [c for c in seen if c[0] - NEAR - half <= first <= c[1] + NEAR + half]
         known.update(near)
-        if shot.get("continuous") and near:
-            out.append(f"{shot['id']}: the join to it is meant to be continuous, but a cut shows at {near[0][0] / FPS:.2f} s")
-        if how == "flash" and not near and not any(a - NEAR - half <= first <= b + NEAR + half for a, b in pale):
+        shows = [a for a, b in near if a == b]
+        if shot.get("continuous") and shows:
+            out.append(f"{shot['id']}: the join to it is meant to be continuous, but a cut shows at {shows[0] / FPS:.2f} s")
+        gone = any(a - NEAR - half <= first <= b + NEAR + half for a, b in pale)  # white, or black, right there
+        if how == "flash" and not near and not gone:
             out.append(f"{shot['id']}: the flash that brings it in, at {first / FPS:.2f} s, isn't there")
-        if how == "cut" and not near:
+        if how == "cut" and not near and not gone:
             out.append(f"{shot['id']}: the picture hardly changes at the cut to it, at {first / FPS:.2f} s, so it looks like a stutter: "
                        "run the two as one shot, or change the view more")
     for c in seen:
         if c not in known:
-            shot = next((s["id"] for s, first, end, _ in shots if first <= c[0] < end), shots[-1][0]["id"])
-            out.append(f"{shot}: there is a cut inside it, at {c[0] / FPS:.2f} s, that the plan doesn't have")
+            shot = next((s for s, first, end, _ in shots if first <= c[0] < end), shots[-1][0])
+            if shot.get("joined") and c[0] < c[1]:
+                continue
+            out.append(f"{shot['id']}: there is a cut inside it, at {c[0] / FPS:.2f} s, that the plan doesn't have")
     return out
 
 
