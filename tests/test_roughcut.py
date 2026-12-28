@@ -37,6 +37,11 @@ class Case(unittest.TestCase):
         self.shots, self.out = self.plan["shots"], self.ep / "rough.mp4"
         self.yard = self.lay["places"]["yard"]
 
+    def silent(self):
+        """Nothing is written at the top right, for a test that measures the picture there."""
+        for beat in self.plan["beats"]:
+            del beat["hear"]
+
     def make(self, lang="en"):
         staged.write(self.ep, episode=self.plan, layout=self.lay)
         return roughcut.make(self.show, self.ep, lang, self.out)
@@ -134,7 +139,8 @@ class TheFilm(Case):
 
     def test_the_light_turns_in_it_as_in_the_film(self):
         self.plan, self.lay = staged.dusk(self.show, self.ep)
-        self.assertEqual(roughcut.make(self.show, self.ep, "en", self.out)[0], [])
+        self.silent()
+        self.assertEqual(self.make()[0], [])
         blue = [self.colour(at, 0.9, 0.1)[2] for at in (0.1, 0.45, 1.2, 1.45)]
         self.assertAlmostEqual(blue[0], blue[1], delta=4)
         for now in blue[2:]:
@@ -165,6 +171,7 @@ class TheCamera(Case):
             self.assertTrue(left <= 0.5 and top <= 0.5 and right >= size[0] - 0.5 and bottom >= size[1] - 0.5, boxes[0])
 
     def test_where_a_place_has_no_picture_its_plain_shapes_are_seen(self):
+        self.silent()
         staged.run("-f", "lavfi", "-i", "color=red:s=1280x720", "-frames:v", "1", self.show / "cast" / "yard.jpg")
         self.yard["cameras"]["round"] = {**self.yard["cameras"]["main"], "heading": 75, "picture": None}
         self.shots[0].update(camera=["main", "round"], reacts_to="the giant")
@@ -205,6 +212,7 @@ class TheWords(Case):
     def test_a_line_is_written_and_said_by_a_temporary_voice(self):
         self.plan["languages"] = ["en", "hi"]
         self.shots[1]["narration"] = {"en": "He ducked.", "hi": "वह झुक गया।"}
+        self.plan["beats"][2]["hear"]["line"] = "He ducked."
         wrong, later = self.make()
         self.assertEqual(wrong, [])
         if roughcut.speaks():
