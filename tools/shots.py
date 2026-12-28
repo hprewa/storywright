@@ -39,6 +39,7 @@ picks, shots), or its newest. It costs as much as the take did, and is saved as 
 import base64
 import json
 import os
+import re
 import sys
 import urllib.parse
 import urllib.request
@@ -56,6 +57,8 @@ from images import Refused  # noqa: E402
 
 HOST = "generativelanguage.googleapis.com"
 MOVES = {".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm"}
+# words after which a foot has to slide
+SLIDES = re.compile(r"\b(?:slid\w*|slip\w*|skid\w*|shov\w+|push\w*|drag\w*|fling\w*|flung|throw\w*|roll\w*|fall\w*|fell|stumbl\w+)\b", re.I)
 
 
 def headers():
@@ -201,10 +204,12 @@ def between(show, ep, plan, shot, takes):
             ", from what the first picture shows to what the last one shows" + (
                 f", and is there after {before + until:g} seconds" if until < beats.action(shot) else ""))
     why = told(shot.get("reacts_to", ""))
+    happens = f"It starts: {beats.says(shot, 'start', first, filmed=True)} " + (f"Then: {way} " if way else "") + (
+        f"It ends: {beats.says(shot, 'end', last, filmed=True)}")
+    feet = "slide only where somebody is pushed, slips or falls" if SLIDES.search(" ".join([happens, *acts])) else "never slide"
     words = " ".join(filter(None, [
         "For about the first second they only go on with what they are doing in the first picture." if before else "",
-        keyframes.renamed(f"It starts: {beats.says(shot, 'start', first, filmed=True)} " + (f"Then: {way} " if way else "")
-                          + f"It ends: {beats.says(shot, 'end', last, filmed=True)}", lay),
+        keyframes.renamed(happens, lay),
         f"What each one does: {'; '.join(keyframes.renamed(line, lay) for line in acts)}." if acts else "",
         f"The faces change only as in the two pictures: {'; '.join(turns)}." if turns else "Every face keeps the expression it has.",
         "They are already moving in the first moment. " + (
@@ -213,7 +218,7 @@ def between(show, ep, plan, shot, takes):
             "nobody stops, poses or waits." if after else
             "It moves on at the same speed right up to the last picture, and is still moving there: nobody stops, poses or waits, and the "
             "camera doesn't slow down."),
-        "Fast movements have natural motion blur. Weight is real: feet step and grip the ground and never slide, and hands, claws "
+        f"Fast movements have natural motion blur. Weight is real: feet step and grip the ground and {feet}, and hands, claws "
         "and wings keep their shape. Everyone keeps their size.",
         f"By the end {', and '.join(moved)}. Nobody else appears or disappears." if moved else "Nobody appears or disappears.",
         keyframes.renamed(f"The camera {moves[:1].lower() + moves[1:]}." + (f" It reacts to {why}." if why else ""), lay) if moves

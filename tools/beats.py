@@ -18,6 +18,7 @@
 - "contact" names the pairs that touch in this beat: a grab, a bite, a blow. Each is a person, a point of their pose
   ("giant.fist", from layout.json) or an effect of this beat ("the shield").
 - "state" is whatever must not change by itself: a door, dust in the air, damage.
+- "ahead", in a fight, is who has the upper hand from this beat on, until another beat says somebody else, or "nobody": {"ahead": "giant"}.
 - "filmed" is the beat once more, as the camera films it, for a beat with light in it that isn't there when it is filmed. A beam or a glow in
   front of everyone, a flash and an impact are drawn over the take by the edit (tools/light.py), for nothing, so no still and no take is asked
   for them: "what": "Green fire pours out of its mouth.", "filmed": "Its mouth opens wide." Say in it what is seen, never what is missing: whatever
@@ -77,7 +78,10 @@ checked, asked for and approved like the stills of a shot. Checked:
 - the fight is cut fast (`rhythm`, for the approval of the beats and of the rough cut): most of what is seen between two cuts lasts two seconds
   at the most; within a second after a blow lands there is a cut, to whoever reacts to it; a fight of more than a few cuts has a calm
   moment that is held for three seconds or longer; and no three in a row are nearly as long as each other. A fight that is meant to be slow
-  says why, in "slow" beside its "threat".
+  says why, in "slow" beside its "threat";
+- the fight goes to and fro, as a real one does (`tussle`, for the approval of the beats): in a fight of more than twenty seconds both sides
+  have the upper hand ("ahead") twice at least. Whoever helps against the threat is on one side with the hero. A fight that goes one way,
+  such as an ambush, says why, in "one_way" beside its "threat".
 """
 
 import re
@@ -95,6 +99,7 @@ SHORT = 10  # words, for what someone does in a shot: it goes on the screen
 CLOSER, CLOSEST = 1.5, 2  # how much larger a piece shows someone, if it doesn't say, and at the most: past that a take has too few points
 BLINK, TWICE = 0.25, 0.25  # seconds: the shortest piece that anyone can see, and how much of a take two pieces may both show, over a blow
 FAST, REACT, CALM, FEW = 2.0, 1.0, 3.0, 5  # seconds in a fight: most pieces, from a blow to a cut, a calm moment; and so few pieces need none
+BRIEF, EACH, NOBODY = 20, 2, "nobody"  # a fight of so many seconds may go one way; in a longer one each side is ahead so often, at the least
 ALIKE = 1.2  # three pieces in a row are an even beat, if the longest isn't this many times as long as the shortest
 SHORTEST = 3.0  # seconds: no take is shorter, and none costs less
 HARD = re.compile(r"\b(somersault\w*|cartwheel\w*|back-?flip\w*|flips?|flipping|tumbl\w+|grappl\w+|wrestl\w+)\b", re.I)
@@ -306,6 +311,8 @@ def each(beat, order, by_id, cast):
             out.append(f"{bid}: {who} is hidden, but {shown['id']}, which should show them going there, isn't earlier")
         elif not seen(shown.get("who", {}).get(who, {})):
             out.append(f"{bid}: {who} is hidden, but {shown['id']} doesn't show them going there")
+    if beat.get("ahead", NOBODY) not in {NOBODY, *(beat.get("who") or {})}:
+        out.append(f"{bid}: 'ahead' names {beat['ahead']}, who isn't there")
     for pair in beat.get("contact", []):
         out += [f"{bid}: {who} touches someone, but the beat doesn't say where {who} is"
                 for who in pair if who not in {e.get("what") for e in beat.get("effects", [])}
@@ -487,6 +494,37 @@ def rhythm(plan):
             out.append(f"{mine[n][0]}: three pieces in a row last {', '.join(f'{round(long, 2):g}' for long in lengths[n:n + 3])} s, from "
                        f"{mine[n][1]:.1f} s on: an even beat. Make one of them much shorter or longer")
     return out
+
+
+def ahead(plan):
+    """{beat: who has the upper hand in it} for the beats of the fight, once one of them says so ("ahead"): it stays with them until another beat
+    says somebody else."""
+    import episode
+    mine, now, out = {b for sid in episode.fought(plan) for b in shot_of(plan, sid).get("beats", [])}, None, {}
+    for beat in plan["beats"]:
+        now = beat.get("ahead", now) if beat["id"] in mine else None
+        if now:
+            out[beat["id"]] = now
+    return out
+
+
+def tussle(plan):
+    """Does the fight go to and fro, or is one side ahead all the way? What is wrong, as lines of text: for the approval of the beats."""
+    import episode
+    fight = episode.fought(plan)
+    if not fight or str(plan["fight"].get("one_way") or "").strip() or sum(shot_of(plan, sid)["seconds"] for sid in fight) <= BRIEF:
+        return []
+    threat, turns = plan["fight"]["threat"], []
+    for bid, who in ahead(plan).items():
+        if who != NOBODY and (not turns or (who == threat) != (turns[-1][0] == threat)):
+            turns.append((who, bid))
+    if not turns:
+        return ['the fight doesn\'t say who is winning: give each beat in which that changes its "ahead", the one who has the upper hand from there on']
+    theirs = sum(who == threat for who, _ in turns)
+    if min(theirs, len(turns) - theirs) >= EACH:
+        return []
+    return [f"the fight goes one way ({', '.join(f'{who} is ahead from {bid}' for who, bid in turns)}): a real one goes to and fro, so let each side "
+            'have the upper hand twice at least, or say in the fight\'s "one_way" why it doesn\'t']
 
 
 def strikes(plan, shot):

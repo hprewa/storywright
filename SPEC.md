@@ -147,6 +147,8 @@ Each part has "done when" criteria. "Looks fine" does not move it forward.
   from the first shot, and in every shot after it: itself, or something of it, such as its shadow. In an episode made in
   stages, the layout's check looks for it in the rough frames, not only in the plan's words.
 - An episode made in stages has its beats in the plan ("Stages"), and the check holds them across every cut.
+- A fight goes to and fro: the beats say who is ahead (`ahead`), and in a fight of more than 20 seconds each side is, twice at least, or the
+  fight says why it goes one way.
 - A fight is filmed in exchanges, one take each, from blow to blow, and the plan says how the edit cuts them (`cuts`): into short pieces of
   what was filmed, some of them closer. The rough cut, the animatic and the edit cut them all alike.
 - **Done when:** a first episode of a real show passes the check and Harsh approves its script.

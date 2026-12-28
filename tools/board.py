@@ -397,11 +397,17 @@ def exchange(lay, plan):
         return []
     threat, shots = fight["threat"], [beats.shot_of(plan, sid) for sid in episode.fought(plan)]
     other = next((who for shot in shots for who in shot.get("cast", []) if who != threat), threat)
-    sides = list(dict.fromkeys(fight.get("sides", {}).get(at, who) for at, who in (("left", other), ("right", threat))))
+    sides, leads = list(dict.fromkeys(fight.get("sides", {}).get(at, who) for at, who in (("left", other), ("right", threat)))), beats.ahead(plan)
+
+    def called(who):
+        return first_up(lay["people"].get(who, {}).get("name", who))
     for shot in shots:
         does = [beats.does(shot, who) or (shot.get("threat_seen", "") if who == threat else "") or "–" for who in sides]
+        if leads:  # a shot begins on the beat that the last one ended on, so what counts is where it goes from there
+            now = [leads[b] for b in shot.get("beats", [])[1:] or shot.get("beats", []) if b in leads]
+            does.append(", then ".join(called(who) for who in dict.fromkeys(now)) or "–")
         rows.append(f"<tr><td>{escape(shot['id'])}</td>{''.join(f'<td>{escape(what)}</td>' for what in does)}</tr>")
-    heads = "".join(f"<th>{escape(first_up(lay['people'].get(who, {}).get('name', who)))}</th>" for who in sides)
+    heads = "".join(f"<th>{escape(head)}</th>" for head in [*map(called, sides), *(["Who is ahead"] if leads else [])])
     return ["<h2>The fight, both ways</h2>", '<p class="soft">What each side does, shot by shot. Neither should only stand there and take it.</p>',
             f"<table><tr><th></th>{heads}</tr>{''.join(rows)}</table>"]
 

@@ -175,6 +175,64 @@ class Rhythm(unittest.TestCase):
         self.assertTrue(stage.checks(show, ep, "roughcut", staged.rough(show, ep))["rhythm"])
 
 
+class ToAndFro(unittest.TestCase):
+    """A real fight isn't over after one good idea: the lead changes hands, and changes back."""
+
+    def plan(self, *leads, seconds=6, **fight):
+        """A fight of a shot for each step from beat to beat, and who is ahead from each beat on: None for a beat that doesn't say."""
+        return {"show": "T", "fight": {"threat": "giant", "from": "s1", "to": f"s{len(leads) - 1}", **fight},
+                "beats": [{"id": f"b{n}", **({"ahead": who} if who else {})} for n, who in enumerate(leads)],
+                "shots": [{"id": f"s{n}", "beats": [f"b{n - 1}", f"b{n}"], "seconds": seconds} for n in range(1, len(leads))]}
+
+    def test_a_fight_in_which_both_sides_are_ahead_twice_passes(self):
+        self.assertEqual(beats.tussle(self.plan("giant", "hero", None, "giant", "nobody", "hero")), [])
+        self.assertEqual(beats.tussle(self.plan("giant", "hero", "giant", "giant", "brother")), [])  # whoever helps the hero is on his side
+
+    def test_a_fight_that_one_good_idea_ends_is_found(self):
+        self.assertEqual(beats.tussle(self.plan("giant", None, "giant", "nobody", "giant", "hero", "brother")),
+                         ["the fight goes one way (giant is ahead from b0, hero is ahead from b5): a real one goes to and fro, so let each side have the "
+                          "upper hand twice at least, or say in the fight's \"one_way\" why it doesn't"])
+        self.assertIn("the fight goes one way", beats.tussle(self.plan("hero", "giant", "hero", None, None))[0])
+
+    def test_a_fight_that_does_not_say_who_is_ahead_is_found(self):
+        for leads in ((None,) * 5, (None, "nobody", None, None, None)):
+            self.assertIn("the fight doesn't say who is winning", beats.tussle(self.plan(*leads))[0])
+
+    def test_a_short_one_and_one_that_says_why_may_go_one_way(self):
+        self.assertEqual(beats.tussle(self.plan(*[None] * 5, seconds=5)), [])
+        self.assertEqual(beats.tussle(self.plan(*[None] * 5, one_way="he is caught asleep")), [])
+        story = self.plan(*[None] * 5)
+        del story["fight"]
+        self.assertEqual(beats.tussle(story), [])
+
+    def test_only_what_happens_in_the_fight_counts(self):
+        plan = self.plan("giant", "hero", "giant", "hero", None, None, None)
+        self.assertEqual(beats.tussle(plan), [])
+        plan["fight"]["from"] = "s3"  # its first beat is b2 now
+        self.assertEqual(beats.ahead(plan), {"b2": "giant", "b3": "hero", "b4": "hero", "b5": "hero", "b6": "hero"})
+        self.assertIn("(giant is ahead from b2, hero is ahead from b3)", beats.tussle(plan)[0])
+
+    def test_whoever_is_ahead_is_there(self):
+        plan = staged.fresh()[0]
+        for who, wrong in (("giant", []), ("nobody", []), ("the wind", ["b2: 'ahead' names the wind, who isn't there"])):
+            plan["beats"][1]["ahead"] = who
+            self.assertEqual(episode.problems(plan), wrong)
+
+    def test_the_gate_of_the_beats_asks_for_it(self):
+        show, ep = staged.show(self)
+        plan, _, _ = staged.fresh()
+        for shot, long in zip(plan["shots"], (8, 8, 5)):
+            shot["seconds"] = long
+        plan.update(target_seconds=21, fight={**plan["fight"], "slow": "they fight under water"})
+        staged.write(ep, episode=plan)
+        with self.assertRaisesRegex(images.Refused, "the fight doesn't say who is winning"):
+            stage.approve(show, ep, "beats", "Fine.")
+        for beat, who in zip(plan["beats"], ("giant", "hero", "giant", "hero")):
+            beat["ahead"] = who
+        staged.write(ep, episode=plan)
+        self.assertEqual(stage.checks(show, ep, "beats")["to and fro"], [])
+
+
 class ByHand(Case):
     def test_the_check_of_a_plan_says_that_its_fight_drags(self):
         del self.shot["cuts"]
