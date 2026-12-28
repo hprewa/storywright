@@ -48,6 +48,9 @@ PLANTED = {
     "flash inside": (RIGHT, {"clip": white(16, 19)}),
     "flash at the cut": (RIGHT, {"clip": white(34, 37)}),
     "same picture with a flash": ([RIGHT[0], ("s01_start", 1.5, {"from": 1.5}), RIGHT[2]], {"clip": white(34, 37)}),
+    "two takes in a flash": ([RIGHT[0], ("s02_start", 0.7, {}), ("s01_end", 0.8, {}), RIGHT[2]], {"clip": white(51, 54)}),
+    "cut to black": (RIGHT, {"clip": "drawbox=color=black:t=fill:enable='gte(n,72)'"}),
+    "sweep": (RIGHT, {"clip": "scroll=horizontal=0.1:enable='between(n,48,57)'"}),  # ten frames, once all the way round
     "sound jumps": (RIGHT, {"sound": f"if(lt(t,1.5),{QUIET},{LOUD})*sin(2*PI*300*t)"}),
     "voice starts": (RIGHT, {"sound": VOICE})}
 
@@ -86,16 +89,31 @@ class Films(unittest.TestCase):
     def test_a_cut_nobody_can_see_is_found(self):
         self.assertIn("s02: the picture hardly changes at the cut to it, at 1.50 s", self.check("same picture")["cuts"][0])
 
+    def test_a_cut_to_black_is_seen(self):
+        self.assertEqual(self.check("cut to black")["cuts"], [])
+
     def test_a_continuous_join_is_not_seen(self):
         """No cut there is right. One that shows is a fault, and a picture that is seen to go on is none."""
         joined = {"continuous": "smoke fills the picture"}
         self.assertEqual(self.check("same picture", **joined)["cuts"], [])
         self.assertEqual(self.check("right", **joined)["cuts"], ["s02: the join to it is meant to be continuous, but a cut shows at 1.50 s"])
 
+    def test_a_continuous_join_may_lie_in_the_dark_or_in_a_flash(self):
+        self.assertEqual(self.check("flash at the cut", continuous="light fills the picture")["cuts"], [])
+
+    def test_a_shot_of_two_takes_joined_in_a_flash_says_so(self):
+        self.assertRegex(self.check("two takes in a flash")["cuts"][0], r"s02: there is a cut inside it, at 2\.\d+ s, that the plan doesn't have")
+        self.assertEqual(self.check("two takes in a flash", joined="the beams meet")["cuts"], [])
+        self.assertEqual(len(self.check("cut inside", joined="the beams meet")["cuts"]), 1)  # nothing hides that one
+
     def test_a_cut_the_plan_does_not_have_is_found(self):
         found = self.check("cut inside")["cuts"]
         self.assertEqual(len(found), 1, found)
         self.assertRegex(found[0], r"s01: there is a cut inside it, at 0\.\d+ s, that the plan doesn't have")
+
+    def test_something_that_sweeps_past_the_camera_is_no_cut(self):
+        """Its outlines are elsewhere on every frame. A cut is one change, between two pictures that go on as they were."""
+        self.assertEqual(self.check("sweep")["cuts"], [])
 
     def test_a_cut_between_pictures_of_the_same_colours_is_seen(self):
         """The second is the first in a mirror: the same colours in the same amounts, and every shape somewhere else."""

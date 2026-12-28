@@ -56,7 +56,8 @@ and a file that phones play.
    "Story across the cuts" (`LESSONS.md`).
 7. Run `python3 tools/cuts.py FILM.mp4 EPISODE_DIR`. It names every cut that lands on a picture that has almost stopped, that
    nobody can see, or that the plan doesn't have, and every jump in the sound. Cut on the move: leave the settling frames
-   out. A shot that is meant to end still says why (`holds`). The edit is approved before its sound is built (skill `audio`).
+   out. A shot that is meant to end still says why (`holds`), and one made of two takes that meet in a flash says so
+   (`joined`). The edit is approved before its sound is built (skill `audio`).
 8. Run the checks, then send Harsh the files.
 9. For a game, once the cut is approved, make its files in every language it has, with ffmpeg 8 or newer.
    Play them in the engine itself, in the kind of build players get, before handing them over (see "In a
