@@ -39,7 +39,7 @@ import layout  # noqa: E402
 import view  # noqa: E402
 
 LOOKS, APART = 9, 0.5  # moments of a shot at which its picture is looked at; of a piece of one, a moment every so many seconds
-WHOLE, HEADROOM = (0, 0, 1), 0.1  # all of the picture that is filmed; how far below its middle a closer piece has someone's face, so to speak
+WHOLE, HEADROOM = (0, 0, 1), 0.1  # all of the picture that is filmed; in a closer piece, how far above its middle a face is, a share of its height
 ALIKE = 0.6  # two pieces show nearly the same, if they have more than this of what they show in common
 LIPS = 0.2  # of the picture's height: we can see the mouth of whoever is at least as tall as this in it
 SAME = 1.2  # so many times as high, at the most, may one drawing of someone have their face as another of the same moment
