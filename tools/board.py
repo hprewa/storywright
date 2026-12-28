@@ -70,7 +70,7 @@ video{display:block;width:100%;max-height:46vh;border-radius:8px;background:#000
 button{font:inherit;font-size:.95rem;color:var(--mark);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 12px;
 cursor:pointer}
 .bar{display:flex;gap:2px;margin-top:6px}.bar button{flex:1 1 0;min-width:0;padding:6px 0;font-size:.72rem;border-radius:4px;overflow:hidden;position:relative}
-.bar i{position:absolute;top:0;bottom:0;width:1px;background:var(--paper)}
+.bar i{position:absolute;top:0;bottom:0;width:1px;background:var(--mark);opacity:.6}.bar .now i{background:#fff;opacity:1}
 .bar .now{background:var(--mark);color:#fff}.shot[data-from]{scroll-margin-top:48vh}.shot.now{border-color:var(--mark)}
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
 .head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px}
