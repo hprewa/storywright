@@ -4,9 +4,9 @@
     python3 tools/board.py roughcut SHOW_DIR EPISODE_DIR FILM.mp4 OUT.html     # the rough cut, to watch and answer
     python3 tools/board.py keyframes SHOW_DIR EPISODE_DIR OUT.html             # every start and end still, in order
 
-The layout pack holds the set map, the scale lineup, a rough picture of the start and end of every shot (and of the moments
-on the way through a long one), the continuity sheet (who is where in each beat, what they hold, their face, the light and
-the state of things) and every face the story needs. Draw its pictures first (tools/layout.py draw). The page of the rough cut has the film in it
+The layout pack holds the set map (for a long fight one for every few shots), the scale lineup, a rough picture of the start and end of every
+shot (and of the moments on the way through a long one), the continuity sheet (who is where in each beat, what they hold, their face, the light
+and the state of things) and every face the story needs. Draw its pictures first (tools/layout.py draw). The page of the rough cut has the film in it
 (tools/roughcut.py), smaller, with a few plain questions about the story, a bar of how long every shot is, and for each one who does what,
 what its camera reacts to and what we hear; tap a shot to play it. The keyframe board shows
 the picked stills (takes.json, under picks, stills and ends) in the order the viewer sees them, in the light the film shows them
@@ -44,6 +44,7 @@ import takes  # noqa: E402
 import view  # noqa: E402
 from images import Refused  # noqa: E402
 
+ON_A_MAP, A_FEW = 10, 3  # beats whose steps can be told apart on one map; and how many poses or cameras are named, before they are only counted
 STYLE = """
 :root{color-scheme:light;--ink:#2c2521;--soft:#6d615a;--line:#e3d9cf;--paper:#fbf7f1;--card:#fff;--mark:#a4551f}
 *{box-sizing:border-box}
@@ -163,15 +164,16 @@ def listed(names):
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
-def doing(lay, now):
-    """What the continuity sheet says of one person in one beat."""
+def doing(lay, now, place):
+    """What the continuity sheet says of one person in one beat, in a place of the layout."""
     if "hidden" in now:
         says = [f"out of sight: {now['hidden']}"]
     else:
         faces = now.get("faces")
-        says = [f"beside {lay['people'][now['with']]['name']}" if "with" in now else now["at"] if isinstance(now["at"], str) else "",
-                f"faces {lay['people'].get(faces, {}).get('name', faces)}" if faces else "", f"face: {now['face']}"]
-    return "; ".join(filter(None, says + [f"{thing} {place}" for thing, place in now.get("props", {}).items()]))
+        says = [f"beside {lay['people'][now['with']]['name']}" if "with" in now else setmap.called(place, now["at"]),
+                f"faces {lay['people'].get(faces, {}).get('name', faces)}" if faces else "",
+                f"face: {now['face']}" if now["face"] != beats.FACELESS else ""]
+    return "; ".join(filter(None, says + [f"{thing} {where}" for thing, where in now.get("props", {}).items()]))
 
 
 def runs(every, some):
@@ -204,7 +206,7 @@ def continuity(lay, plan):
     for beat in plan["beats"]:
         same = {}
         for who, now in beat["who"].items():
-            same.setdefault(doing(lay, now), []).append(lay["people"][who])
+            same.setdefault(doing(lay, now, lay["places"][beat["place"]]), []).append(lay["people"][who])
         people = [f'<dt>{"".join(map(key, men))}{escape(first_up(listed([m["name"] for m in men])))}</dt><dd>{escape(says)}</dd>'
                   for says, men in same.items()]
         state = ", ".join(f"{k} {v}" for k, v in beat.get("state", {}).items() if v != "none")
@@ -214,11 +216,22 @@ def continuity(lay, plan):
     return out
 
 
+def stretches(plan, name):
+    """The beats of a place, a few shots at a time, each time as a plan of its own: the steps of a long fight are too many for one map. Each goes on
+    from the beat that the last one ended on, as its shots do."""
+    here, shots = [b for b in plan["beats"] if b["place"] == name], [s for s in plan["shots"] if s.get("beats")]
+    at = {beat["id"]: n for n, beat in enumerate(here)}
+    starts, count = {at[s["beats"][0]] for s in shots if at.get(s["beats"][0])}, max(1, round(len(here) / ON_A_MAP))
+    edges = sorted({min(starts, key=lambda n: abs(n - part * len(here) / count)) for part in range(1, count)}) if starts else []
+    return [{**plan, "beats": here[first:last + 1], "shots": [s for s in shots if first <= at.get(s["beats"][0], -1) < last]}
+            for first, last in zip([0, *edges], [*edges, len(here)])]
+
+
 def journeys(lay, plan, name):
     """Where each person is through the beats of a place, in words: the key to the numbers on the map."""
     out, same = [], {}
     for who, man in lay["people"].items():
-        way = "; ".join(f"{s['where']} ({setmap.numbers(s['first'], s['last'])})" for s in setmap.stops(plan, name, who))
+        way = "; ".join(f"{s['where']} ({setmap.numbers(s['first'], s['last'])})" for s in setmap.stops(lay["places"][name], plan, name, who))
         if way:
             same.setdefault(way, []).append(man)
     for way, men in same.items():
@@ -231,7 +244,7 @@ def faces(show, lay, plan, cast):
     used = {}
     for beat in plan["beats"]:
         for who, now in beat["who"].items():
-            if "hidden" not in now:
+            if "hidden" not in now and now["face"] != beats.FACELESS:
                 used.setdefault((who, now["face"]), []).append(beat["id"].lstrip("b"))
     out = []
     for (who, face), where in sorted(used.items(), key=lambda u: list(lay["people"]).index(u[0][0])):
@@ -291,11 +304,17 @@ def layout_pack(show, ep):
     for name, place in lay["places"].items():
         first = next((f for f in frames if where[f["beat"]] == name), None)
         sun = view.lit(view.light(place, view.camera(place, first["camera"]))) if first else ""
+        parts, order = stretches(plan, name), [s["id"] for s in plan["shots"] if s.get("beats")]
         body += [f"<h2>The set map: {escape(place.get('name', name))}</h2>", '<p class="soft">The place from above.</p>',
                  *([f"<p><b>The light.</b> {escape(sun)}</p>"] if sun else []),
                  setmap.svg(lay, plan, name, people=False), '<h3 class="gap">Where they stand, and how they move</h3>',
-                 '<p class="soft">Each number is the beat, or beats, someone spends there. An arrow at the edge: further off.</p>',
-                 setmap.svg(lay, plan, name, close="close" in place), f'<ul class="ways">{"".join(journeys(lay, plan, name))}</ul>']
+                 '<p class="soft">Each number is the beat, or beats, someone spends there. An arrow at the edge: further off.</p>']
+        for part in parts:
+            if len(parts) > 1:
+                first, last = (order.index(part["shots"][end]["id"]) + 1 for end in (0, -1))
+                body.append(f'<p class="gap"><b>Shot{f"s {first} to {last}" if last > first else f" {first}"}, beats '
+                            f'{setmap.numbers(part["beats"][0]["id"], part["beats"][-1]["id"])}</b></p>')
+            body += [setmap.svg(lay, part, name, close="close" in place), f'<ul class="ways">{"".join(journeys(lay, part, name))}</ul>']
     tall = ", ".join(f"{m['name']} {m['tall']:g} m" for m in sorted(lay["people"].values(), key=lambda m: m["tall"]))
     body += ["<h2>The sizes</h2>", f'<p>{escape(first_up(tall))}, beside {escape(lay["landmark"]["name"])}, {lay["landmark"]["tall"]:g} m. '
              "Every picture is measured against this one.</p>", picture(ep / "layout" / "lineup.jpg", 1280, "everyone side by side"),
@@ -374,41 +393,55 @@ def player(path, moments):
 
 
 def unpainted(show, ep, plan, cast):
-    """What is still drawn in plain shapes, or not at all, in words, one line for each kind."""
+    """What is still drawn in plain shapes, or not at all, in words, one line for each kind. Of more than a few it only says how many."""
     lay = images.read(ep / "layout.json")
     waits = standins.waiting(show, lay, cast)
-    names = {who: man["name"] for who, man in lay["people"].items()}
-    out = []
-    if waits.get("poses"):
-        every = {who for who, man in lay["people"].items() if all(map(standins.waits, man["poses"].values()))}
-        out += [f"{first_up(names[who])}: no sheet yet, so a stand-in." for who in lay["people"] if who in every]
-        out += [f"{first_up(names[who])}, '{pose}': a stand-in." for who, pose in waits["poses"] if who not in every]
-    where = {b["id"]: b["place"] for b in plan["beats"]}
+    names, where = {who: man["name"] for who, man in lay["people"].items()}, {b["id"]: b["place"] for b in plan["beats"]}
     used = {(where[f["beat"]], view.camera(lay["places"][where[f["beat"]]], f["camera"])["from"]) for f in beats.frames(plan, middle=True)}
-    out += [f"{first_up(lay['places'][place].get('name', place))}, seen from '{one}': plain shapes." for place, one in waits.get("cameras", [])
-            if (place, one) in used]
-    faces = [f"{names[who]} {face}" for who, face in waits.get("faces", [])]
-    return out + ([f"Faces that are on no sheet yet: {', '.join(faces)}."] if faces else [])
+
+    def by(pairs):
+        out = {}
+        for of, what in pairs:
+            out.setdefault(of, []).append(what)
+        return out
+
+    def few(some, kind):
+        return listed([f"'{one}'" for one in some]) if len(some) <= A_FEW else f"{len(some)} {kind}"
+    poses = by(waits.get("poses", []))
+    whole = [names[who] for who, some in poses.items() if len(some) == len(lay["people"][who]["poses"])]
+    out = [f"No sheet yet, so a stand-in: {listed(whole)}."] if whole else []
+    out += [f"{first_up(names[who])}, {few(some, 'poses')}: stand-ins." for who, some in poses.items() if names[who] not in whole]
+    out += [f"{first_up(lay['places'][place].get('name', place))}, seen from {few(some, 'cameras')}: plain shapes."
+            for place, some in by(one for one in waits.get("cameras", []) if tuple(one) in used).items()]
+    faces = [f"{names[who]} {', '.join(some)}" for who, some in by(waits.get("faces", [])).items()]
+    return out + ([f"Faces that are on no sheet yet: {'; '.join(faces)}."] if faces else [])
 
 
 def exchange(lay, plan):
-    """What each side does in every shot of the fight, side by side."""
+    """What each side does in every shot of the fight, side by side. Whoever is ahead of the threat at some time stands on the side of the hero."""
     fight, rows = plan.get("fight"), []
     if not fight:
         return []
     threat, shots = fight["threat"], [beats.shot_of(plan, sid) for sid in episode.fought(plan)]
     other = next((who for shot in shots for who in shot.get("cast", []) if who != threat), threat)
     sides, leads = list(dict.fromkeys(fight.get("sides", {}).get(at, who) for at, who in (("left", other), ("right", threat)))), beats.ahead(plan)
+    sides = [[who] if who == threat else list(dict.fromkeys([who, *(one for one in leads.values() if one in lay["people"] and one != threat)]))
+             for who in sides]
 
     def called(who):
         return first_up(lay["people"].get(who, {}).get("name", who))
     for shot in shots:
-        does = [beats.does(shot, who) or (shot.get("threat_seen", "") if who == threat else "") or "–" for who in sides]
+        does = []
+        for side in sides:
+            acts = [(who, beats.does(shot, who) or (shot.get("threat_seen", "") if who == threat else "")) for who in side]
+            does.append(first_up("; ".join(f"{lay['people'][who]['name']} {what}" for who, what in acts if what)) if len(side) > 1 else acts[0][1])
+        does = [what or "–" for what in does]
         if leads:  # a shot begins on the beat that the last one ended on, so what counts is where it goes from there
             now = [leads[b] for b in shot.get("beats", [])[1:] or shot.get("beats", []) if b in leads]
             does.append(", then ".join(called(who) for who in dict.fromkeys(now)) or "–")
         rows.append(f"<tr><td>{escape(shot['id'])}</td>{''.join(f'<td>{escape(what)}</td>' for what in does)}</tr>")
-    heads = "".join(f"<th>{escape(head)}</th>" for head in [*map(called, sides), *(["Who is ahead"] if leads else [])])
+    names = [first_up(listed([lay["people"].get(who, {}).get("name", who) for who in side])) for side in sides]
+    heads = "".join(f"<th>{escape(head)}</th>" for head in [*names, *(["Who is ahead"] if leads else [])])
     return ["<h2>The fight, both ways</h2>", '<p class="soft">What each side does, shot by shot. Neither should only stand there and take it.</p>',
             f"<table><tr><th></th>{heads}</tr>{''.join(rows)}</table>"]
 
@@ -457,7 +490,7 @@ def rough_page(show, ep, film):
                   for n, (shot, at) in enumerate(zip(shots, starts), 1))
     long, short = (pick(shots, key=lambda s: s["seconds"]) for pick in (max, min))
     waits, limit = unpainted(show, ep, plan, cast), budget.limit(images.read(show / "production.json"), show, ep)
-    title, questions = f"{plan['title']}: the rough cut", (*QUESTIONS, *([BOTH_WAYS] if plan.get("fight") else []))
+    title, questions = f"{plan['title']}: the rough cut", (*QUESTIONS, *([BOTH_WAYS] if plan.get("fight") else []), *lay.get("ask", []))
     body = [f"<h1>{escape(title)}</h1>", '<p class="soft">The whole episode, moving, at its true length, before anything is paid for. It is rough on '
             "purpose: cut-outs that slide over the set, and a temporary voice. Judge the story, the lengths and the moves, not the looks.</p>",
             f'<div class="film">{plays}<div class="bar">{bar}</div></div>',
@@ -466,7 +499,7 @@ def rough_page(show, ep, film):
             f'{escape(short["id"])}, {short["seconds"]:g} s; the longest {escape(long["id"])}, {long["seconds"]:g} s.</p>',
             f'<div class="ask"><h3>What you decide</h3><ol>{"".join(f"<li>{escape(q)}</li>" for q in questions)}</ol>'
             "<p>Your yes lets the first paid picture be made, and the stills and takes will follow this cut. Spent so far: "
-            f"${images.spent(images.load_takes(ep)):.2f} of ${limit:.2f}.</p></div>", *asked(lay),
+            f"${images.spent(images.load_takes(ep)):.2f} of ${limit:.2f}.</p></div>", *asked({"answers": lay.get("answers")}),
             verdict(found, "The automatic checks pass: nobody is in a picture twice, no action is shown twice, sizes hold at every cut, "
                     "everyone in a picture has something to do, every camera that moves says why, and nobody speaks while we see their mouth.", {}),
             *(["<h2>Not painted yet</h2>", '<p class="soft">Whatever has no picture is drawn in plain shapes. This is what gets painted first.</p>',

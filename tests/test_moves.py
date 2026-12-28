@@ -56,6 +56,16 @@ class OnTheWay(Case):
         self.assertEqual(way.spot("giant", 1, 1.45)[0], -0.25)
         self.assertEqual([way.nearest(t) for t in (0, 1.15, 1.25, 1.5)], [0, 0, 1, 1])
 
+    def test_a_blow_is_quick(self):
+        """A kick was seen from half-way on, and stood there for a second before it hit; and a flash came a second after the change it goes with."""
+        for shape in ("impact", "flash"):
+            self.plan["beats"][1]["effects"] = [{"what": "the hit", "shape": shape, "at": "hero"}]
+            way = self.way()
+            self.assertEqual([way.pose("giant", t)[0] for t in (0, 0.8, 1.25, 1.35, 1.5)], ["stand", "stand", "stand", "bend", "bend"])
+            self.assertTrue(-0.25 < way.spot("giant", 0, 1.25)[0] < 1)  # but they are on their way to it all the time
+        self.shots[0]["beat_times"] = [1, 1.3]
+        self.assertEqual([self.way().nearest(t) for t in (0, 1.05, 1.16)], [0, 0, 1])  # and never before half-way
+
     def test_a_shot_goes_through_all_its_beats(self):
         self.shots[0].update(beats=["b1", "b2", "b3"], does={})
         way = self.way()

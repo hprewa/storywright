@@ -10,10 +10,10 @@ glows, flashes, and the frames of ink and paper of an impact. Whoever has no she
 inside a take ("cuts", tools/beats.py), so does this: every piece is there, as close as it will be.
 
 What can't be drawn yet is said in a short caption, from the shot's "does": whatever someone does without going anywhere or changing
-their pose, and a camera that shakes. What can't be heard yet stands at the top right: every turn of the music, and the key sounds of a beat
-when it comes (tools/hear.py). The lines are written too, and said by a temporary voice, the free one that comes with ffmpeg
-("flite"), as long as nobody has recorded them. It only speaks English; where there is none, the words are all there is. A corner shows
-each shot's id and its length, to say which one is meant.
+their pose, and a camera that shakes. It stands in the corner where it hides the least of anyone. What can't be heard yet stands at the top
+right: every turn of the music, and the key sounds of a beat when it comes (tools/hear.py). The lines are written too, and said by a
+temporary voice, the free one that comes with ffmpeg ("flite"), as long as nobody has recorded them. It only speaks English; where there
+is none, the words are all there is. A corner shows each shot's id and its length, to say which one is meant.
 
 It is rough on purpose, and costs nothing. Judge the story, the lengths and the moves by it, never how anything looks. tools/board.py puts
 it on a page with the questions to answer. OUT.mp4.json says what it was made of: once the plan or the layout has changed, the check of
@@ -55,6 +55,8 @@ HOP, STRIDE, WALKS = 0.018, 8, 0.25  # how high someone who walks bobs, as a sha
 SHADOW = 1.5, 120  # how much wider than their feet the shadow under someone is, soft at its edge, and how dark, of 255
 SOONER, LATER = 0.5, 1.5  # seconds that a sound is written on the screen before and after its beat
 FASTEST = 2  # how many times as fast a temporary voice may speak, to fit its shot
+CAPTION, ROW, LETTER = 25, 37, 0.46  # points: how large a caption is, and from one line of it to the next; and how wide a letter, in shares of that
+BELOW = 84  # points: so far down begin those at the top, below the shot's number and what we hear
 UNSEEN = "picture", "video_prompt", "still_prompt", "end_prompt", "still_refs", "link", "about", "shows", "threat_seen", "split", "no_end"
 
 
@@ -440,15 +442,48 @@ def texts(show, way, head, long, line, news=()):
     for text, *when in captions(show, way, news):
         first, last = frames(*when)
         for part in reversed(animatic.wrapped(text, 62)):
-            out.append((part, 25, "0xffe08a", f"x=16:y=h-th-{up + 4 + 37 * now.get(first, 0)}", first, last))
+            out.append((part, CAPTION, "0xffe08a", up + 4 + ROW * now.get(first, 0), first, last))
             now[first] = now.get(first, 0) + 1
     return out + [(text, 22, "0xa8dcff", f"x=w-tw-14:y={12 + 34 * row}", *frames(*when)) for row, text, *when in sounds(way)]
 
 
+def corners(captions):
+    """[(where each of the captions of a piece stands, its left and upper edge and its size, in points)], for every corner that they could stand
+    in. A caption says how far above the lower edge it is there; at the top the same lines follow each other from above."""
+    highest = {}
+    for *_, up, first, _ in captions:
+        highest[first] = max(up, highest.get(first, 0))
+    for side in ("left", "right", "left at the top", "right at the top"):
+        stand = []
+        for text, size, _, up, first, _ in captions:
+            down = BELOW + highest[first] - up if "top" in side else HIGH - up - ROW
+            wide = LETTER * size * len(text)
+            stand.append((("x=16" if "left" in side else "x=w-tw-16") + (f":y={down}" if "top" in side else f":y=h-th-{up}"),
+                          (16 if "left" in side else WIDE - 16 - wide, down, wide, ROW)))
+        yield stand
+
+
+def hidden(clip, captions, stand):
+    """How much of everyone in a piece its captions hide where they stand, in the middle of the time that they are up: 1 is all of somebody, or
+    their face."""
+    out = 0
+    for (*_, first, last), (_, (left, top, wide, high)) in zip(captions, stand):
+        for f in clip.people[(first + last) // 2]:
+            (x, y, broad, tall), face = f["box"], f["points"].get("face", (-1, -1))
+            across = min((left + wide) / WIDE, x + broad) - max(left / WIDE, x)
+            down = min((top + high) / HIGH, y + tall) - max(top / HIGH, y)
+            out += max(0, across) * max(0, down) / (broad * tall) + (0 < face[0] * WIDE - left < wide and 0 < face[1] * HIGH - top < high)
+    return round(out, 2)
+
+
 def over(texts, clip, head):
-    """What of a shot's texts is written over one piece of it, and when."""
+    """What of a shot's texts is written over one piece of it, where, and when: its captions in the corner where they hide the least of anyone."""
     first = clip.first + (head if clip.n else 0)
     out = [(*text, max(0, a - first), min(clip.long, b - first)) for *text, a, b in texts if a < first + clip.long and b > first]
+    captions = [text for text in out if not isinstance(text[3], str)]
+    best = min(corners(captions), key=lambda stand: hidden(clip, captions, stand))
+    where = iter(at for at, _ in best)
+    out = [text if isinstance(text[3], str) else (*text[:3], next(where), *text[4:]) for text in out]
     return out if len(clip.way.pieces) < 2 else [(animatic.label(clip.way.shot, clip.n), *out[0][1:]), *out[1:]]
 
 

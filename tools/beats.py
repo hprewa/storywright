@@ -11,7 +11,8 @@
                "contact": [["giant", "hero"]]}]
 
 - "at" is a spot on the place's map (layout.json), "pose" one of the poses drawn there, "face" an expression
-  on the character's sheet (cast.json). tools/layout.py checks those three. Whoever smiles while the threat of the plan's
+  on the character's sheet (cast.json), or "none": a thing that moves, such as a tree that falls, is in the cast and has no
+  face. tools/layout.py checks those three. Whoever smiles while the threat of the plan's
   fight is there needs a "why" ("he dares it to come closer"). Someone drawn in one picture with another
   (three children huddled together) is "with" them, instead of "at" a spot of their own.
 - Someone out of sight is "hidden": where they are, and "shown": the beat whose picture shows them going there.
@@ -95,6 +96,7 @@ LIGHTS = re.compile(r"\b(beams?|lasers?|lightning|flash(?:es)?|sparks?|bolts? of
 HEARD = 0.35  # seconds: how far from a contact its sound may be
 MANY, LONG = 8, 2  # from so many shots on, one of them lasts so many times as long as the middle one
 THUMBNAIL = "thumbnail"  # what its picture is called, among those of the shots
+FACELESS = "none"  # the "face" of a thing that hasn't got one
 SHORT = 10  # words, for what someone does in a shot: it goes on the screen
 CLOSER, CLOSEST = 1.5, 2  # how much larger a piece shows someone, if it doesn't say, and at the most: past that a take has too few points
 BLINK, TWICE = 0.25, 0.25  # seconds: the shortest piece that anyone can see, and how much of a take two pieces may both show, over a blow

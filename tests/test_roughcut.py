@@ -232,6 +232,30 @@ class TheWords(Case):
         self.assertEqual(len(said), 3)
         self.assertLess(max(end for _, _, end in said), 1.1)
 
+    def test_the_captions_keep_clear_of_everyone(self):
+        """They stood at the bottom left, whatever was there: over the feet of two who had just thrown somebody, and nobody saw them do it."""
+        way = self.way(0)
+        clip = roughcut.Clip(self.show, way, 0, 0, self.ep)
+        written = roughcut.texts(self.show, way, 0, clip.long, "He lifts his stick.")
+
+        def where(*boxes):
+            clip.people = [[{"box": box, "points": {}} for box in boxes]] * clip.long
+            return next(at for text, _, _, at, *_ in roughcut.over(written, clip, 0) if text.startswith("the hero:"))
+        self.assertEqual(where(), "x=16:y=h-th-56")  # above the line that is said
+        self.assertEqual(where((0.1, 0.5, 0.1, 0.4)), "x=w-tw-16:y=h-th-56")
+        self.assertEqual(where((0.1, 0.5, 0.1, 0.4), (0.8, 0.5, 0.1, 0.4)), "x=16:y=84")  # below the shot's number and the sounds
+        self.assertEqual(where((0.1, 0.1, 0.1, 0.8), (0.8, 0.5, 0.1, 0.4)), "x=w-tw-16:y=84")
+        self.assertEqual(where((0, 0, 1, 1)), "x=16:y=h-th-56")  # no place is better than another
+        everyone = [{"box": (0, 0.6, 1, 0.4), "points": {}}, {"box": (0, 0, 1, 0.6), "points": {"face": [0.1, 0.18]}}]
+        clip.people = [everyone] * clip.long
+        self.assertEqual(roughcut.over(written, clip, 0)[2][3], "x=w-tw-16:y=84")  # a face counts for more than a sleeve
+        self.shots[0]["does"]["hero"] = "lifts his stick high over his head and shakes it at whoever comes in by the gate"
+        written = roughcut.texts(self.show, self.way(0), 0, clip.long, "")
+        clip.people = [[{"box": (0, 0.6, 1, 0.4), "points": {}}]] * clip.long
+        lines = [(at, text) for text, _, colour, at, *_ in roughcut.over(written, clip, 0) if colour == "0xffe08a"]
+        self.assertEqual([at for at, _ in sorted(lines)], ["x=16:y=121", "x=16:y=84"])
+        self.assertTrue(dict(lines)["x=16:y=84"].startswith("the hero: lifts"))  # its first line is the upper one
+
     def test_a_line_is_written_and_said_by_a_temporary_voice(self):
         self.plan["languages"] = ["en", "hi"]
         self.shots[1]["narration"] = {"en": "He ducked.", "hi": "वह झुक गया।"}
@@ -291,6 +315,37 @@ class ThePage(Case):
         last = re.findall(r">([^<]*)</t[hd]></tr>", "".join(board.exchange(self.lay, self.plan)))
         self.assertEqual(last, ["Who is ahead", "The giant", "Nobody, then The hero", "The hero"])
 
+    def test_a_friend_who_fights_too_stands_on_the_side_of_the_hero(self):
+        """One hero was knocked down and another fought on, and the page had nothing to say of that side for seven shots."""
+        for beat, who in zip(self.plan["beats"], ("giant", "child", "child", "hero")):
+            beat["ahead"] = who
+        rows = re.findall(r"<tr>(.*?)</tr>", "".join(board.exchange(self.lay, self.plan)))
+        self.assertEqual([rows[0], rows[2], rows[3]], [
+            "<th></th><th>The hero and the child</th><th>The giant</th><th>Who is ahead</th>",
+            "<td>s02</td><td>The hero ducks under the hand; the child slips inside</td><td>swings its hand and misses</td><td>The child</td>",
+            "<td>s03</td><td>The hero gets up and grins</td><td>stumbles back, holding its chest</td><td>The hero</td>"])
+
+    def test_there_is_one_list_of_questions(self):
+        """Two boxes had the same heading, and each its own question 1."""
+        self.lay.update(ask=["Is the giant too tall?"], answers={"Same size": "shot 2"})
+        page = self.page()
+        self.assertEqual(page.count("What you decide"), 1)
+        self.assertIn("<li>Does the fight go both ways?</li><li>Is the giant too tall?</li>", page)
+        self.assertIn("<b>Same size:</b> shot 2", page)
+
+    def test_what_is_not_painted_is_counted_where_it_is_long(self):
+        """A hundred lines, one for every pose and every camera, stood between the questions and the shots."""
+        def said():
+            staged.write(self.ep, episode=self.plan, layout=self.lay)
+            return board.unpainted(self.show, self.ep, self.plan, images.cast_of(self.show))
+        self.assertEqual(said(), [])
+        poses, cameras = self.lay["people"]["hero"]["poses"], self.lay["places"]["yard"]["cameras"]
+        poses.update({f"leap {n}": {"stand_in": "person"} for n in range(3)})
+        self.assertEqual(said(), ["The hero, 'leap 0', 'leap 1' and 'leap 2': stand-ins."])
+        poses["leap 3"] = {"stand_in": "person"}
+        del cameras["main"]["picture"]
+        self.assertEqual(said(), ["The hero, 4 poses: stand-ins.", "The yard, seen from 'main': plain shapes."])
+
     def test_only_a_fight_is_asked_about(self):
         del self.plan["fight"]
         page = self.page()
@@ -305,7 +360,7 @@ class ThePage(Case):
         (self.show / "cast" / "faces" / "giant_angry.png").unlink()
         page = self.page()
         self.assertIn("s03: the giant and the hero are in the picture with nothing to do", page)
-        self.assertIn("The giant: no sheet yet, so a stand-in.", page)
+        self.assertIn("No sheet yet, so a stand-in: the giant.", page)
         self.assertIn("Faces that are on no sheet yet: the giant angry.", page)
 
     def test_the_command_writes_it(self):

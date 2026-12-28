@@ -16,7 +16,7 @@ import view  # noqa: E402
 
 FAR = 25  # metres: a spot further off than this doesn't stretch the map
 INK, SUN = "#3a2f28", "#c98a12"
-ORDER = {"flat": 0, "box": 1, "house": 2, "door": 3, "tree": 4}
+ORDER = {"flat": 0, "box": 1, "house": 2, "door": 3, "tree": 4, "palm": 4}
 ROUND = ((0, 2.1), (0, -1.3), (1.5, 0.4), (-1.5, 0.4), (1.2, 1.8), (-1.2, 1.8), (1.2, -1.1), (-1.2, -1.1), (0, 3.3), (0, -2.5),
          (2.6, 1.2), (-2.6, 1.2), (2.4, -0.8), (-2.4, -0.8))  # where a label may go round its dot, the best place first
 
@@ -35,6 +35,13 @@ def window(place, close=False):
 def spot_of(place, now):
     at = now["at"]
     return (place["spots"][at] if isinstance(at, str) else at)[:2]
+
+
+def called(place, at):
+    """What a spot is called. One that is only numbers is called after the nearest spot that has a name."""
+    if isinstance(at, str):
+        return at
+    return min(place["spots"], key=lambda name: math.dist([*place["spots"][name], 0][:3], [*at, 0][:3]), default="")
 
 
 def standing(place, beat):
@@ -68,15 +75,15 @@ def numbers(first, last):
     return first.lstrip("b") + ("" if first == last else "–" + last.lstrip("b"))
 
 
-def stops(plan, name, who):
-    """Where someone is through the beats of a place: [{"at": (x, y) or None, "where": words, "first": beat, "last": beat}]."""
+def stops(place, plan, name, who):
+    """Where someone is through the beats of a place: [{"where": words, "beat": the first one, "first": its id, "last": id, "seen": or hidden}]."""
     out = []
     for beat in plan["beats"]:
         now = beat["who"].get(who)
         if beat["place"] != name or not now:
             continue
         host = beat["who"].get(now.get("with"), now)
-        where = now.get("hidden") or (host["at"] if isinstance(host.get("at"), str) else "")
+        where = now.get("hidden") or (called(place, host["at"]) if "at" in host else "")
         if out and out[-1]["where"] == where:
             out[-1]["last"] = beat["id"]
         else:
@@ -115,7 +122,7 @@ class Map:
     def thing(self, thing):
         """Draw one thing of the place. Returns the middle of the part of it that shows."""
         kind = thing["kind"]
-        if kind == "tree":
+        if kind in view.GROWS:
             x, y = self.at(thing["at"])
             self.out.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{thing["crown"] / 2:g}" fill="#6f8f4e" fill-opacity=".38" '
                             f'stroke="#4f6b35" stroke-width=".08"/>'
@@ -164,7 +171,7 @@ class Map:
         marks = []
         for who in sorted(lay["people"], key=lambda w: -lay["people"][w]["tall"]):
             man, line, before = lay["people"][who], [], None
-            for stop in stops(plan, name, who):
+            for stop in stops(self.place, plan, name, who):
                 if stop["seen"]:
                     p = standing(self.place, stop["beat"])[who]
                     x, y = self.at(p)

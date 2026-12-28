@@ -184,7 +184,7 @@ def request(show, ep, name, rough=False):
             words.insert(0, "seen from behind")
         elif not view.face_shows(shown[who]):
             words.insert(0, "only the part of them that the first picture shows")
-        elif now.get("faces") != "away":
+        elif now.get("faces") != "away" and now["face"] != beats.FACELESS:
             big = face and shown[who]["box"][3] >= FACE and not shown[who]["dark"]
             words.insert(0, now["face"] + (
                 f", with exactly the face of picture {attach(show / face, f'the face {called(lay, who)} makes')}" if big else ""))
