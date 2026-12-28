@@ -83,7 +83,10 @@ BEATS = [
     {"id": "b4", "what": "The giant backs away, with light on its chest.", "state": {"door": "shut"},
      "effects": [{"what": "the light", "shape": "glow", "at": "giant", "size": 1.2, "colour": "#ffe9a8"}],
      "who": who(hero="by the door, right, stand, calm", child=INSIDE, giant="by the gate, left, stand, shocked")}]
+HEAR = {"b1": {"music": "a low drum starts", "sounds": ["heavy steps"]}, "b2": {"music": "goes on", "sounds": ["a hand slaps the ground"]},
+        "b3": {"music": "stops dead", "sounds": ["the door slams"]}, "b4": {"music": "one soft flute"}}
 for _beat in BEATS:
+    _beat["hear"] = HEAR[_beat["id"]]
     _beat.update(place="yard", light="morning sun, low, from the right")
     _beat["who"]["hero"]["props"] = {"stick": "in his belt"}
 PLAN = {

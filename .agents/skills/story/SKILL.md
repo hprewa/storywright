@@ -1,6 +1,6 @@
 ---
 name: story
-description: "Write one episode of a show, from an idea and a target length to a script (episode.md) and a checked plan (episode.json) with every beat: who is where, facing what, holding what, showing which face. Use when starting an episode, trailer or Short."
+description: "Write one episode of a show, from an idea and a target length to a script (episode.md) and a checked plan (episode.json) with every beat: who is where, facing what, holding what, showing which face, and what we hear. Use when starting an episode, trailer or Short."
 ---
 
 # Story
@@ -29,19 +29,24 @@ in the show's repo under `episodes/NN-slug/`.
    that picture shows (`shows`). A shot starts on the beat the last one ended on, unless something covers
    the change. Read the beats alone, in order: the whole story has to be there. Say too what everyone does from one beat to the next
    (`does`), and what a camera that moves answers (`reacts_to`): the rough cut shows it, and the takes are asked for it.
-4. Write the narration last, to fit: at most 2.5 words a second, read slowly. Leave some shots
-   silent; music and ambience carry them.
-5. Fill `episode.json`: for each shot its picture, cast, beats, camera and narration, and
+4. **Say what we hear in every beat** (`hear`; the header of `tools/hear.py`): its line, if it has one, what the music does, and one to
+   three key sounds, such as "a long hiss" or "the jaws slam shut". A beat where nothing at all is heard says why (`silence`). Then
+   `python3 tools/hear.py PATH/episode.json` tells all of it in order, with its times. Read that with your eyes off the pictures: the
+   story has to come through.
+5. **Few words.** Every line is recorded again in every language, so write one only for what no picture and no sound can tell: a name,
+   a secret, time that has passed. At most 12 words in a line and 30 for each minute of film (the check counts), and 2.5 a
+   second, read slowly. Write them last, and leave most beats without one.
+6. Fill `episode.json`: for each shot its picture, cast, beats, camera and narration, and
    how it comes in when that isn't a straight cut (`"transition"`; the header of `tools/episode.py`).
    Titles and cards are `"made_in": "edit"`. The prompts are written from the beats, later.
-6. If the episode goes out in more than one language, list them in `languages` (primary first)
+7. If the episode goes out in more than one language, list them in `languages` (primary first)
    and write narration as a map of language to line. Write the primary language first;
    translate once the script is approved, so each line reads naturally and still fits its shot.
-7. Name the picture that will stand for the episode where viewers choose it (`thumbnail`), so that it is made for the job. It
+8. Name the picture that will stand for the episode where viewers choose it (`thumbnail`), so that it is made for the job. It
    needs the hero's face, big, and what the hero is up against. If no shot shows both, make it a still of its own, with a camera
    and poses of its own (the header of `tools/beats.py`).
-8. Run the check and fix every line it prints. Begin the stages (`tools/stage.py start`), give Harsh the script, and record the
-   answer with `tools/stage.py approve ... beats "Harsh's words"`.
+9. Run the check and fix every line it prints. Begin the stages (`tools/stage.py start`), give Harsh the script with what we hear in
+   it, and record the answer with `tools/stage.py approve ... beats "Harsh's words"`.
 
 ## Rules
 
@@ -62,5 +67,5 @@ in the show's repo under `episodes/NN-slug/`.
 - Say what each shot shows, plainly. The prompts describe pictures, not feelings ("he grins", not
   "he feels happy").
 - No one speaks on screen (no lip-sync). The narrator tells the story; a character's line is
-  heard off screen: set `"speaker"` on the shot, and frame them from behind, far away, or out of
-  the shot while it plays.
+  heard off screen: say `"by"` in the beat and `"speaker"` on the shot, and frame them from behind, far away, or out of
+  the shot while it plays. The rough cut's checks find a face that speaks.

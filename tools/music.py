@@ -2,9 +2,10 @@
 
     python3 tools/music.py SHOW_DIR EPISODE_DIR [--go]
 
-The description is "music" in episode.json. Each part of it may name shots, as in {s03}, which
-becomes that shot's start time, so the music follows the plan even when lengths change. The length
-of the episode and "instrumental only" are always added. Without --go it only prints the request and
+The description is "music" in episode.json: the instruments, the mood, the pace. Each part of it may name shots, as in {s03},
+which becomes that shot's start time, so the music follows the plan even when lengths change. In an episode made in stages
+the turns of the music come from its beats (tools/hear.py), each with its time. The length of the episode and "instrumental
+only" are always added. Without --go it only prints the request and
 the cost. Tracks are EPISODE_DIR/audio/music_take1.mp3; the budget, cost log and refusals are those
 of images.py.
 """
@@ -18,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import budget  # noqa: E402
 import episode  # noqa: E402
+import hear  # noqa: E402
 import images  # noqa: E402
 import shots  # noqa: E402
 from images import Refused  # noqa: E402
@@ -39,6 +41,9 @@ def description(plan):
     if unknown:
         raise Refused(f"the music names shots that are not in the plan: {', '.join(unknown)}")
     words = re.sub(r"\{(\w+)\}", lambda m: starts[m[1]], words)
+    turns = hear.turns(plan)
+    turns = [f"{clock(at)} {turns[beat['id']]}" for at, _, beat in hear.heard(plan) if turns[beat["id"]]]
+    words += f" Moment by moment: {'; '.join(turns)}." if turns else ""
     return (f"{words} The track is {t:g} seconds long and ends at {clock(t)}. "
             "Instrumental only: no singing, no humming, no voices.")
 

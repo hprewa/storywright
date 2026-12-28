@@ -32,6 +32,7 @@ python3 tools/narration.py examples/thirsty-crow/episode.json out/  # timed scri
 python3 tools/stage.py show SHOW_DIR EPISODE_DIR                    # which stages are approved, and what comes next
 python3 tools/layout.py check SHOW_DIR EPISODE_DIR                  # who is where, how big, and what each camera sees
 python3 tools/board.py layout SHOW_DIR EPISODE_DIR OUT.html         # the layout on one page, to approve
+python3 tools/hear.py SHOW_DIR/episodes/01-name/episode.json        # what we hear in every beat: lines, music, key sounds
 python3 tools/moves.py SHOW_DIR EPISODE_DIR                         # who does what in every shot, and why the camera moves
 python3 tools/roughcut.py SHOW_DIR EPISODE_DIR en OUT.mp4           # the layout as a moving film, before anything is paid for
 python3 tools/board.py roughcut SHOW_DIR EPISODE_DIR OUT.mp4 OUT.html  # that film with a few plain questions, to approve

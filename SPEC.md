@@ -45,14 +45,14 @@ others are made meanwhile, and that one, with whatever shows the same moment, wa
 
 | Stage | What is made | Checked by | Approved on |
 | --- | --- | --- | --- |
-| 1. beats | the script, and in the plan every moment a picture must show: who is where, facing what, in which pose, with which face, holding what; who is out of sight and where; the light; the state of things | `tools/episode.py check` (`tools/beats.py`) | the script |
+| 1. beats | the script, and in the plan every moment a picture must show: who is where, facing what, in which pose, with which face, holding what; who is out of sight and where; the light; the state of things; and what we hear: the line, if there is one, the music and the key sounds | `tools/episode.py check` (`tools/beats.py`, `tools/hear.py`) | the script |
 | 2. layout | the place in metres (a map from above, the cameras, everyone's height), a cut-out or a stand-in for every pose, a rough frame for the start and end of every shot, to scale and lit from the place's own sun, the continuity sheet | `tools/layout.py check` | the layout pack (`tools/board.py layout`) |
-| 3. roughcut | the whole episode moving, in code: the layout's cut-outs go through every shot's moves over the place, the camera makes its own, every shot has its true length and its join, short captions say what can't be drawn yet, and a temporary voice says the lines (`tools/roughcut.py`) | `tools/moves.py`, and that the film shows the plan as it is now | the film, with a few plain questions beside it (`tools/board.py roughcut`) |
+| 3. roughcut | the whole episode moving, in code: the layout's cut-outs go through every shot's moves over the place, the camera makes its own, every shot has its true length and its join, short captions say what can't be drawn or heard yet, and a temporary voice says the lines (`tools/roughcut.py`) | `tools/moves.py`, and that the film shows the plan as it is now | the film, with a few plain questions beside it (`tools/board.py roughcut`) |
 | 4. keyframes | a sheet for every new face and pose, a painted start still for every shot, an end still wherever the ending matters, and the thumbnail if it is a still of its own, made from the rough frames and the sheets (`tools/keyframes.py`) | `tools/scale.py stills`, `tools/takes.py stills` | the board (`tools/board.py keyframes`) |
 | 5. animatic | the stills in time, with temporary voice, music and effects | `tools/animatic.py` | the film, watched at full speed |
 | 6. motion | two to four takes of every shot, from its start still to its end still | `tools/takes.py` | the picks |
 | 7. edit | the cut: on the move, without the settling frames, a flash over what no model can move, and a look on a shot whose light turns (`tools/grade.py`) | `tools/cuts.py` | the cut |
-| 8. sound | one continuous track: a bed, the music, an effect on every contact, the voices | `tools/cuts.py`, `tools/assemble.py` | the cut with its sound |
+| 8. sound | one continuous track: a bed, the music, an effect on every contact and for every key sound, the voices | `tools/cuts.py`, `tools/assemble.py` | the cut with its sound |
 | 9. final | the finished film, held against the pass bar of its brief | all of the above, on the finished file | the film |
 
 - **Nothing is paid for before the rough cut is approved:** no sheet, no still, no take and no voice, by API or by hand. Until then
@@ -60,15 +60,20 @@ others are made meanwhile, and that one, with whatever shows the same moment, wa
   into the layout without a new approval, as long as nobody moves, and the layout's checks run again with it before the first still. The
   stills and the takes follow the rough cut: a still is painted over a rough frame that it went through, and a take is asked for the moves
   that it showed.
-- **What the checks see.** That the cuts don't come at an even beat; that nobody is in a picture twice or does the same thing twice, that
-  everyone who is seen has something to do, and that a camera that moves says what it answers; that everyone is placed, on their own
-  side, in the picture and as big as the lineup says; that nobody vanishes, and every contact is on a picture; that nobody far off seems to touch
-  someone near, that a pose holds what its beat says, and that the words of a picture name nobody who isn't in it; that a
-  picture against the light is dark all over, with the sun in it, that the light doesn't jump at a cut inside one place, nor
+- **What we hear is planned with the beats,** not added at the end: every beat says its line, what the music does and its key sounds, and
+  something new is heard in each. Words are few, since each is recorded again in every language: at most 12 in a line, and 30 for each
+  minute. No lips move in a take, so a line comes from the narrator, or from somebody whose face we don't see while it is said.
+- **What the checks see.** That the cuts don't come at an even beat; that every beat says what we hear, and the words are few;
+  that nobody is in a picture twice or does the same thing twice, that everyone who is seen has something to do, that a camera
+  that moves says what it answers, and that no face we see is speaking; that everyone is placed, on their own side, in the
+  picture and as big as the lineup says; that nobody vanishes, and every contact is on a picture; that nobody far off seems to
+  touch someone near, that a pose holds what its beat says, and that the words of a picture name nobody who isn't in it; that
+  a picture against the light is dark all over, with the sun in it, that the light doesn't jump at a cut inside one place, nor
   turn in a take, which the edit does better, and that the thumbnail shows the hero's face, big; that an upright cut from the
-  middle of the film, if one will be made, keeps whoever each picture is about, and in every shot of a fight both faces and the
-  threat, in the layout, the stills and the takes; that sizes, colours and marks hold in stills and takes; that a take still
-  moves where it is cut, and nothing in it melts; that every cut can be seen, and the sound doesn't jump by 3 dB at any.
+  middle of the film, if one will be made, keeps whoever each picture is about, and in every shot of a fight both faces and
+  the threat, in the layout, the stills and the takes; that sizes, colours and marks hold in stills and takes; that a take
+  still moves where it is cut, and nothing in it melts; that every cut can be seen, that every contact and every key sound has
+  its effect, and the sound doesn't jump by 3 dB at any.
 - **What they don't see.** Whether the acting is right, a foot slides, a move looks real, or a stranger can follow the story.
   A check that can't measure something says so, and the page to approve lists it.
 - **Contact is always on a picture,** and nobody leaves without a picture that shows where they went.

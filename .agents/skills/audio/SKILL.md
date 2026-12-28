@@ -17,11 +17,16 @@ for the timed scripts and captions; `tools/voices.py` and `tools/music.py` on th
 ## The sound stage
 
 In an episode made in stages the sound is built once the cut is approved, as one track that runs under all of it. The takes'
-own sound is not used at all: every take comes with another one, and the film jumped at every cut.
+own sound is not used at all: every take comes with another one, and the film jumped at every cut. What to build was settled with the
+story: `python3 tools/hear.py episodes/NN-slug/episode.json` prints every line, every turn of the music and every key sound, with its time.
 
 - **A bed under everything:** the place itself (wind, water, birds), running on over every cut (`beds` in the plan).
-- **The music,** made for the length and the turns of the approved cut.
+- **The music,** made for the length and the turns of the approved cut. The plan's `music` names the instruments, the mood and the
+  pace; its turns come from the beats, and `tools/music.py` puts them in with their times.
 - **An effect on every contact,** on the frame where it lands (the shot's `sounds`). The check names any contact nobody hears.
+- **An effect for every key sound of a beat.** It says which one it makes (`"for": "a long hiss"`), in the shot's `sounds` or in the
+  plan's `beds`, and the check names those that nothing makes. Let somebody who doesn't know what each is say what they hear: a hiss made
+  in code was taken for a machine gun.
 - **The voices** on top.
 - **Check:** `python3 tools/cuts.py FILM.mp4 EPISODE_DIR` finds every cut where the level jumps by 3 dB or more. Carry a sound
   over the cut, or bring the next one in earlier. If a jump is meant (silence after a slam), say why in the shot's `jump`.
@@ -48,7 +53,8 @@ A game takes the first two as they are and plays them together: `tools/gamefiles
 
 ## Steps
 
-1. Make the timed scripts and captions with `tools/narration.py`.
+1. Make the timed scripts and captions with `tools/narration.py`. The lines were kept few when the story was written (skill `story`):
+   one that doesn't fit is made shorter, never faster.
 2. **Narration.** Either a text-to-speech model, or a person reading the timed script.
    - Text-to-speech: use the voice the show's bible names for the language, every episode, and
      describe the delivery in plain words ("a warm grandmother telling a bedtime story, slow").

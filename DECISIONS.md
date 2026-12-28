@@ -327,3 +327,18 @@ Append-only, newest at the bottom.
 - 2026-12-28: Where the camera looks past the picture of a place, the picture is mirrored for a fifth of its size, and beyond that the place is drawn
   in plain shapes behind a soft edge. Why: stretched points looked like a fault of the film. Plain shapes say what is true: nobody has painted
   that part yet.
+- 2026-12-28: What we hear stands in the beats (`hear`): the line, the music, the key sounds. The shots still hold the lines that are recorded, in
+  every language, and the check compares the two. Why: a beat is read and approved as a moment, picture and sound together, while a line needs a
+  time and a place in a shot. One of the two alone would leave out something that a tool or a person needs.
+- 2026-12-28: What we hear isn't part of what the approval of the beats seals. Why: no picture hangs on it. A better idea for a sound must not take
+  back stills that are paid for, and the sound stage judges it by ear.
+- 2026-12-28: At most 12 words in a line and 30 for each minute of film, in the first language; a plan's `rules` can say otherwise. Why: Harsh asked
+  for few words, since each line is recorded in every language. The first finished film had 90 a minute, the newest 22.
+- 2026-12-28: Every beat needs something new to be heard, or a word on why it is silent. Why: "the music goes on" in every beat would pass a check and
+  plan nothing.
+- 2026-12-28: The rough cut writes the music and the sounds on the screen, and doesn't play any. Why: a made-up beep is judged as a bad sound, and a
+  word as what is meant.
+- 2026-12-28: Someone in the picture may say a line as long as their mouth can't be seen: from behind, as a dark outline, or less than a fifth as
+  tall as the picture. Why: that is how the shots of an off-screen voice were framed before there was a check, and nobody can miss lips they can't see.
+- 2026-12-28: A plan in which no beat says what we hear still passes `episode.py check`, with a note, but new beats aren't approved without it. Why:
+  a finished episode must not start to fail.

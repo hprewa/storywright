@@ -8,7 +8,8 @@ the camera does; where the camera goes from one picture of it to another, the tw
 drawn in plain shapes. Effects are drawn in code. Whoever has no sheet yet is there as a stand-in (tools/standins.py).
 
 What can't be drawn yet is said in a short caption, from the shot's "does": whatever someone does without going anywhere or changing
-their pose, and a camera that shakes. The lines are written too, and said by a temporary voice, the free one that comes with ffmpeg
+their pose, and a camera that shakes. What can't be heard yet stands at the top right: every turn of the music, and the key sounds of a beat
+when it comes (tools/hear.py). The lines are written too, and said by a temporary voice, the free one that comes with ffmpeg
 ("flite"), as long as nobody has recorded them. It only speaks English; where there is none, the words are all there is. A corner shows
 each shot's id and its length, to say which one is meant.
 
@@ -31,6 +32,7 @@ import animatic  # noqa: E402
 import assemble  # noqa: E402
 import beats  # noqa: E402
 import episode  # noqa: E402
+import hear  # noqa: E402
 import layout  # noqa: E402
 import moves  # noqa: E402
 import view  # noqa: E402
@@ -47,6 +49,7 @@ MELT = 0.35, 0.65  # of its way: where the camera goes from one picture to anoth
 BLINK = 4  # frames in which someone, or an effect, comes and goes
 HOP, STRIDE, WALKS = 0.018, 8, 0.25  # how high someone who walks bobs, as a share of them; how many frames a step takes; and metres a second
 SHADOW = 1.5, 120  # how much wider than their feet the shadow under someone is, soft at its edge, and how dark, of 255
+SOONER, LATER = 0.5, 1.5  # seconds that a sound is written on the screen before and after its beat
 FASTEST = 2  # how many times as fast a temporary voice may speak, to fit its shot
 UNSEEN = "picture", "video_prompt", "still_prompt", "end_prompt", "still_refs", "link", "about", "shows", "threat_seen", "split", "no_end"
 
@@ -366,20 +369,35 @@ def captions(show, way, news=()):
     return out
 
 
+def sounds(way):
+    """What can't be heard yet in a shot, and when, in seconds: [(its row, text, from, to)], the turns of the music over its key sounds."""
+    out, music = [], hear.turns(way.plan)
+    for row, says in enumerate(("music", "sound")):
+        heard = [music[b["id"]] if says == "music" else ", ".join(b.get("hear", {}).get("sounds", [])) for b in way.beats]
+        some = [(t, text) for t, text in zip(way.times, heard) if text]
+        for n, (t, text) in enumerate(some):
+            end = min([way.secs, t + LATER, *(after - SOONER for after, _ in some[n + 1:])])
+            out.append((row, f"{says}: {text}", max(0, t - SOONER), end))
+    return out
+
+
 def texts(show, way, head, long, line, news=()):
-    """Everything that is written over a shot, for Clip.words: its id and length, its line, and its captions above that."""
+    """Everything that is written over a shot, for Clip.words: its id and length, its line, its captions above that, and its sounds."""
     said, up = animatic.wrapped(line, 64), 12
     out = [(f"{way.shot['id']} · {way.secs:g} s", 18, "white", "x=12:y=10", 0, long)]
     for text in reversed(said):
         out.append((text, 28, "white", f"x=(w-tw)/2:y=h-th-{up}", 0, long))
         up += 40
+
+    def frames(start, end):
+        return (0 if start == 0 else head + round(start * FPS)), (long if end == way.secs else head + round(end * FPS))
     now = {}
-    for text, start, end in captions(show, way, news):
-        first, last = (0 if start == 0 else head + round(start * FPS)), (long if end == way.secs else head + round(end * FPS))
+    for text, *when in captions(show, way, news):
+        first, last = frames(*when)
         for part in reversed(animatic.wrapped(text, 62)):
             out.append((part, 25, "0xffe08a", f"x=16:y=h-th-{up + 4 + 37 * now.get(first, 0)}", first, last))
             now[first] = now.get(first, 0) + 1
-    return out
+    return out + [(text, 22, "0xa8dcff", f"x=w-tw-14:y={12 + 34 * row}", *frames(*when)) for row, text, *when in sounds(way)]
 
 
 def shaded():
@@ -481,10 +499,12 @@ def made_of(show, plan, lay):
     """What a rough cut is made of: each shot, with a sum of all that is seen and heard in it. A line counts in the first language only:
     another one that is added changes nothing."""
     out, frames, first = [], beats.frames(plan, middle=True), episode.languages(plan)[0]
+    music = hear.turns(plan)
+    written = {b["id"]: [music[b["id"]], b.get("hear", {}).get("sounds", [])] for b in plan["beats"]}
     for shot in plan["shots"]:
         pictures = [layout.drawn_from(show, lay, plan, f) for f in frames if f["shot"] == shot["id"]]
         plays = {k: v for k, v in shot.items() if k not in UNSEEN} | {"narration": episode.narration(shot, first, first)}
-        out.append([shot["id"], layout.summed([plays, pictures])])
+        out.append([shot["id"], layout.summed([plays, pictures, [written[b] for b in shot.get("beats", [])]])])
     return out
 
 

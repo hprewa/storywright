@@ -8,7 +8,7 @@ The layout pack holds the set map, the scale lineup, a rough picture of the star
 on the way through a long one), the continuity sheet (who is where in each beat, what they hold, their face, the light and
 the state of things) and every face the story needs. Draw its pictures first (tools/layout.py draw). The page of the rough cut has the film in it
 (tools/roughcut.py), smaller, with a few plain questions about the story, a bar of how long every shot is, and for each one who does what,
-what its camera reacts to and what is said; tap a shot to play it. The keyframe board shows
+what its camera reacts to and what we hear; tap a shot to play it. The keyframe board shows
 the picked stills (takes.json, under picks, stills and ends) in the order the viewer sees them, in the light the film shows them
 in, and says how each shot joins the one before.
 
@@ -30,6 +30,7 @@ import assemble  # noqa: E402
 import beats  # noqa: E402
 import episode  # noqa: E402
 import grade  # noqa: E402
+import hear  # noqa: E402
 import images  # noqa: E402
 import keyframes  # noqa: E402
 import layout  # noqa: E402
@@ -414,6 +415,10 @@ def rough_page(show, ep, film):
         starts.append(starts[-1] + shot["seconds"])
     plays, stills = player(film, [at + share * shot["seconds"] for shot, at in zip(shots, starts) for share in (0.08, 0.5, 0.92)])
     same, cards = {f["shot"] for f in beats.frames(plan) if f["which"] == "start" and f["same"]}, []
+    sounds, music, lines = {}, hear.turns(plan), [episode.narration(shot, primary, primary) for shot in shots]
+    for _, shot, beat in hear.heard(plan):  # each where it is first heard
+        turn = [f"the music: {music[beat['id']]}"] if music[beat["id"]] else []
+        sounds.setdefault(shot["id"], []).extend(turn + beat.get("hear", {}).get("sounds", []))
     for n, (shot, at) in enumerate(zip(shots, starts)):
         if n:
             cards.append(f'<p class="join">{escape(joined(shot, shot["id"] in same))}</p>')
@@ -422,6 +427,7 @@ def rough_page(show, ep, film):
             acts.setdefault(beats.does(shot, who), []).append(lay["people"][who]["name"] if who in lay["people"] else who)
         says = [(first_up(listed(them)), what) for what, them in acts.items()]
         says += [("The camera", moves + (f"; it reacts to {shot['reacts_to']}" if shot.get("reacts_to") else ""))] if moves else []
+        says += [("We hear", "; ".join(sounds[shot["id"]]))] if sounds.get(shot["id"]) else []
         says += [("The line", f"“{line}”")] if line else []
         cards.append(f'<section class="shot" data-from="{at:g}" data-to="{at + shot["seconds"]:g}"><h3>{n + 1}. {escape(shot["picture"])}</h3>'
                      f'<div class="head"><button data-at="{at:g}">Play it</button>'
@@ -436,13 +442,14 @@ def rough_page(show, ep, film):
     body = [f"<h1>{escape(title)}</h1>", '<p class="soft">The whole episode, moving, at its true length, before anything is paid for. It is rough on '
             "purpose: cut-outs that slide over the set, and a temporary voice. Judge the story, the lengths and the moves, not the looks.</p>",
             f'<div class="film">{plays}<div class="bar">{bar}</div></div>',
-            f'<p class="soft">{len(shots)} shots, {starts[-1]:g} s. The bar shows how long each one is: tap one to play it. The shortest is '
-            f'{escape(short["id"])}, {short["seconds"]:g} s; the longest {escape(long["id"])}, {long["seconds"]:g} s.</p>',
+            f'<p class="soft">{len(shots)} shots, {starts[-1]:g} s, {sum(map(episode.words, lines))} words to say. The bar shows how long each '
+            f'one is: tap one to play it. The shortest is {escape(short["id"])}, {short["seconds"]:g} s; the longest {escape(long["id"])}, '
+            f'{long["seconds"]:g} s.</p>',
             f'<div class="ask"><h3>What you decide</h3><ol>{"".join(f"<li>{escape(q)}</li>" for q in questions)}</ol>'
             "<p>Your yes lets the first paid picture be made, and the stills and takes will follow this cut. Spent so far: "
             f"${images.spent(images.load_takes(ep)):.2f} of ${limit:.2f}.</p></div>", *asked(lay),
             verdict(found, "The automatic checks pass: nobody is in a picture twice, no action is shown twice, sizes hold at every cut, "
-                    "everyone in a picture has something to do, and every camera that moves says why.", {}),
+                    "everyone in a picture has something to do, every camera that moves says why, and nobody speaks while we see their mouth.", {}),
             *(["<h2>Not painted yet</h2>", '<p class="soft">Whatever has no picture is drawn in plain shapes. This is what gets painted first.</p>',
                "<ul>" + "".join(f"<li>{escape(line)}</li>" for line in waits) + "</ul>"] if waits else []),
             *exchange(lay, plan), "<h2>Shot by shot</h2>", *cards, PLAY]
