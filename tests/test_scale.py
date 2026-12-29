@@ -269,13 +269,15 @@ def grown(when, times=1.5):
 
 
 INSIDE = {"child": "fade=t=out:st=1.8:d=0.1:alpha=1"}
+# drawn at one size from start to end: where a picture changes its size halfway, one ffmpeg cuts it at the new height, and a newer one still at the old
+NEARER = "split[far][near];[near]scale=832:468,crop=640:360:0:108[near];[far][near]overlay=enable='gt(t,1.6)'"
 PLANTED = {  # takes, each with one fault or none, of which 1.0 to 2.5 s is used: the shot, who changes, the whole picture, the pieces
     "past": ("s01", {}),
     "inside": ("s02", INSIDE),
     "vanishes": ("s01", {"hero": "fade=t=out:st=2:d=0.05:alpha=1"}),
     "grows": ("s01", {"giant": grown("gt(t,1.6)", 1.4)}),
     "evens": ("s02", {**INSIDE, "hero": grown("gt(t,1.6)", 1.6)}),
-    "nearer": ("s02", INSIDE, f"{grown('gt(t,1.6)', 1.3)},crop=640:360:0:'min(ih-360,110)'"),
+    "nearer": ("s02", INSIDE, NEARER),
     "between": ("s02", {**INSIDE, "hero": grown("between(t,1.42,1.98)")}, "", [(1, 1.4), (2, 2.5)])}
 
 
