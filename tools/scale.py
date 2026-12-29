@@ -1,7 +1,8 @@
 """Measure how big everyone is in a picture or a take, by their key colour, and compare it with the layout.
 
     python3 tools/scale.py stills SHOW_DIR EPISODE_DIR                 # the picked keyframes
-    python3 tools/scale.py take SHOW_DIR EPISODE_DIR SHOT_ID [FILE]    # a take: the picked one, or FILE
+    python3 tools/scale.py take SHOW_DIR EPISODE_DIR SHOT_ID [FILE]    # a take, piece by piece: the picked one, or FILE
+    python3 tools/scale.py takes SHOW_DIR EPISODE_DIR                  # every picked take, small or sharp
     python3 tools/scale.py measure SHOW_DIR PICTURE                    # what it finds, to set a colour by
 
 A cast member's key colour, in cast.json, is one nobody and nothing else around them has: a skin, a coat, a hat.
@@ -10,19 +11,30 @@ A cast member's key colour, in cast.json, is one nobody and nothing else around 
 
 It may be a list of such ranges. Hue is in degrees (above 360 to pass through red), the others from 0 to 1.
 Someone without a key can't be measured, and the check says so, unless "unkeyed" says why: they are checked by eye.
+Whoever shares their colour with something around them, like a dark coat among dark trunks, may have both: the key is good
+enough beside someone they touch, where two measures have to agree, and "unkeyed" says why nothing else goes by it.
 A shot where nobody has one isn't measured at all: the checks of its takes say so, and pass it on to the eye.
 
 A still is measured against the layout (tools/layout.py): everyone's pose, at the size the lineup gives them for that
-camera, with whoever stands in front of them left out. A take is measured against its own start and end stills. Both are
-measured the same way, and whatever has the colour in the empty place is left out of both, so a blue door doesn't count
-as a blue boy. A camera without a picture of the empty place can't tell a green skirt from a green tree, so there only
-those who should be in the picture are looked for. Flagged:
+camera, with whoever stands in front of them left out. A take is measured against its own start and end stills, in every piece
+that the edit makes of it (tools/takes.py): what lies between two pieces nobody sees. Both are measured the same way, and whatever
+has the colour in the empty place is left out of both, so a blue door doesn't count as a blue boy. A camera without a picture of
+the empty place can't tell a green skirt from a green tree, so there only those who should be in the picture are looked for. Flagged:
 
 - someone more than 15% bigger or smaller than they should be, or than a moment before;
 - someone gone who should be there, or there while the beats say they are hidden;
 - someone in another part of the picture than the layout puts them;
 - whoever a picture is about, outside the upright cut from its middle, or on the way out of it for more than a blink of a take, if the
-  layout says that such a cut will be made ("upright").
+  layout says that such a cut will be made ("upright");
+- two who touch in a take, and whose sizes beside each other are more than 20% away from those of the stills.
+
+The last is the one to trust in a moving picture. A model evens sizes out as it goes, until a small child's head is as big as that of
+the ox it rides, and a camera that moves in makes everybody bigger. But two who touch are as far away as each other, so whatever the
+camera does, one of them stays so many times as big as the other. They are looked at every half second of a piece, and at the cuts into
+it and out of it, and held against the start still. Someone may lie down in that and stand up later, so the end still counts too:
+whoever fits neither is flagged. The layout takes out how far away each of them stood there. Two touch where the beats say so (a
+contact, "held", "with"), and wherever two whom the map puts side by side meet in the picture. If one of the two has no colour of
+their own, that pair is listed, to be judged by eye.
 
 In a still, whoever's outline runs exactly where the layout has it is as big as they should be and stands where they should, whatever
 light or magic does to their colours: only the others are measured by colour. A painter who was asked to finish the rough frame
@@ -40,6 +52,7 @@ Whoever shows too little of their colour is listed, to be judged by eye.
 
 import colorsys
 import functools
+import itertools
 import json
 import math
 import operator
@@ -68,18 +81,21 @@ STAYS = 0.7  # of the width of whoever a picture is about: as much has to stay i
 SPECK = 0.4  # of someone's size: once they are out of sight, as little of their colour is something else, or the last of them behind a door
 COVER = 0.1  # of someone's own colour: as much of someone else's right beside it may hide a part of them
 SOLID = 0.25  # of someone's colour, in patches that it fills: what has less is a tree's leaves, or a pattern
+PART = 0.02  # of the biggest patch of someone's colour: a smaller patch over it or under it is no part of them
 VEIL = 0.15  # of someone, under a dome or a shadow: from there on their colour proves nothing
 SIZES, SHIFTS = [math.exp(k / 20) for k in range(-10, 11)], range(-24, 25, 4)  # where else an outline is tried: how big, how many points aside
 FITS, CLEARLY = 0.35, 1.1  # how much of an outline has to run along an edge of the still, and how much better there than at another size
 FAINT = 40  # how strong a line has to be, of 255, to count in full: a flat drawing has few lines, and the bands in its sky are none
 STEP, CODE = 12, 20  # looks at a take each second; how far apart the people's codes are
+DRIFT, EVERY = 0.2, 0.5  # how far two who touch may drift from the sizes they have beside each other; seconds between two looks at them
+CLOSE, LEVEL = 0.5, 0.15  # of the smaller one's height: a wider gap, and two don't touch; how much further away than another is still beside them
 
 
-def keys(cast, only=None):
-    """{who: [colour ranges]} for the cast that has a key colour."""
+def keys(cast, only=None, shared=False):
+    """{who: [colour ranges]} for the cast that has a key colour; whoever is "unkeyed" as well only counts if a `shared` colour will do."""
     out = {}
     for who, c in cast.items():
-        if c.get("key") and (only is None or who in only):
+        if c.get("key") and (only is None or who in only) and (shared or not c.get("unkeyed")):
             out[who] = c["key"] if isinstance(c["key"], list) else [c["key"]]
     return out
 
@@ -159,14 +175,18 @@ def grown(plane, by=3):
     return n & (1 << 8 * WIDE * HIGH) - 1
 
 
-def sized(plane, without=0):
-    """The biggest thing on a plane: {"tall", "wide", "x", "y", "root"} in shares of the picture, and how "solid" it is, or None.
+def thick(plane):
+    """A plane without what is only a point or two across: the light on a tree trunk has streaks of many a coat's colour."""
+    n = int.from_bytes(plane, "big")
+    n &= n << 8 & n >> 8 & n << 8 * WIDE & n >> 8 * WIDE
+    return grown((n & (1 << 8 * WIDE * HIGH) - 1).to_bytes(WIDE * HIGH, "big"), 1).to_bytes(WIDE * HIGH, "big")
 
-    Pieces that stand over one another count as one, since a belt or a skirt may cut someone in two. Something solid fills most of
-    the cells it is in; the leaves of a tree are as many points, but specks."""
-    if without:
-        n = int.from_bytes(plane, "big")
-        plane = (n & ~without).to_bytes(len(plane), "big") if n & without else plane
+
+def biggest(plane):
+    """The biggest thing on a plane: ([its first column and row of cells, its last ones, its points], {cell: points}), or None.
+
+    Pieces that stand over one another count as one, since a belt or a skirt may cut someone in two. A few points are no part of anyone: the light on
+    the trunk behind them has some of many a coat's colour, and would make them as tall as the tree."""
     if plane.count(255) < LEAST:
         return None
     full = {}
@@ -193,7 +213,7 @@ def sized(plane, without=0):
     pieces.sort(key=lambda p: -p[4])
     if not pieces:
         return None
-    main, rest, joined = pieces[0], pieces[1:], True
+    main, rest, joined = pieces[0], [p for p in pieces[1:] if p[4] >= PART * pieces[0][4]], True
     while joined:
         joined = False
         for p in rest[:]:
@@ -202,14 +222,35 @@ def sized(plane, without=0):
                 main = [*map(min, main[:2], p[:2]), *map(max, main[2:4], p[2:4]), main[4] + p[4]]
                 rest.remove(p)
                 joined = True
-    if main[4] < LEAST:
-        return None
-    x0, x1 = main[0] * CELL, (main[2] + 1) * CELL
-    rows = [r for r in range(main[1] * CELL, min(HIGH, (main[3] + 1) * CELL)) if plane.count(255, r * WIDE + x0, r * WIDE + x1) > 1]
+    return None if main[4] < LEAST else (main, full)
+
+
+def rows_of(plane, main):
+    """(the first row, the last row) of the biggest thing on a plane, or None."""
+    left, right = main[0] * CELL, (main[2] + 1) * CELL
+    rows = [r for r in range(main[1] * CELL, min(HIGH, (main[3] + 1) * CELL)) if plane.count(255, r * WIDE + left, r * WIDE + right) > 1]
+    return (rows[0], rows[-1]) if rows else None
+
+
+def sized(plane, without=0):
+    """The biggest thing on a plane: {"tall", "wide", "x", "y", "root"} in shares of the picture, and how "solid" it is, or None.
+
+    Its height leaves out what is only a point or two across, like the streaks of their colour on the trunk behind someone, unless that is all
+    there is of them. Something solid fills most of the cells it is in; the leaves of a tree are as many points, but specks."""
+    if without:
+        n = int.from_bytes(plane, "big")
+        plane = (n & ~without).to_bytes(len(plane), "big") if n & without else plane
+    found = biggest(plane)
+    rows = found and rows_of(plane, found[0])
     if not rows:
         return None
+    main, full = found
+    body = thick(plane)
+    inner = biggest(body)
+    top, bottom = inner and rows_of(body, inner[0]) or rows
+    x0, x1 = main[0] * CELL, (main[2] + 1) * CELL
     its = [n for (x, y), n in full.items() if main[0] <= x <= main[2] and main[1] <= y <= main[3]]
-    return {"tall": (rows[-1] - rows[0] + 1) / HIGH, "wide": (x1 - x0) / WIDE, "x": (x0 + x1) / 2 / WIDE, "y": (rows[0] + rows[-1]) / 2 / HIGH,
+    return {"tall": (bottom - top + 1) / HIGH, "wide": (x1 - x0) / WIDE, "x": (x0 + x1) / 2 / WIDE, "y": (top + bottom) / 2 / HIGH,
             "root": math.sqrt(main[4] / WIDE / HIGH), "solid": sum(n for n in its if 2 * n >= CELL * CELL) / sum(its)}
 
 
@@ -218,8 +259,8 @@ def times(now, then):
     return min((now[k] / then[k] for k in ("tall", "root")), key=lambda r: abs(math.log(r)))
 
 
-def off(ratio):
-    return not 1 / (1 + MOST) <= ratio <= 1 + MOST
+def off(ratio, most=MOST):
+    return not 1 / (1 + most) <= ratio <= 1 + most
 
 
 def says(ratio):
@@ -383,13 +424,13 @@ def stays(box):
     return max(0, min(last, left + box["wide"]) - max(first, left)) / box["wide"]
 
 
-def leaves(looks, called, sid, step=STEP):
-    """Does whoever a take is about go out of the upright cut, for longer than a blink? One line of text, or none."""
+def leaves(looks, called, sid):
+    """Does whoever a take is about go out of the upright cut, for longer than a blink? `looks` are [(second, look)]. One line of text, or none."""
     away = 0
-    for n, now in enumerate(looks):
+    for n, (_, now) in enumerate(looks):
         away = away + 1 if now and stays(now) < STAYS else 0
         if away == GONE:
-            return [f"{sid}: {called} leaves the upright cut at {(n - GONE + 1) / step:.1f} s"]
+            return [f"{sid}: {called} leaves the upright cut at {looks[n - GONE + 1][0]:.1f} s"]
     return []
 
 
@@ -438,8 +479,8 @@ def in_one(show, lay, plan, cast, frame, file, outlines=False):
 
 def blind(lay, cast, here):
     """Who of the people `here` has no colour of their own, and why, as lines of text."""
-    return [f"{lay['people'][who]['name']} can't be measured: {cast[who]['unkeyed']}" for who in lay["people"]
-            if who in here and cast.get(who, {}).get("unkeyed")]
+    return [f"{lay['people'][who]['name']} " + ("is only measured beside whoever they touch" if cast[who].get("key") else "can't be measured")
+            + f": {cast[who]['unkeyed']}" for who in lay["people"] if who in here and cast.get(who, {}).get("unkeyed")]
 
 
 def unkeyed(lay, plan, cast):
@@ -465,7 +506,7 @@ def by_eye(show, ep, sid):
         still = images.keyframe(takes, frame) or layout.picture(ep, frame).resolve().relative_to(Path(show).resolve())
         out += in_one(show, lay, plan, cast, frame, still)[1]
     here = {f["who"] for frame in frames for f in view.figures(show, lay, plan, frame) if view.seen(show, f) > 0}
-    return nobody(plan, cast, sid) + blind(lay, cast, here) + out
+    return nobody(plan, cast, sid) + untold(lay, plan, cast, sid) + blind(lay, cast, here) + out
 
 
 def seen(show, ep):
@@ -504,14 +545,15 @@ def whole(looks, size):
     return [None] * first + looks[first:]
 
 
-def along(looks, start, end, hidden, called, sid, step=STEP):
-    """What is wrong with one person in the looks at a take, given how they are at its start and its end."""
+def along(looks, start, end, hidden, called, sid, since=0, step=STEP):
+    """What is wrong with one person in the looks at a piece of a take, which begins `since` so many seconds, given how they are at the start
+    and the end of the shot."""
     if hidden and bool(start) != bool(end):  # on the way out of sight it is the same, the other way round
         looks = whole(looks, end) if end else whole(looks[::-1], start)[::-1]
     out, missing, wrong, last = [], 0, 0, None
     known = [m for m in (start, end) if m]
     for n, now in enumerate(looks):
-        at = n / step
+        at = since + n / step
         if not now:
             missing += 1
             if missing == GONE and not hidden and known:
@@ -525,53 +567,182 @@ def along(looks, start, end, hidden, called, sid, step=STEP):
             bad = off(nearest) and not min(ratios) < 1 < max(ratios) and not (now["met"] and nearest < 1)
             wrong = wrong + 1 if bad else 0
             if wrong == GONE:
-                out.append(f"{sid}: {called} is {says(nearest)} they should be from {at - (GONE - 1) / step:.1f} s")
+                out.append(f"{sid}: {called} is {says(nearest)}{' the size' if nearest >= 1.5 else ''} they should be from {at - (GONE - 1) / step:.1f} s")
         if last and last[0] == n - 1 and off(times(now, last[1])) and not (now["met"] or last[1]["met"]):
             out.append(f"{sid}: {called} jumps in size at {at:.1f} s")
         last = (n, now)
     return out
 
 
-def take(show, ep, sid, file=None, used=None):
-    """What is wrong with the sizes in a take, between its start and end stills. `used` is (from, to) in seconds."""
+def around(shot, moment):
+    """The beats on both sides of a moment of what happens in a shot, by their places in it; the same one twice in a shot of a single beat."""
+    when = beats.times(shot)
+    after = next((n for n, t in enumerate(when) if t >= moment), len(when) - 1)
+    return max(0, after - 1), after
+
+
+def meet(now, own, pair, tall):
+    """Are two people near enough in a look to touch? No more than half the smaller one's height may lie between them, by the lineup: the colour
+    that they are measured by may be only that of their skirt."""
+    a, b = (now[who] for who in pair)
+    across = (abs(a["x"] - b["x"]) - (a["wide"] + b["wide"]) / 2) * view.ASPECT
+    down = abs(a["y"] - b["y"]) - (a["tall"] + b["tall"]) / 2
+    return max(across, down) * next(iter(own[pair[0]].values()))["tall"] / a["tall"] < CLOSE * tall
+
+
+def in_sight(now, who, own, far):
+    """Is there more of someone in a look than the last of them behind a door? `far` is how big a metre of everybody is at each beat of the shot."""
+    return bool(now) and any(times(now, {k: v * far[-n][who] for k, v in size.items()}) > SPECK for n, size in own[who].items())
+
+
+def beside(now, own, pair, far):
+    """How many times bigger one person is beside another in a look than in either still, where both are as far from the camera as each other or,
+    if the map says otherwise at the beats around it (`far`), somewhere between those. `own` is {who: {0 or 1, the still: their size in metres}}.
+    If their heights say that he is too big and their areas that he is too small, one of them has moved, and neither has grown."""
+    low, high, (small, big) = min(far), max(far), pair
+    stills = [(own[small][n], own[big][n]) for n in own[small] if n in own[big]] or [tuple(next(iter(own[who].values())) for who in pair)]
+    ratios = [now[small][k] / now[big][k] * b[k] / a[k] for a, b in stills for k in ("tall", "root")]
+    by = [r / high if r > high else r / low if r < low else 1 for r in ratios]
+    return 1 if min(by) <= 1 <= max(by) else min(by, key=lambda r: abs(math.log(r)))
+
+
+def pairs(shot, by_id, far, looks, own, lay, moments):
+    """{n: {(the smaller, the bigger): how many times too big the smaller one is beside the other}} for those who touch at the nth look at a
+    piece of a take. `moments` are when that is in what happens in the shot, `far` how big a metre of everybody is at each of its beats.
+    Half a second apart, and at the cuts; what is only wrong for a blink is a blur, so the best of three looks in a row counts."""
+    out, seen_at = {}, sorted({*range(0, len(looks), round(EVERY * STEP)), len(looks) - 1}) if looks else []
+    order = sorted(own, key=lambda who: lay["people"][who]["tall"])
+    for n in seen_at:
+        both = around(shot, moments[n])
+        said = [[set(pair) for pair in beats.touching(by_id[shot["beats"][k]])] for k in both]
+        for pair in itertools.combinations(order, 2):
+            known = [far[k][pair[0]] / far[k][pair[1]] for k in both if all(who in far[k] for who in pair)]
+            told = [set(pair) in one for one in said]
+            if not known or not any(told) and max(abs(math.log(r)) for r in known) > LEVEL:
+                continue
+            found = {k: looks[k] for k in (n - 1, n, n + 1) if 0 <= k < len(looks) and all(in_sight(looks[k][who], who, own, far) for who in pair)}
+            if n in found and (all(told) or meet(looks[n], own, pair, lay["people"][pair[0]]["tall"])):
+                out.setdefault(n, {})[pair] = min((beside(now, own, pair, known) for now in found.values()), key=lambda r: abs(math.log(r)))
+    return out
+
+
+def apart(touch, clock, names, sid):
+    """Whose sizes drift apart in a piece of a take while they touch, as lines of text. `touch` is what `pairs` finds, and `clock` the second of
+    the take at each look."""
+    out = []
+    for pair in dict.fromkeys(pair for now in touch.values() for pair in now):
+        wrong = {n: now[pair] for n, now in touch.items() if off(now.get(pair, 1), DRIFT)}
+        if wrong:
+            out.append(f"{sid}: {names[pair[0]]} is {says(max(wrong.values(), key=lambda r: abs(math.log(r))))} the size they should be beside "
+                       f"{names[pair[1]]}, and the two touch, at " + ", ".join(f"{clock[n]:.1f}" for n in wrong) + " s")
+    return out
+
+
+def followed(show, ep, sid, file=None, parts=None):
+    """Everyone's size in a take, in each of the pieces that the film uses, [(from, to)] in seconds: (what is wrong, as lines of text; the looks
+    at those who touch, as [{"piece", "at": seconds, "sizes": {who: (height, size) against the still}, "pairs": as above}])."""
     lay, plan, cast = layout.opened(show, ep)
     takes, show = images.load_takes(ep), Path(show)
     file = file or takes.get("picks", {}).get("shots", {}).get(sid)
-    ends = [f for f in beats.frames(plan, filmed=True) if f["shot"] == sid]
-    if not ends or not file or not (show / file).is_file():
+    frames = [f for f in beats.frames(plan, middle=True, filmed=True) if f["shot"] == sid]
+    if not frames or not file or not (show / file).is_file():
         raise Refused(f"{sid}: no such staged shot, or no take to measure")
-    shot, by_id = next(s for s in plan["shots"] if s["id"] == sid), {b["id"]: b for b in plan["beats"]}
+    shot, by_id, ends = beats.shot_of(plan, sid), {b["id"]: b for b in plan["beats"]}, (frames[0], frames[-1])
     if shot.get("size"):
-        return []
+        return [], []
     first, last = (by_id[b] for b in beats.ends(shot))
-    people, masks, at = keys(cast, set(first["who"]) | set(last["who"])), {}, []
+    here = set(first["who"]) | set(last["who"])
+    people, theirs, masks, at = keys(cast, here, shared=True), keys(cast, here), {}, []
     if not people:
-        return []  # nothing to measure, and `nobody` says so
-    for frame in (ends[0], ends[-1]):
+        return [], []  # nothing to measure, and `nobody` says so
+    for frame in ends:
         for who, mask in left_out(show, lay, plan, frame, people).items():
             masks[who] = masks.get(who, 0) | mask
     small = view.picture_size(show / file)
-    for frame in (ends[0], ends[-1]):
+    for frame in ends:
         still = images.keyframe(takes, frame)
         at.append(measured(show / still, people, masks, small=small)[0] if still and (show / still).is_file()
                   else expected(show, lay, plan, frame, people, masks, small=small))
-    looks, out = measured(show / file, people, masks, step=STEP, start=(used or [None])[0], to=(used or [None, None])[1]), []
     doubt = {**doubtful(show, lay, plan, ends[0]), **doubtful(show, lay, plan, ends[-1])}
-    for who in [w for w in people if w not in doubt]:
-        away = ["hidden" in b["who"].get(who, {}) for b in (first, last)]
-        sizes = [None if out_of_sight else still[who] for out_of_sight, still in zip(away, at)]
-        out += along([look[who] for look in looks], *sizes, any(away), lay["people"][who]["name"], sid)
+    far = [{f["who"]: f["per"] for f in view.figures(show, lay, plan, frame)} for frame in frames]
+    own = {who: {n: {k: still[who][k] / per[who] for k in ("tall", "root")} for n, (still, per) in enumerate(zip(at, (far[0], far[-1])))
+                 if still[who] and who in per and still[who]["solid"] >= SOLID} for who in people if who not in doubt}
+    own = {who: sizes for who, sizes in own.items() if sizes}  # in metres, but for whatever part of them has no colour of its own
+    names, out, rows, every = {who: lay["people"][who]["name"] for who in people}, [], [], []
+    planned = beats.pieces(shot) if parts and len(parts) == len(beats.pieces(shot)) else [{"from": 0, "to": beats.action(shot)}] * len(parts or [0])
+    for number, ((since, until), piece) in enumerate(zip(parts or [(0, None)], planned), 1):
+        looks = measured(show / file, people, masks, step=STEP, start=since, to=until)
+        clock = [since + n / STEP for n in range(len(looks))]
+        every += zip(clock, looks)
+        for who in [w for w in theirs if w not in doubt]:
+            away = ["hidden" in b["who"].get(who, {}) for b in (first, last)]
+            sizes = [None if out_of_sight else still[who] for out_of_sight, still in zip(away, at)]
+            out += along([look[who] for look in looks], *sizes, any(away), names[who], sid, since)
+        fast = (piece["to"] - piece["from"]) / ((until or since + max(1, len(looks)) / STEP) - since)
+        touch = pairs(shot, by_id, far, looks, own, lay, [piece["from"] + n / STEP * fast for n in range(len(looks))])
+        rows += [{"piece": number, "at": clock[n], "pairs": now, "sizes": {
+            who: in_sight(looks[n][who], who, own, far) and tuple(looks[n][who][k] / at[min(own[who])][who][k] for k in ("tall", "root")) for who in own}}
+            for n, now in touch.items()]
+        out += apart(touch, clock, names, sid)
     lead, final = (beats.about(shot, which) for which in ("start", "end"))
-    for who, begins, ends_ in ((lead, 0, len(looks)),) if lead == final else ((lead, 0, GONE), (final, len(looks) - GONE, len(looks))):
-        if lay.get("upright") and who in people and who not in doubt:
-            out += leaves([look[who] if begins <= n < ends_ else None for n, look in enumerate(looks)], lay["people"][who]["name"], sid)
+    for who, begins, stops in ((lead, 0, len(every)),) if lead == final else ((lead, 0, GONE), (final, len(every) - GONE, len(every))):
+        if lay.get("upright") and who in theirs and who not in doubt:
+            out += leaves([(t, look[who] if begins <= n < stops else None) for n, (t, look) in enumerate(every)], names[who], sid)
+    return out, rows
+
+
+def take(show, ep, sid, file=None, parts=None):
+    """What is wrong with the sizes in a take, in each of its pieces, between its start and end stills. `parts` is [(from, to)] in seconds."""
+    return followed(show, ep, sid, file, parts)[0]
+
+
+def rowed(rows, names):
+    """The looks at those who touch, as lines of a table: everyone's height and size against the still, and one beside the other."""
+    out = []
+    for row in rows:
+        sizes = "  ".join(f"{names[who]} " + (f"{one[0]:.0%} {one[1]:.0%}" if one else "out of sight") for who, one in row["sizes"].items())
+        both = "  ".join(f"{names[a]} beside {names[b]} {r:.0%}" + (" <-" if off(r, DRIFT) else "") for (a, b), r in row["pairs"].items())
+        out.append(f"  piece {row['piece']} {row['at']:5.1f} s  {sizes}  |  {both}")
     return out
+
+
+def untold(lay, plan, cast, sid):
+    """The pairs that touch in a shot, by its beats, and can't both be measured, as lines of text."""
+    shot, by_id, out = beats.shot_of(plan, sid), {b["id"]: b for b in plan["beats"]}, {}
+    for pair in (pair for b in dict.fromkeys(shot.get("beats", [])) for pair in beats.touching(by_id[b], drawn_as_one=False)):
+        names = [lay["people"][who]["name"] for who in sorted(pair, key=lambda who: lay["people"][who]["tall"])]
+        if not shot.get("size") and not all(cast.get(who, {}).get("key") for who in pair):
+            out[f"{sid}: {names[0]} and {names[1]} touch, and can't both be measured, so hold them against the start still in every piece: "
+                f"is {names[0]} still as big beside {names[1]}?"] = True
+    return list(out)
+
+
+def run_through(show, ep, sid=None, file=None):
+    """Measure one take, or every picked one, and print what was measured. Returns (what is wrong, as lines of text; was there anybody to measure?)."""
+    import takes as pieces_of  # which reads this file, so not at the top
+    lay, plan, cast = layout.opened(show, ep)
+    chosen, names = images.load_takes(ep).get("picks", {}).get("shots", {}), {who: one["name"] for who, one in lay["people"].items()}
+    jobs = [(show, ep, one, file or chosen.get(one)) for one in ([sid] if sid else [s["id"] for s in plan["shots"] if chosen.get(s["id"])])]
+    staged = {s["id"] for s in plan["shots"] if s.get("beats")}
+    for _, _, one, made in jobs:
+        if one not in staged or not made or not (Path(show) / made).is_file():
+            raise Refused(f"{one}: no such staged shot, or no take to measure")
+    if not jobs:
+        raise Refused("no take is picked yet")
+    wrong = []
+    with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+        every = pool.map(followed, *zip(*jobs), pool.map(pieces_of.cut_up, *zip(*jobs)))
+        for (_, _, one, made), (found, rows) in zip(jobs, every):
+            print("\n".join([f"{one}: {Path(made).name}", *rowed(rows, names),
+                             *(f"  by eye: {line}" for line in nobody(plan, cast, one) + untold(lay, plan, cast, one))]))
+            wrong += found
+    return wrong, any(not nobody(plan, cast, one) for _, _, one, _ in jobs)
 
 
 def main(argv):
     try:
         if len(argv) == 4 and argv[1] == "measure":
-            people = keys(images.cast_of(argv[2]))
+            people = keys(images.cast_of(argv[2]), shared=True)
             for who, found in measured(argv[3], people, {})[0].items():
                 print(f"{who}: " + (", ".join(f"{k} {v:.3f}" for k, v in found.items()) if found else "not found"))
             return 0
@@ -579,16 +750,14 @@ def main(argv):
             found, unsure = seen(argv[2], argv[3])
             fingerprints.logged(argv[3], "keyframes", {"scale": found})
             print("".join(f"by eye: {line}\n" for line in unsure), end="")
-        elif len(argv) in (5, 6) and argv[1] == "take":
-            found = take(*argv[2:])
-            _, plan, cast = layout.opened(argv[2], argv[3])
-            unsure = nobody(plan, cast, argv[4])
-            print("".join(f"by eye: {line}\n" for line in unsure), end="")
-            if unsure:
+        elif len(argv) in (5, 6) and argv[1] == "take" or len(argv) == 4 and argv[1] == "takes":
+            print("height and size against the still, at each look where two touch, and the smaller one beside the bigger one")
+            found, some = run_through(*argv[2:])
+            if not some:
                 return 0
         else:
             print("usage: scale.py stills SHOW_DIR EPISODE_DIR\n       scale.py take SHOW_DIR EPISODE_DIR SHOT_ID [FILE]\n"
-                  "       scale.py measure SHOW_DIR PICTURE")
+                  "       scale.py takes SHOW_DIR EPISODE_DIR\n       scale.py measure SHOW_DIR PICTURE")
             return 2
     except (Refused, OSError, ValueError, KeyError) as e:
         print(f"refused: {e}")

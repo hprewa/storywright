@@ -336,6 +336,16 @@ class Pictures(unittest.TestCase):
         shot = {"poses": {"giant": ["grin", "gape"], "hero": "small"}}
         self.assertEqual((beats.poses(shot, 0), beats.poses(shot, -1)), ({"giant": "grin", "hero": "small"}, {"giant": "gape", "hero": "small"}))
 
+    def test_two_touch_where_a_beat_says_so(self):
+        beat, everyone = staged.fresh()[0]["beats"][1], [{"hero", "giant"}]
+        self.assertEqual(beats.touching(beat), everyone)
+        beat["contact"] = [["child", "door"], ["giant.hand", "giant.foot"]]  # a thing isn't measured, and nobody's own hands are two people
+        self.assertEqual(beats.touching(beat), [])
+        beat["who"]["child"]["held"] = "giant.hand"
+        beat["who"]["hero"]["with"] = "child"
+        self.assertEqual(beats.touching(beat), [{"hero", "child"}, {"child", "giant"}])
+        self.assertEqual(beats.touching(beat, drawn_as_one=False), [{"child", "giant"}])  # whoever is drawn as one is as big as the drawing
+
     def test_a_contact_nobody_hears_is_found(self):
         plan, _, _ = staged.fresh()
         self.assertIn("b2: giant.hand and hero touch at 1.5 s, and no effect is heard there", beats.silent(plan)[0])

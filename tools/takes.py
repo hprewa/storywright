@@ -83,6 +83,12 @@ def pieces(shot, takes, file, length, spare=(1, 1)):
     return [(p["from"], p["to"]) for p in said] if said else [(start + p["from"] * fast, start + p["to"] * fast) for p in beats.pieces(shot)]
 
 
+def cut_up(show, ep, sid, file):
+    """[(from, to)]: where the pieces of a staged shot lie in one of its takes, in seconds."""
+    shot, _, plan, _, _, _, made = of_shot(show, ep, sid)
+    return pieces(shot, made, file, assemble.seconds_of(Path(show) / file), beats.spare(plan, sid))
+
+
 def views(show, lay, plan, shot, takes, file):
     """The part of the filmed picture that each piece of a shot shows in a take (moves.Way.part): the plan's, with the "centre" that takes.json
     may have for a closer one."""
@@ -350,9 +356,9 @@ def checked(show, ep, sid, file):
         still = show / still if still and (show / still).is_file() else layout.picture(ep, frame)
         here, looks = there(show, lay, plan, frame), colours(still, people, marks) if still.is_file() else []
         stills += [{who: now if who in here else None for who, now in look.items()} for look in looks]
-    moves, whole = cuts.movement(path), (parts[0][0], parts[-1][1])
+    moves = cuts.movement(path)
     return {"settle": [line for n, part in enumerate(parts, 1) for line in settle(shot, file, moves, part, length, spare, n == len(parts))],
-            "scale": [f"{sid}: {Path(file).name}:{line.partition(':')[2]}" for line in scale.take(show, ep, sid, file, whole)],
+            "scale": [f"{sid}: {Path(file).name}:{line.partition(':')[2]}" for line in scale.take(show, ep, sid, file, parts)],
             "colour": colour(shot, file, colours(path, people, marks, STEP), stills, known, *parts),
             "smear": smear(shot, file, detail(path, people), names, *parts),
             **({"aim": aim(show, lay, plan, shot, file, takes, people, names, parts)} if shot.get("cuts") else {})}
@@ -455,9 +461,9 @@ def main(argv):
         if len(argv) == 4 and argv[1] == "picked":
             found = fingerprints.logged(argv[3], "motion", picked(argv[2], argv[3]))
             lines = [f"{name}: {line}" for name, some in found.items() for line in some]
-            _, plan, cast = layout.opened(argv[2], argv[3])
-            print("".join(f"by eye: {line}\n" for s in plan["shots"] if s.get("beats")
-                          for line in scale.nobody(plan, cast, s["id"]) + unmeasured(plan, cast, s)), end="")
+            lay, plan, cast = layout.opened(argv[2], argv[3])
+            print("".join(f"by eye: {line}\n" for s in plan["shots"] if s.get("beats") for line in
+                          scale.nobody(plan, cast, s["id"]) + scale.untold(lay, plan, cast, s["id"]) + unmeasured(plan, cast, s)), end="")
         elif len(argv) == 4 and argv[1] == "stills":
             lines = fingerprints.logged(argv[3], "keyframes", {"colour": colours_of_stills(argv[2], argv[3])})["colour"]
         else:

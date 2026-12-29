@@ -322,6 +322,13 @@ def each(beat, order, by_id, cast):
     return out
 
 
+def touching(beat, drawn_as_one=True):
+    """The pairs of people who touch in a beat, as sets: in a contact, one in the other's hand or jaws, or, if asked, the two drawn as one."""
+    out = [{name.partition(".")[0] for name in pair} for pair in beat.get("contact", [])]
+    out += [{who, now[key].partition(".")[0]} for who, now in beat["who"].items() for key in ("held", "with")[:1 + drawn_as_one] if key in now]
+    return [pair for pair in out if len(pair) == 2 and pair <= set(beat["who"])]
+
+
 def silent(plan):
     """The contacts at which no effect is heard: a check of the sound stage, as lines of text."""
     touch, heard, at, moments = {b["id"]: b["contact"][0] for b in plan["beats"] if b.get("contact")}, [], 0.0, {}
