@@ -47,7 +47,12 @@ A model asked for an expression in words invents one: a menacing monster told to
   camera stands and what they hold: a view from behind needs a drawing of its own.
 - **A key colour,** so that tools can measure them: a colour nobody and nothing near them has (`key`; the header of
   `tools/scale.py`). Try it with `tools/scale.py measure`, on a rough frame too: in the shade a colour is darker. If there is
-  none, say why in `unkeyed`; then they are checked by eye.
+  none, say why in `unkeyed`; then they are checked by eye. If they share theirs with something around them, like a dark coat among
+  dark trunks, give them both: the colour is good enough to hold them against whoever they touch.
+- **A changed form is made from their own sheet.** Whoever turns to gold or light, or is set free as something else, gets an entry of their own
+  with the first sheet in `sheet_refs`. The words say what changes, and that all the rest stays: the head, the ears, the build, the size.
+  Lay the two sheets side by side before anything is made with the new one, and ask whether a child would know that it is the same one.
+  From words alone it comes out as a different creature.
 - **What a painter gets wrong about their clothes** (`wears`): someone who looks like a famous figure is given their jewellery. Say what
   is there, "bare arms and bare wrists", and every still is asked for it (the header of `tools/keyframes.py`).
 - **Marks:** the small things that make them who they are, such as red eyes (`marks`; the header of `tools/takes.py`).

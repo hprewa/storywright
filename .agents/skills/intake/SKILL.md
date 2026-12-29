@@ -16,9 +16,9 @@ description: "Check the stills and takes that came back, by hand or by API, agai
    same take, get flagged, not guessed.
 2. Check each take's length, frame rate and size against the plan. A take of a staged shot is two seconds longer than its shot,
    less one for each `continuous` join.
-3. Run the checks. They find someone who changes size or vanishes, colours and marks that drift, a part that melts, and an
-   end that slows to a stop. They can't tell whether the acting is right, or whether a foot slides. Whom they couldn't measure
-   they name ("by eye"): look at those people yourself.
+3. Run the checks. They find someone who changes size or vanishes, two who touch and no longer fit each other in size, colours and marks that
+   drift, a part that melts, and an end that slows to a stop. They can't tell whether the acting is right, or whether a foot slides. Whom they
+   couldn't measure they name ("by eye"), and also what should show on whom: dust, damage, tiredness. Look at those yourself.
 4. Look at every take: does each face match its sheet, is the action the one asked for, do feet step and grip, is there
    text or a logo in the picture? Note what is wrong in plain words.
 5. Propose a pick per shot, with the reason. Harsh confirms or swaps.

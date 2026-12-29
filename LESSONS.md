@@ -38,6 +38,9 @@ Watch every cut at full speed, not just each shot on its own.
   their shape within a shot, and hit a moment too late. Drawn in code they cost nothing, come at the very frame, and are alike on both sides
   of a cut. Harsh saw one shot of a fight made this way and made it the rule. The rest of the picture has to answer the light: it gets a
   little darker, and whoever is near takes on its colour. (28 Dec)
+- **State doesn't carry itself.** Dust, damage and tiredness written into the story vanish from the pictures, because each take starts from its
+  approved still and the model adds no lasting dirt on its own. Put the state into each start still from the moment it happens, or add it in
+  code over the takes, and check that the picture shows it. (29 Dec)
 - **Someone who is grabbed or swallowed is either fully hidden or fully visible, never half in.** But don't hide the bite in
   the cut: in the second test that looked as if he had vanished. Show it in a quick close-up of its own, which starts with him
   whole between the open jaws and ends with them shut.
@@ -227,6 +230,8 @@ From playing the layout of a finished episode as a film, in code (28 Dec).
 - **A new view of a place you have:** draw it flat from the map first, everything where it belongs, and send that with the painted
   wide view. A low view and a high one came back with everything in its place. The model copies those flat shapes to the letter: a
   round hut that was drawn square came back square. (26 Dec)
+- **A changed form keeps its shape.** When a character changes, into gold or light or something set free, make the new form from the character's
+  own sheet, so viewers know it's the same one. Made from a prompt alone, it comes out as a different creature. (29 Dec)
 - **To correct one thing, attach a close crop of it,** not the whole wide view: with that one along, half of the picture was set out
   like it. (26 Dec)
 - **Count the pictures you send along.** Google's docs say that Nano Banana 3 takes up to 14 in one request, and keeps up to 4
@@ -268,6 +273,10 @@ From playing the layout of a finished episode as a film, in code (28 Dec).
   still that asked for its legs "exactly as big as they are". Asking for less worked: the body stays where it is, cut
   off by the edge, and only the neck and head move. Its sheet was left out, since that shows the whole figure. With
   that picture as the exact last frame, the next take held the size. (25 Dec)
+- **Sizes drift inside a take.** The stills can be right and the take still wrong: in close and medium pieces the model evens sizes out, so a
+  small child's head grows to match an animal's. Where two characters touch, they're the same distance from the camera, so their sizes must
+  keep the stills' ratio. Measure every piece of every take against its shot's start still with the cast's key colours, and again on the sharp
+  versions, since each is a new take. (29 Dec)
 - **Put the last frame far from the first.** With two poses close together, a great leap came back as a small hop.
   (25 Dec)
 - **Say what the shot before left behind.** A door that was shut in one shot stood open in the next. (25 Dec)

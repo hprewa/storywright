@@ -406,3 +406,33 @@ Append-only, newest at the bottom.
   another fought on, and the page had nothing to say of that side for seven shots.
 - 2026-12-28: The page of the rough cut has one list of questions, and only counts the poses and the cameras that wait to be painted. Why: it is
   answered from a phone, and a hundred lines stood between the film and the shots.
+- 2026-12-29: In a take, two who touch are measured beside each other, and flagged at more than 20%. Why: when the camera moves in, everybody gets
+  bigger, and one size by itself can't tell that from a boy who has grown. Two who touch are as far away as each other, so between them the camera
+  cancels out. That is Harsh's rule, and his figure. On two takes made for the test, one of a boy who grows and one of a camera that comes
+  nearer, the check from before said the same of both.
+- 2026-12-29: Every piece of a take is measured by itself, in the take's own seconds, every half second and at its cuts, and the best of three looks
+  in a row counts. Why: a take can be right in its wide piece and wrong in the close one, nobody sees what lies between the two, and one blurred
+  picture isn't a fault.
+- 2026-12-29: A pair is held against the start still, and if it doesn't fit that, against the end still, both of them always against the same one. Why:
+  someone who lies in the first picture and stands in the last changes in height without growing. Mixed, one from the first and the other from
+  the last, nearly anything fitted.
+- 2026-12-29: If a height says too big and the area says too small, neither has grown: one of them has moved. Why: a stretched arm and a crouch did
+  that in takes that were right.
+- 2026-12-29: Two touch if the beats say so, and also if the map puts them side by side and they meet in the picture. Why: many blows and rides stand in
+  the plan as places, not as a contact.
+- 2026-12-29: The last bit of somebody who is going behind a door or another person isn't measured, nor are specks of a colour. Why: a child who had
+  nearly gone inside was called too small beside the giant, and grains of bark made an animal as tall as the tree.
+- 2026-12-29: Somebody may have a key colour that they share with things around them, if `unkeyed` says so, and it counts only beside whoever they
+  touch. Why: without any colour no pair with them could be measured at all; counted everywhere, it said dozens of times that they had vanished.
+- 2026-12-29: What has happened to somebody stands in the beats under their own id, and stays until a beat says something else. Why: written once in a
+  sentence it was gone after the next cut, and written into every beat it would be forgotten in one.
+- 2026-12-29: The requests for stills and takes say it by themselves, and so does the change of one thing in a take, or its sharp version. Why: each of
+  those is a new take, and whatever isn't asked for again can be gone from it.
+- 2026-12-29: It isn't part of what the beats and the layout seal. Why: it moves nobody, the pictures that show it are approved themselves, and a plan
+  that is already being filmed can still get it without all its approvals falling.
+- 2026-12-29: Nothing measures dust. It is listed beside every picture, for the eye. Why: it has the colour of the ground, and of skin in the shade; a
+  check that guesses would be trusted.
+- 2026-12-29: The takes have a page of their own: the film, and each shot beside its start still, with a moment of every piece. Why: they were judged
+  from the film alone, at full speed, and there a boy who grows for a second and a coat that is clean again go by unseen.
+- 2026-12-29: That page shows what the checks found as a number at each shot, to be opened. Why: a phone would have shown a hundred lines before the
+  first picture.

@@ -9,8 +9,9 @@ description: "Turn the approved start and end stills into moving shots, by hand 
 **Out:** takes named by shot (`s03_take1.mp4`), and a picked one for each shot in `takes.json`.
 **Made by:** the route for `shots` in `production.json`. By API: `tools/shots.py SHOW_DIR EPISODE_DIR s03`. By hand:
 `tools/cards.py --motion SHOW_DIR EPISODE_DIR`. Both refuse until the stages before are approved.
-**Checked by:** `tools/takes.py check SHOW_DIR EPISODE_DIR s03`, then by eye (skill `intake`).
-**Approved by:** Harsh, on the picks.
+**Checked by:** `tools/takes.py check SHOW_DIR EPISODE_DIR s03`, and `tools/scale.py takes SHOW_DIR EPISODE_DIR` for the sizes in every piece of the
+picked ones; then by eye (skill `intake`).
+**Approved by:** Harsh, on the picks (`tools/board.py motion`).
 
 ## Steps
 
@@ -33,12 +34,23 @@ description: "Turn the approved start and end stills into moving shots, by hand 
 5. **Lay the light over the picks** that the plan has any for: `tools/light.py SHOW_DIR EPISODE_DIR` lists them, and with a shot's id it writes a
    draft and draws it. Nobody in a take stands quite where they were drawn, so look at the sheet (`--look`), put the points right in the
    file that it names, and draw it again. It costs nothing, so do it until the light sits on the hand or in the mouth in every picture.
-6. `tools/takes.py picked` checks all the picks. Send Harsh the shots in order, with their light on, and record the answer with
-   `tools/stage.py`.
+6. **Check all the picks, piece by piece:** `tools/takes.py picked`, and `tools/scale.py takes`, which prints how big everyone is every half second
+   and at every cut. Read its table too, not only its faults. Where two who touch have drifted apart in size, pick another piece of the take, or film
+   the shot again.
+7. **The page:** join the picks with their light on (`tools/assemble.py ... --review`), then `python3 tools/board.py motion SHOW_DIR EPISODE_DIR
+   FILM.mp4 OUT.html`. Every shot is there beside its start still, a moment of every piece, what should show on whom, and what the checks
+   found. Look through it yourself first, then send it to Harsh, and record the answer with `tools/stage.py`.
 
 ## Motion rules
 
 - **Never from words alone.** A clip starts from its approved start still, and has its end still whenever the ending matters.
+- **Everyone keeps their size beside whoever they touch, in every piece.** In a close or medium piece a model evens sizes out: a small child's head
+  grows until it matches that of the animal it holds. Two who touch are as far from the camera as each other, so no move of the camera explains
+  that. `tools/scale.py` holds each piece against the start still by their key colours, and flags such a pair at more than 20%. In the next
+  try, say how big they are beside each other in words that can be seen: "his whole head is no longer than the ox's ear" (still to be proved).
+- **What has happened to somebody is in the first picture, or it isn't in the take.** A take starts from its still, and adds no lasting dust, damage
+  or tiredness by itself. The request tells what the beats put on them (`state`), but don't count on the words. If the still is clean, make the
+  still again, or lay the dust over the take in code, in every shot from the moment they got it. Then look for it, shot by shot, on the page.
 - **Contact is on screen.** A grab, a swallow or a hit shows the moment they touch, in the wide shot or in a close-up put in
   between. Someone leaves the picture, or is hidden, only if a keyframe shows where they went.
 - **In a fight the opponent fights too.** Every beat, and every request made from it, says what the opponent does as well as the hero:
@@ -69,9 +81,9 @@ description: "Turn the approved start and end stills into moving shots, by hand 
 - **One thing is wrong in a good take or still:** `fix` in `tools/shots.py` and `tools/images.py`, one change at a time.
 - **Rehearse small, then make it sharp:** try a shot at the "try" resolution until a take is right, pick it, and have the same clip made again in high
   definition with `fix ... --final`. Say what should be seen, never what shouldn't.
-- **The sharp version is a new take, not a copy.** It can add marks, jewellery, teeth or another colour. Lay it beside the small one. Where
-  the two disagree, enlarge the small take with an upscaler that runs here, which is free, and put that part back; if they disagree
-  in much, use the enlarged one for the whole shot.
+- **The sharp version is a new take, not a copy.** It can add marks, jewellery, teeth or another colour, and change a size again. Pick it, run
+  step 6 once more, and lay it beside the small one. Where the two disagree, enlarge the small take with an upscaler that runs here, which
+  is free, and put that part back; if they disagree in much, use the enlarged one for the whole shot.
 - **The look drifts during a take** (jewellery, a painted mark, other clothes): clean the end still. Words alone don't hold it.
 - **A filmed move** must show an adult; only the movement is taken from it, and it is never committed.
 

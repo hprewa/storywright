@@ -37,9 +37,9 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
       least, and the page of the rough cut shows it, shot by shot. Built and tested; merged by Harsh (2026-12-28)
 - [x] S.3f A limit of its own for an episode (`budgets` in production.json), at which every tool that pays for something stops. Built and tested;
       merged by Harsh (2026-12-28)
-- [ ] S.3g What the first episode with a long fight needed for its layout and rough cut: palms, names for spots given in numbers, poses that change just
+- [x] S.3g What the first episode with a long fight needed for its layout and rough cut: palms, names for spots given in numbers, poses that change just
       before a blow and not half-way, things in the cast that have no face, captions that hide nobody, and pages that can still be read: a map for
-      every few shots, both heroes in the table of the fight, one list of questions. Built and tested (2026-12-28); waiting for Harsh
+      every few shots, both heroes in the table of the fight, one list of questions. Built and tested; merged by Harsh (2026-12-28)
 - [ ] S.4 The keyframes: skill, `tools/keyframes.py`, the board. Built and tested. A real episode's stills are made (2026-12-26),
       each as an edit of its rough frame, but for three that wait for the approval of one picture. What that needed is in too: requests
       that say what stays before what changes, and a size check that looks at outlines where the light changes the colours
@@ -50,6 +50,10 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
       fight, and Harsh made it the rule (2026-12-28). In now: a beat says what is `filmed` without its light, the rough cut shows the light, stills and
       takes are asked for without it and refused if they aren't, `tools/light.py` drafts it for each picked take from the plan and draws it, and
       the edit stops where some is missing. Built and tested, and tried on a take of that fight; no shot filmed without its light yet
+- [ ] S.6c Sizes and state in the takes, from Harsh's review of the first staged fight that was filmed (2026-12-29): `tools/scale.py takes` measures every
+      piece of every take and flags two who touch and drift apart in size, what has happened to somebody (dust, damage, tiredness) stands in the
+      beats and goes into the requests, and the still board and the new page of the takes (`tools/board.py motion`) list it beside every
+      picture. Three lessons with their rules. Built and tested, and run on the small takes of that fight; waiting for Harsh
 - [ ] S.7 Edit and sound: `tools/cuts.py`, the flash, one bed under every cut. Built and tested, and tried on three real films. New: a
       look that turns the light of a shot (`tools/grade.py`, 2026-12-26), asked for in the review of the fourth layout pack
 - [ ] S.8 Failed checks are logged, and what keeps coming back is named: `tools/fingerprints.py`. Built and tested
@@ -71,7 +75,8 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
 
 ## Part 3: shots
 - [x] 3.1 Start stills approved (2026-12-24)
-- [ ] 3.2 Intake tool: checks takes (built for staged episodes: `tools/takes.py`) and makes a contact sheet (still to do)
+- [ ] 3.2 Intake tool: checks takes (`tools/takes.py`) and shows them on one page beside their stills (`tools/board.py motion`). Built for staged
+      episodes, and tested; waiting for Harsh
 - [x] 3.3 Every shot has a picked take in `takes.json` (2026-12-24)
 - [ ] 3.4 Holding a character and a movement: an exact last frame, sheets and a person's filmed move go with a shot
       (`tools/shots.py`), cards for the moves (`tools/cards.py --moves`), and one change at a time to a still or a take
