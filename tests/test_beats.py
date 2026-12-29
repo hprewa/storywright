@@ -336,6 +336,16 @@ class Pictures(unittest.TestCase):
         shot = {"poses": {"giant": ["grin", "gape"], "hero": "small"}}
         self.assertEqual((beats.poses(shot, 0), beats.poses(shot, -1)), ({"giant": "grin", "hero": "small"}, {"giant": "gape", "hero": "small"}))
 
+    def test_two_touch_where_a_beat_says_so(self):
+        beat, everyone = staged.fresh()[0]["beats"][1], [{"hero", "giant"}]
+        self.assertEqual(beats.touching(beat), everyone)
+        beat["contact"] = [["child", "door"], ["giant.hand", "giant.foot"]]  # a thing isn't measured, and nobody's own hands are two people
+        self.assertEqual(beats.touching(beat), [])
+        beat["who"]["child"]["held"] = "giant.hand"
+        beat["who"]["hero"]["with"] = "child"
+        self.assertEqual(beats.touching(beat), [{"hero", "child"}, {"child", "giant"}])
+        self.assertEqual(beats.touching(beat, drawn_as_one=False), [{"child", "giant"}])  # whoever is drawn as one is as big as the drawing
+
     def test_a_contact_nobody_hears_is_found(self):
         plan, _, _ = staged.fresh()
         self.assertIn("b2: giant.hand and hero touch at 1.5 s, and no effect is heard there", beats.silent(plan)[0])
@@ -343,6 +353,42 @@ class Pictures(unittest.TestCase):
             plan, _, _ = staged.fresh()
             plan["shots"][shot]["sounds"] = [{"file": "thud.wav", "at": at}]
             self.assertEqual(not beats.silent(plan), heard, (shot, at))
+
+
+class OnThem(unittest.TestCase):
+    """Dust, damage and tiredness stay on whoever got them, through every cut, until the plan says something else."""
+
+    def setUp(self):
+        self.plan = staged.fresh()[0]
+        self.b1, self.b2, self.b3, self.b4 = self.plan["beats"]
+        self.b2["state"]["hero"] = "dust on his back"
+
+    def test_it_stays_from_the_beat_that_says_it_on(self):
+        self.assertEqual(beats.on_them(self.plan), {"b1": {}, "b2": {"hero": "dust on his back"}, "b3": {"hero": "dust on his back"},
+                                                    "b4": {"hero": "dust on his back"}})
+        self.b3["state"]["hero"], self.b4["state"]["hero"] = "dust on his back and a torn skirt", "none"
+        self.assertEqual([beats.on_them(self.plan)[b] for b in ("b3", "b4")], [{"hero": "dust on his back and a torn skirt"}, {}])
+
+    def test_nobody_out_of_sight_shows_any(self):
+        self.b1["state"]["child"] = "out of breath"
+        self.assertEqual([sorted(now) for now in beats.on_them(self.plan).values()], [["child"], ["child", "hero"], ["hero"], ["hero"]])
+
+    def test_a_door_is_no_person(self):
+        self.assertEqual(beats.things(self.plan, self.b2), {"door": "open"})
+        self.assertEqual(beats.on_them(staged.fresh()[0]), {"b1": {}, "b2": {}, "b3": {}, "b4": {}})
+
+    def test_a_shot_says_what_shows_on_them_from_its_start_to_its_end(self):
+        self.b4["state"]["hero"] = "none"
+        one, two, three = self.plan["shots"]
+        self.assertEqual(beats.through(self.plan, one), {"hero": "nothing yet, then dust on his back"})
+        self.assertEqual(beats.through(self.plan, two), {"hero": "dust on his back"})
+        self.assertEqual(beats.through(self.plan, three), {"hero": "dust on his back, then nothing any more"})
+        self.assertEqual(beats.through(self.plan, two, sight={"giant"}), {})
+
+    def test_whoever_it_is_on_has_to_be_there(self):
+        self.assertEqual(beats.problems(self.plan), [])
+        del self.b2["who"]["hero"], self.b2["contact"]
+        self.assertIn("b2: its state says what is on hero, who isn't there", beats.problems(self.plan))
 
 
 if __name__ == "__main__":

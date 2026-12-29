@@ -137,6 +137,21 @@ class Requests(Case):
         self.assertIn("The state of things: door open, smoke thick.", prompt)
         self.assertNotIn("dust", prompt)
 
+    def test_what_has_happened_to_someone_is_asked_for_until_it_is_over(self):
+        """The story had dust all over them after the fight, and the stills came back clean: no request had spoken of it."""
+        plan = staged.fresh()[0]
+        plan["beats"][1]["state"]["hero"] = "dust on his back and in his hair"
+        plan["shots"][2]["dark"] = ["hero"]
+        staged.write(self.ep, episode=plan)
+        staged.picked(self.show, self.ep)
+        hero = lambda name: self.request(name)[0].partition("The small blue boy: ")[2].partition(" The giant: ")[0]  # noqa: E731
+        self.assertIn("The state of things: door open.", self.request("s01")[0])
+        self.assertNotIn("dust", hero("s01"))  # it hasn't happened yet
+        self.assertIn("; dust on his back and in his hair.", hero("s01_end"))
+        self.assertIn("; dust on his back and in his hair.", hero("s02_end"))
+        self.assertNotIn("dust", hero("s03"))  # a dark shape shows none
+        self.assertIn("The state of things: door open.", self.request("s01_end")[0])  # it is no thing, and nobody is called by their id
+
     def test_a_door_out_of_the_picture_is_not_mentioned(self):
         """"Door shut", said of a close view with no hut in it, is how a model comes to paint one."""
         plan, lay, _ = staged.fresh()
@@ -512,6 +527,37 @@ class OnTheApiRoute(Case):
         self.reach("motion")
         self.refuses("s03's \"video_prompt\" says 'sparks'", self.make, "s03", go=True)
         self.assertEqual(self.sent, [])  # and nothing was paid for
+
+    def test_what_has_happened_to_someone_stays_on_them_in_the_clip(self):
+        """A take starts from its still, and adds no lasting dirt by itself; and somebody who is dusty at both ends comes out clean in between."""
+        plan = staged.fresh()[0]
+        plan["beats"][0]["state"]["giant"] = "a torn sleeve"
+        plan["beats"][1]["state"]["hero"] = "dust on his back"
+        staged.write(self.ep, episode=plan)
+        staged.picked(self.show, self.ep)
+        words = lambda n: shots.between(self.show, self.ep, plan, plan["shots"][n], images.load_takes(self.ep))[2]  # noqa: E731
+        self.assertIn("What has happened to them shows on them all the way through, and doesn't wear off: the giant: a torn sleeve. "
+                      "By the end this shows too, and stays: the small blue boy: dust on his back.", words(0))
+        self.assertIn("doesn't wear off: the small blue boy: dust on his back; the giant: a torn sleeve. ", words(1))
+        self.assertNotIn("By the end this shows too", words(1))
+        plan["beats"][3]["state"]["hero"] = "none"  # washed clean on the way
+        self.assertIn("doesn't wear off: the giant: a torn sleeve. ", words(2))
+        self.assertNotIn("dust", words(2))
+        for beat in plan["beats"]:
+            beat["state"] = {}
+        self.assertNotIn("What has happened to them", words(0))
+
+    def test_a_take_that_is_made_sharp_keeps_what_is_on_them(self):
+        """The sharp version is a new take, not a copy."""
+        plan = staged.fresh()[0]
+        plan["beats"][1]["state"]["hero"] = "dust on his back"
+        staged.write(self.ep, episode=plan)
+        staged.picked(self.show, self.ep)
+        self.reach("motion")
+        self.make("s02", go=True)
+        lines = shots.fix(self.show, self.ep, "s02", "Make it sharper.", final=True)
+        self.assertIn("prompt: Make it sharper. Keep everything else the same. What has happened to them shows on them all the way through, and doesn't "
+                      "wear off: the small blue boy: dust on his back.", lines)
 
     def test_a_clip_is_told_who_leaves_and_who_comes(self):
         """"Nobody disappears" was asked of the very shot in which somebody goes inside."""

@@ -7,10 +7,13 @@ import sys
 import unittest
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
+import board  # noqa: E402
 import images  # noqa: E402
+import layout  # noqa: E402
 import scale  # noqa: E402
 import staged  # noqa: E402
 import takes  # noqa: E402
@@ -240,6 +243,113 @@ class Stills(unittest.TestCase):
         staged.picked(show, ep, spoil)  # in the close shot (s02) the eyes can still be seen, in the wide ones they can't
         self.assertEqual([line for line in takes.colours_of_stills(show, ep) if "red eyes" in line],
                          ["s02 end: the giant has lost the red eyes that the layout shows there"])
+
+
+class ThePage(unittest.TestCase):
+    """The takes to watch and answer: beside each shot its still, what has to show on whom, and what the checks found."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.show, cls.ep = staged.show(cls)
+        cls.plan = staged.fresh()[0]
+        cls.plan["beats"][1]["state"]["hero"] = "dust on his back"
+        cls.plan["shots"][1]["cuts"] = [{"to": 0.7}, {"to": 1.5, "on": "giant"}]
+        staged.write(cls.ep, episode=cls.plan)
+        staged.picked(cls.show, cls.ep)
+        with images.locked(cls.ep) as log:
+            log["picks"]["shots"] = {sid: staged.film(cls.show, cls.ep, sid, seconds=3) for sid in ("s01", "s02", "s03")}
+        cls.film = staged.rough(cls.show, cls.ep)
+
+    addCleanup = classmethod(lambda cls, *args: cls.addClassCleanup(*args))
+
+    def page(self, found=None):
+        """What the checks find has tests of its own."""
+        with mock.patch.object(takes, "picked", return_value=found or {"picked": [], "scale": []}):
+            return board.take_page(self.show, self.ep, self.film)
+
+    def test_it_has_the_film_the_still_and_the_pictures_of_every_piece(self):
+        page = self.page()
+        for words in ("The Gate: the takes</h1>", 'type: "video/mp4"', "3 shots, 4 s", "Does everyone have on them what the list says",
+                      "Is everyone as big beside the others as in the still", "Spent so far: $0.00 of $15.00", "The automatic checks pass",
+                      "3 of its takes are small ones"):
+            self.assertIn(words, page)
+        cards = page.split('<section class="shot"')[1:]
+        self.assertEqual([card.count("data:image/jpeg") for card in cards], [4, 4, 4])  # the still, and three moments; or both pieces, and the end
+        self.assertEqual([card.count("<figcaption>The still</figcaption>") for card in cards], [1, 1, 1])
+        self.assertIn("<figcaption>0.35 s</figcaption>", cards[1])  # the middle of its first piece
+        self.assertEqual(re.findall(r'(?:src|href)="(?!data:)', page), [])
+
+    def test_it_lists_what_should_show_on_them_and_what_the_checks_found_at_each_shot(self):
+        line = "s02: s02_take1.mp4: the hero is 1.6 times the size they should be beside the giant, and the two touch, at 1.5 s"
+        page = self.page({"picked": [], "scale": [line], "colour": []})
+        cards = page.split('<section class="shot"')[1:]
+        self.assertIn("The hero</b>: dust on his back, from the end of s01 on.", page)
+        for card, words in zip(cards, ("nothing yet, then dust on his back", "dust on his back", "dust on his back")):
+            self.assertIn(f"<dt>Should show</dt><dd>The hero: {words}</dd>", card)
+        self.assertIn("The checks found 1 thing to look at: it stands at its shot below.", page)
+        self.assertNotIn("The automatic checks pass", page)
+        self.assertEqual(["The checks" in card for card in cards], [False, True, False])
+        self.assertIn("<details><summary>1 thing to look at</summary><ul><li>the hero is 1.6 times the size they should be beside the giant, and the two "
+                      "touch, at 1.5 s</li></ul></details>", cards[1])  # nobody needs the name of the file there
+
+    def test_what_no_check_can_measure_stands_at_its_shot(self):
+        cast = [{k: v for k, v in c.items() if k != "key" or c["id"] != "giant"} for c in staged.CAST]
+        with mock.patch.object(images, "cast_of", return_value={c["id"]: c for c in cast}):
+            cards = self.page().split('<section class="shot"')[1:]
+        self.assertEqual(["By eye" in card for card in cards], [True, True, False])
+        self.assertIn("<dd>its piece 2 is on the giant, who has no colour of their own to be measured by: is their head in it?</dd>", cards[1])
+        self.assertIn("is the hero still as big beside the giant?</dd>", cards[1])
+
+    def test_it_asks_only_what_the_takes_can_answer(self):
+        """The questions about the layout, and the answers to those before it, stood on a page about how everyone moves."""
+        lay = layout.load(self.ep)
+        with mock.patch.object(layout, "load", return_value={**lay, "ask": ["Is the giant too tall?"], "answers": {"Same size": "shot 2"}}):
+            page = self.page()
+        self.assertNotIn("Is the giant too tall?", page)
+        self.assertNotIn("Same size", page)
+
+    def test_a_film_that_is_not_of_these_takes_is_refused(self):
+        with images.locked(self.ep) as log:
+            del log["picks"]["shots"]["s03"]
+        with self.assertRaisesRegex(images.Refused, "no picked take yet for: s03"):
+            self.page()
+        with images.locked(self.ep) as log:
+            log["picks"]["shots"]["s03"] = "episodes/01/takes/s03_take1.mp4"
+        short = self.ep / "short.mp4"
+        staged.run("-i", self.film, "-t", "3", short)
+        for film, words in ((short, "the film is 3 s long and the plan 4 s"), (self.ep / "gone.mp4", "put the picked takes together first")):
+            with self.assertRaisesRegex(images.Refused, words):
+                board.take_page(self.show, self.ep, film)
+
+    def test_the_command_writes_it(self):
+        out = self.ep / "takes.html"
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(takes, "picked", return_value={}):
+            self.assertEqual(board.main(["board.py", "motion", str(self.show), str(self.ep), str(self.film), str(out)]), 0)
+            self.assertEqual(board.main(["board.py", "motion", str(self.show), str(self.ep), str(out)]), 2)
+        self.assertIn("the takes</h1>", out.read_text())
+
+
+class ToTheEye(unittest.TestCase):
+    """No check can see dust, so whoever checks a picture is told where to look for it."""
+
+    def test_the_checks_say_what_should_show_on_them(self):
+        show, ep = staged.show(self)
+        plan, lay, _ = staged.fresh()
+        plan["beats"][1]["state"].update(hero="dust on his back", child="out of breath")
+        staged.write(ep, episode=plan)
+        self.assertEqual([takes.to_show(show, lay, plan, sid) for sid in ("s01", "s02", "s03")], [
+            ["s01: should show on the hero: nothing yet, then dust on his back", "s01: should show on the child: nothing yet, then out of breath"],
+            ["s02: should show on the hero: dust on his back", "s02: should show on the child: out of breath"],
+            ["s03: should show on the hero: dust on his back"]])
+        self.assertEqual(takes.to_show(show, lay, plan, "s02", "end"), ["s02 end: should show on the hero: dust on his back"])
+        plan["shots"][2]["dark"] = ["hero"]
+        self.assertEqual(takes.to_show(show, lay, plan, "s03"), [])
+        staged.picked(show, ep)
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            self.assertEqual(takes.main(["takes.py", "stills", str(show), str(ep)]), 0)
+        self.assertIn("by eye: s01 end: should show on the hero: dust on his back\n", said.getvalue())
+        self.assertNotIn("s01 start: should show", said.getvalue())
 
 
 if __name__ == "__main__":

@@ -33,6 +33,65 @@ class Colours(unittest.TestCase):
         self.assertAlmostEqual(scale.times({"tall": 0.6, "root": 0.32}, whole), 1.5)
 
 
+class Sizes(unittest.TestCase):
+    """What is measured on a plane of somebody's colour."""
+
+    def plane(self, *boxes):
+        out = bytearray(scale.WIDE * scale.HIGH)
+        for x, y, wide, tall in boxes:
+            for row in range(y, y + tall):
+                out[row * scale.WIDE + x:row * scale.WIDE + x + wide] = b"\xff" * wide
+        return bytes(out)
+
+    def test_someone_cut_in_two_by_a_skirt_is_one_person(self):
+        self.assertAlmostEqual(scale.sized(self.plane((600, 300, 80, 90), (600, 420, 80, 80)))["tall"], 200 / 720)
+
+    def test_the_light_on_the_trunk_behind_them_makes_nobody_taller(self):
+        """Streaks and specks of their colour stand over them, as high as the tree."""
+        alone = scale.sized(self.plane((600, 400, 160, 200)))
+        specks = [(620 + 30 * (k % 2), 100 + 40 * k, 9, 9) for k in range(6)]
+        for more in ([(660, 60, 2, 345)], specks, [(660, 60, 2, 345), *specks]):
+            found = scale.sized(self.plane((600, 400, 160, 200), *more))
+            self.assertAlmostEqual(found["tall"], alone["tall"], 2, more)
+            self.assertAlmostEqual(found["root"], alone["root"], 2, more)
+
+    def test_whoever_is_only_a_line_is_still_measured(self):
+        self.assertAlmostEqual(scale.sized(self.plane((600, 300, 2, 120)))["tall"], 120 / 720)
+
+
+class Beside(unittest.TestCase):
+    """Two who touch, a child and an ox: how many times too big the child is beside it. They are 1 and 3 metres tall."""
+    OWN = {"child": {0: {"tall": 1, "root": 0.4}, 1: {"tall": 1, "root": 0.4}}, "ox": {0: {"tall": 3, "root": 2}, 1: {"tall": 3, "root": 2}}}
+
+    def found(self, child, ox, far=(1,), own=OWN):
+        now = {who: dict(zip(("tall", "root"), size)) for who, size in (("child", child), ("ox", ox))}
+        return round(scale.beside(now, own, ("child", "ox"), far), 2)
+
+    def test_a_camera_that_moves_in_makes_both_bigger_and_is_no_drift(self):
+        for near in (0.1, 0.2, 0.4):
+            self.assertEqual(self.found((near, 0.4 * near), (3 * near, 2 * near)), 1)
+
+    def test_a_child_that_grows_to_match_the_ox_is(self):
+        self.assertEqual(self.found((0.15, 0.06), (0.3, 0.2)), 1.5)
+        self.assertEqual(self.found((0.1, 0.04), (0.2, 0.2 / 1.5)), 1.5)  # the same thing, if the ox shrinks
+
+    def test_a_crouch_or_a_turn_is_none(self):
+        self.assertEqual(self.found((0.05, 0.04), (0.3, 0.2)), 1)
+        self.assertEqual(self.found((0.1, 0.04), (0.3, 0.12)), 1)
+        self.assertEqual(self.found((0.05, 0.04), (0.3, 0.12)), 1)  # both at once: the heights say too small, the areas too big
+
+    def test_whoever_lies_down_in_one_still_and_stands_in_the_other_fits_either(self):
+        own = {**self.OWN, "child": {0: {"tall": 0.3, "root": 0.25}, 1: {"tall": 1, "root": 0.4}}}
+        self.assertEqual(self.found((0.1, 0.04), (0.3, 0.2), own=own), 1)
+        self.assertEqual(self.found((0.03, 0.025), (0.3, 0.2), own=own), 1)
+        self.assertEqual(self.found((0.15, 0.06), (0.3, 0.2), own=own), 1.5)
+
+    def test_whoever_is_nearer_on_the_map_may_be_bigger(self):
+        """The head of a long ox touches the child, and its body is further away."""
+        self.assertEqual(self.found((0.14, 0.056), (0.3, 0.2), far=(1, 1.4)), 1)
+        self.assertEqual(self.found((0.21, 0.084), (0.3, 0.2), far=(1, 1.4)), 1.5)
+
+
 class Case(unittest.TestCase):
     def setUp(self):
         self.show, self.ep = staged.show(self)
@@ -204,16 +263,27 @@ class Along(unittest.TestCase):
         self.assertIn("s01: the child disappears at 0.7 s, and no keyframe says they are hidden", found)
 
 
-PLANTED = {  # takes, each with one fault or none, of which 1.0 to 2.5 s is used
+def grown(when, times=1.5):
+    """A filter that makes somebody so many times as big, at the moments that ffmpeg is told."""
+    return f"scale=w='iw*(1+{times - 1}*{when})':h='ih*(1+{times - 1}*{when})':eval=frame"
+
+
+INSIDE = {"child": "fade=t=out:st=1.8:d=0.1:alpha=1"}
+# drawn at one size from start to end: where a picture changes its size halfway, one ffmpeg cuts it at the new height, and a newer one still at the old
+NEARER = "split[far][near];[near]scale=832:468,crop=640:360:0:108[near];[far][near]overlay=enable='gt(t,1.6)'"
+PLANTED = {  # takes, each with one fault or none, of which 1.0 to 2.5 s is used: the shot, who changes, the whole picture, the pieces
     "past": ("s01", {}),
-    "inside": ("s02", {"child": "fade=t=out:st=1.8:d=0.1:alpha=1"}),
+    "inside": ("s02", INSIDE),
     "vanishes": ("s01", {"hero": "fade=t=out:st=2:d=0.05:alpha=1"}),
-    "grows": ("s01", {"giant": "scale=w='iw*(1+0.4*gt(t,1.6))':h='ih*(1+0.4*gt(t,1.6))':eval=frame"})}
+    "grows": ("s01", {"giant": grown("gt(t,1.6)", 1.4)}),
+    "evens": ("s02", {**INSIDE, "hero": grown("gt(t,1.6)", 1.6)}),
+    "nearer": ("s02", INSIDE, NEARER),
+    "between": ("s02", {**INSIDE, "hero": grown("between(t,1.42,1.98)")}, "", [(1, 1.4), (2, 2.5)])}
 
 
 def measure(show, ep, name):
-    sid, people = PLANTED[name]
-    return scale.take(show, ep, sid, staged.film(show, ep, sid, name, seconds=3.4, people=people), (1, 2.5))
+    sid, people, clip, parts = (*PLANTED[name], *("", [(1, 2.5)])[len(PLANTED[name]) - 2:])
+    return scale.followed(show, ep, sid, staged.film(show, ep, sid, name, seconds=3.4, people=people, clip=clip), parts)
 
 
 class Takes(Case):
@@ -221,7 +291,8 @@ class Takes(Case):
     def setUpClass(cls):
         cls.show, cls.ep = staged.show(cls)
         with ProcessPoolExecutor(4) as pool:
-            cls.found = dict(zip(PLANTED, pool.map(measure, *zip(*((cls.show, cls.ep, name) for name in PLANTED)))))
+            seen = dict(zip(PLANTED, pool.map(measure, *zip(*((cls.show, cls.ep, name) for name in PLANTED)))))
+        cls.found, cls.rows = ({name: one[k] for name, one in seen.items()} for k in (0, 1))
 
     addCleanup = classmethod(lambda cls, *args: cls.addClassCleanup(*args))
     setUp = lambda self: None  # every test here looks at the same takes
@@ -233,11 +304,30 @@ class Takes(Case):
         self.assertEqual(self.found["inside"], [])
 
     def test_someone_who_vanishes_is_found(self):
-        self.expect(self.found["vanishes"], "s01: the hero disappears at 1.")
+        """At the second of the take at which it happens, where whoever looks for it can find it."""
+        self.expect(self.found["vanishes"], "s01: the hero disappears at 2.")
 
     def test_someone_who_grows_is_found(self):
-        self.expect(self.found["grows"], "s01: the giant jumps in size at 0.")
+        self.expect(self.found["grows"], "s01: the giant jumps in size at 1.")
         self.expect(self.found["grows"], "bigger than they should be from")
+
+    def test_someone_who_grows_beside_whoever_touches_him_is_found(self):
+        """The giant's hand is on him, so they are as far away as each other, and he can't get bigger than he is in the still."""
+        self.expect(self.found["evens"], "s02: the hero is 1.6 times the size they should be beside the giant, and the two touch, at 2.0, 2.4 s")
+
+    def test_a_camera_that_moves_in_on_two_who_touch_makes_neither_grow_beside_the_other(self):
+        found = self.expect(self.found["nearer"], "s02: the hero is 2")  # by himself he does look bigger
+        self.assertEqual([line for line in found if "beside" in line], [])
+
+    def test_what_the_edit_leaves_out_is_not_measured(self):
+        self.assertEqual(self.found["between"], [])
+
+    def test_everybody_is_measured_every_half_second_of_a_piece_and_at_its_cuts(self):
+        looks = {name: [(row["piece"], round(row["at"], 1)) for row in self.rows[name]] for name in ("evens", "between")}
+        self.assertEqual(looks, {"evens": [(1, 1), (1, 1.5), (1, 2), (1, 2.4)], "between": [(1, 1), (1, 1.3), (2, 2), (2, 2.4)]})
+        table = scale.rowed(self.rows["evens"], {who: who for who in ("hero", "child", "giant")})
+        self.assertRegex(table[0], r"^  piece 1   1\.0 s  hero \d+% \d+%  child \d+% \d+%  giant \d+% \d+%  \|  .*hero beside giant \d+%$")
+        self.assertRegex(table[-1], r"child out of sight .*hero beside giant 1[56]\d% <-$")
 
     def test_a_shot_where_nobody_can_be_measured_is_left_to_the_eye(self):
         """Its take isn't measured, and that is said, whether cast.json gives the reason or not."""
@@ -250,6 +340,27 @@ class Takes(Case):
             self.assertEqual(scale.take(show, ep, "s01", file), [])
             self.assertEqual(scale.by_eye(show, ep, "s01")[0],
                              "s01: nobody in it can be measured, so judge everyone's size and colours by eye")
+
+    def test_two_who_touch_and_cannot_both_be_measured_are_left_to_the_eye(self):
+        show, ep = staged.show(self)
+        plan, lay, cast = staged.fresh()
+        self.assertEqual(scale.untold(lay, plan, cast, "s02"), [])
+        del cast["giant"]["key"]
+        told = ["s02: the hero and the giant touch, and can't both be measured, so hold them against the start still in every piece: "
+                "is the hero still as big beside the giant?"]
+        self.assertEqual([scale.untold(lay, plan, cast, sid) for sid in ("s02", "s03")], [told, []])
+        staged.write(show, cast={"cast": list(cast.values())})
+        self.assertIn(told[0], scale.by_eye(show, ep, "s02"))
+
+    def test_a_colour_that_something_around_them_has_too_counts_beside_whoever_they_touch_only(self):
+        show, ep = staged.show(self)
+        plan, lay, cast = staged.fresh()
+        cast["giant"]["unkeyed"] = "a purple coat before a purple wall"
+        staged.write(show, cast={"cast": list(cast.values())})
+        self.assertEqual(scale.take(show, ep, "s01", str(self.ep / "takes" / "s01_grows.mp4"), [(1, 2.5)]), [])
+        self.expect(scale.take(show, ep, "s02", str(self.ep / "takes" / "s02_evens.mp4"), [(1, 2.5)]), "the size they should be beside the giant")
+        self.expect(scale.by_eye(show, ep, "s02"), "the giant is only measured beside whoever they touch: a purple coat before a purple wall")
+        self.assertEqual(scale.untold(lay, plan, cast, "s02"), [])
 
     def test_a_shot_that_is_not_there_is_refused(self):
         for sid, file in (("s09", None), ("s01", None), ("s01", "episodes/01/takes/gone.mp4")):
@@ -287,12 +398,12 @@ class Upright(Case):
         slides = "crop=w=576:h=324:x='2+60*clip((t-1.6)*4,0,1)':y=18,scale=640:360"  # the camera swings to the right, so everyone goes left
         good, bad = (staged.film(self.show, self.ep, "s02", name, seconds=3.4, clip=clip) for name, clip in (
             ("stays", "crop=w=576:h=324:x=2:y=18,scale=640:360"), ("drifts", slides)))
-        self.assertEqual(scale.take(self.show, self.ep, "s02", good, (1, 2.5)), [])
-        found = scale.take(self.show, self.ep, "s02", bad, (1, 2.5))
-        self.expect(found, "s02: the hero leaves the upright cut at 0.")
+        self.assertEqual(scale.take(self.show, self.ep, "s02", good, [(1, 2.5)]), [])
+        found = scale.take(self.show, self.ep, "s02", bad, [(1, 2.5)])
+        self.expect(found, "s02: the hero leaves the upright cut at 1.")
         self.assertEqual(len(found), 1)
         staged.write(self.ep, layout={k: v for k, v in self.lay.items() if k != "upright"})
-        self.assertEqual(scale.take(self.show, self.ep, "s02", bad, (1, 2.5)), [])
+        self.assertEqual(scale.take(self.show, self.ep, "s02", bad, [(1, 2.5)]), [])
 
 
 class Effects(Case):
@@ -331,11 +442,11 @@ class Effects(Case):
 
     def test_a_dome_that_springs_up_in_a_take_makes_nobody_disappear(self):
         file = staged.film(self.show, self.ep, "s01", "dome", seconds=3.4, people={"hero": "hue=h=120:enable='gt(t,1.8)'"})
-        self.expect(scale.take(self.show, self.ep, "s01", file, (1, 2.5)), "the hero disappears at")
+        self.expect(scale.take(self.show, self.ep, "s01", file, [(1, 2.5)]), "the hero disappears at")
         plan = staged.fresh()[0]
         plan["beats"][1]["effects"] = [{"what": "the dome", "shape": "dome", "at": "hero", "size": 1.7, "colour": "#ffd27a"}]
         staged.write(self.ep, episode=plan)
-        self.assertEqual(scale.take(self.show, self.ep, "s01", file, (1, 2.5)), [])
+        self.assertEqual(scale.take(self.show, self.ep, "s01", file, [(1, 2.5)]), [])
         self.expect(scale.by_eye(self.show, self.ep, "s01"), "s01 end: the hero, the child: in the dome colours change, so judge them by eye")
         self.assertEqual(scale.by_eye(self.show, self.ep, "s03"), [])
 

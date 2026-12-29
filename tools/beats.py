@@ -18,7 +18,11 @@
 - Someone out of sight is "hidden": where they are, and "shown": the beat whose picture shows them going there.
 - "contact" names the pairs that touch in this beat: a grab, a bite, a blow. Each is a person, a point of their pose
   ("giant.fist", from layout.json) or an effect of this beat ("the shield").
-- "state" is whatever must not change by itself: a door, dust in the air, damage.
+- "state" is whatever must not change by itself: a door, smoke, a broken wall. Under the id of someone in the cast it is what has happened to them:
+  dust, damage, tiredness. That stays on them from this beat on, through every cut, until another beat says something else, or "none":
+  {"door": "open", "hero": "dust on his back and in his hair, breathing hard"}. No picture has it by itself, so it goes into the requests for the stills
+  and the takes (tools/keyframes.py, tools/shots.py), and the pages for both list it beside every picture (tools/board.py). Like what we
+  hear, it can still be written when the beats are approved: it moves nobody, and the pictures that show it are approved themselves.
 - "ahead", in a fight, is who has the upper hand from this beat on, until another beat says somebody else, or "nobody": {"ahead": "giant"}.
 - "filmed" is the beat once more, as the camera films it, for a beat with light in it that isn't there when it is filmed. A beam or a glow in
   front of everyone, a flash and an impact are drawn over the take by the edit (tools/light.py), for nothing, so no still and no take is asked
@@ -313,6 +317,7 @@ def each(beat, order, by_id, cast):
             out.append(f"{bid}: {who} is hidden, but {shown['id']}, which should show them going there, isn't earlier")
         elif not seen(shown.get("who", {}).get(who, {})):
             out.append(f"{bid}: {who} is hidden, but {shown['id']} doesn't show them going there")
+    out += [f"{bid}: its state says what is on {who}, who isn't there" for who in beat.get("state") or {} if who in cast and who not in (beat.get("who") or {})]
     if beat.get("ahead", NOBODY) not in {NOBODY, *(beat.get("who") or {})}:
         out.append(f"{bid}: 'ahead' names {beat['ahead']}, who isn't there")
     for pair in beat.get("contact", []):
@@ -320,6 +325,13 @@ def each(beat, order, by_id, cast):
                 for who in pair if who not in {e.get("what") for e in beat.get("effects", [])}
                 and not seen((beat.get("who") or {}).get(who.partition(".")[0], {}))]
     return out
+
+
+def touching(beat, drawn_as_one=True):
+    """The pairs of people who touch in a beat, as sets: in a contact, one in the other's hand or jaws, or, if asked, the two drawn as one."""
+    out = [{name.partition(".")[0] for name in pair} for pair in beat.get("contact", [])]
+    out += [{who, now[key].partition(".")[0]} for who, now in beat["who"].items() for key in ("held", "with")[:1 + drawn_as_one] if key in now]
+    return [pair for pair in out if len(pair) == 2 and pair <= set(beat["who"])]
 
 
 def silent(plan):
@@ -496,6 +508,35 @@ def rhythm(plan):
             out.append(f"{mine[n][0]}: three pieces in a row last {', '.join(f'{round(long, 2):g}' for long in lengths[n:n + 3])} s, from "
                        f"{mine[n][1]:.1f} s on: an even beat. Make one of them much shorter or longer")
     return out
+
+
+def on_them(plan):
+    """{beat: {who: what has happened to them}}: the dust, the damage and the tiredness on everyone in sight. It stays from the beat that says it on, until
+    another one says something else, or "none"."""
+    cast, now, out = {c["id"] for c in plan["cast"]}, {}, {}
+    for beat in plan["beats"]:
+        now.update({who: how for who, how in beat.get("state", {}).items() if who in cast})
+        out[beat["id"]] = {who: now[who] for who, there in beat["who"].items() if seen(there) and now.get(who, "none") != "none"}
+    return out
+
+
+def things(plan, beat):
+    """The state of the things in a beat, a door or the smoke, without what is on people (`on_them`)."""
+    cast = {c["id"] for c in plan["cast"]}
+    return {thing: how for thing, how in beat.get("state", {}).items() if thing not in cast}
+
+
+def through(plan, shot, sight=None):
+    """{who: what a shot has to show on them, from its start to its end}, for everyone something has happened to, or for those in `sight` alone:
+    {"hero": "nothing yet, then dust on his back"}."""
+    now, by_id, said = on_them(plan), {b["id"]: b for b in plan["beats"]}, {}
+    for bid in shot.get("beats", []):
+        for who, there in by_id[bid]["who"].items():
+            if seen(there) and (sight is None or who in sight):
+                how = now[bid].get(who) or ("nothing any more" if any(one != "nothing yet" for one in said.get(who, [])) else "nothing yet")
+                if said.setdefault(who, [how])[-1] != how:
+                    said[who].append(how)
+    return {who: ", then ".join(hows) for who, hows in said.items() if hows != ["nothing yet"]}
 
 
 def ahead(plan):

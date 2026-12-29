@@ -19,9 +19,10 @@ Nobody writes it by hand, so that no picture is ever made from words alone. It h
 With --rough, the rough frame of a picture stands in for its still until that is picked, for one request or for all of them.
 
 The words come from the beat: what happens (or what the shot "shows" of it, if that is less), the light, the state of things,
-what each one holds, the face they make if it is in the picture, and who has just gone out of sight; and from the map: where the
-sun stands for this camera, and what it does to everyone. If the picture before is in another light, the words say so, or the painter
-would take its light from there. If the edit turns the light of a shot (tools/grade.py), its end is asked for in the light it starts in,
+what each one holds, the dust, damage and tiredness that are on them by then (a beat's "state": tools/beats.py), the face they make
+if it is in the picture, and who has just gone out of sight; and from the map: where the sun stands for this camera, and what it does
+to everyone. If the picture before is in another light, the words say so, or the painter would take its light from there. If the edit
+turns the light of a shot (tools/grade.py), its end is asked for in the light it starts in,
 and the shot after it takes after that end with the look on it. Beams, glows, flashes and impacts are drawn by the edit too (tools/light.py):
 the rough frame comes without them, the words are what the beat has "filmed", and a request that names such light is refused. What isn't there
 isn't named, since a model draws whatever is named: a door counts as there when this camera sees it on the map.
@@ -55,6 +56,13 @@ KEEP = ("Keep this frame exactly as it is: the same camera and the same framing,
 CHANGE = ("What has to change is how they are painted: the cut-outs are rough, lit flat and evenly, and look pasted on. Paint everyone anew, sharp "
           "and whole, as a part of this place, in its air and in its light")
 DARK = ", and feet as dark as the ground they stand on"  # with a line of light under them they float
+
+
+def on_them(plan, lay, beat, sight, unseen=()):
+    """{who: what has to be seen on them in a beat}, in the words of a request: the dust, damage and tiredness on everyone in `sight` who isn't just a
+    dark shape there. Whatever names somebody who isn't in the picture is left out."""
+    return {who: renamed(how, lay) for who, how in beats.on_them(plan)[beat["id"]].items()
+            if who in sight and not sight[who]["dark"] and not any(names(lay, other, how) for other in unseen)}
 
 
 def name_of(frame):
@@ -171,13 +179,14 @@ def request(show, ep, name, rough=False):
     veiled = {w: cast[w]["disguise"][poses[w]] for w in order if poses[w] in cast[w].get("disguise", {})}
     order = [w for w in order if w not in veiled]
     unseen = [w for w in lay["people"] if w not in order]
-    said = []
+    said, marked = [], on_them(plan, lay, beat, shown, unseen)
     for who in order:
         now, face = beat["who"][who], cast[who].get("expressions", {}).get(beat["who"][who].get("face"))
         if not shown[who]["dark"]:
             attach(show / (shown[who]["sheet"] or cast[who]["sheet"]), f"the sheet of {called(lay, who)}")
         words, dark = [f"the {prop} {where}" for prop, where in now.get("props", {}).items()], DARK if feet.get(who) else ""
         words += [worn for part, worn in cast[who].get("wears", {}).items() if part != "feet" or who in feet]
+        words += [marked[who]] if who in marked else []
         if shown[who]["dark"] and not shown[who]["dim"]:
             words = ["only a dark shape against the light, with a bright edge" + dark]
         elif shown[who]["back"]:
@@ -204,7 +213,7 @@ def request(show, ep, name, rough=False):
                                "never its framing")
     # to name a thing is to ask for it: so nothing of what isn't there or in view, and of the hidden only those whom the picture before shows
     hidden = [f"{called(lay, who)} ({now['hidden']})" for who, now in beat["who"].items() if "hidden" in now and who in earlier]
-    state = ", ".join(f"{thing} {how}" for thing, how in beat.get("state", {}).items()
+    state = ", ".join(f"{thing} {how}" for thing, how in beats.things(plan, beat).items()
                       if how != "none" and view.shows_thing(camera, place, thing)
                       and not veiled and not any(names(lay, w, f"{thing} {how}") or thing in cast[w].get("parts", []) for w in unseen if w in cast))
     light, moment = view.lit_by(place, lit, frame["camera"]), beats.says(shot, frame["which"], beat, filmed=True)

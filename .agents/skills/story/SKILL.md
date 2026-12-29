@@ -23,12 +23,14 @@ in the show's repo under `episodes/NN-slug/`.
    of `tools/episode.py`), so that the check finds any shot the threat is missing from.
 3. **Write the beats down** (`beats` in the plan; the header of `tools/beats.py` says how). A beat is a moment a picture must
    show. For each one: where everyone is, which way they face, their pose and the face they make, what they hold and where, who
-   is out of sight and where they went, who touches whom, the light, and the state of things (a door, dust, damage). Then say
-   for each shot which beat it starts and ends on. Write every beat's sentence so that it stands on its own, with names: it goes
-   into the requests, and a model doesn't know who "he" is. Where a close view has only a part of the beat in it, the shot says what
-   that picture shows (`shows`). A shot starts on the beat the last one ended on, unless something covers
-   the change. Read the beats alone, in order: the whole story has to be there. Say too what everyone does from one beat to the next
-   (`does`), and what a camera that moves answers (`reacts_to`): the rough cut shows it, and the takes are asked for it.
+   is out of sight and where they went, who touches whom, the light, and the state of things (a door, smoke in the air). **What has
+   happened to somebody goes there too, under their own id:** `"state": {"hero": "dust on his back, breathing hard"}`. It stays on
+   them, through every cut, until a beat says something else, or "none". Then say for each shot which beat it starts and ends on.
+   Write every beat's sentence so that it stands on its own, with names: it goes into the requests, and a model doesn't know who "he"
+   is. Where a close view has only a part of the beat in it, the shot says what that picture shows (`shows`). A shot starts on the
+   beat the last one ended on, unless something covers the change. Read the beats alone, in order: the whole story has to be there.
+   Say too what everyone does from one beat to the next (`does`), and what a camera that moves answers (`reacts_to`): the rough cut
+   shows it, and the takes are asked for it.
 4. **Say what we hear in every beat** (`hear`; the header of `tools/hear.py`): its line, if it has one, what the music does, and one to
    three key sounds, such as "a long hiss" or "the jaws slam shut". A beat where nothing at all is heard says why (`silence`). Then
    `python3 tools/hear.py PATH/episode.json` tells all of it in order, with its times. Read that with your eyes off the pictures: the
@@ -62,7 +64,8 @@ in the show's repo under `episodes/NN-slug/`.
   and reacts when it is hit. A boss that only stands and fires reads as a machine.
 - **A fight goes to and fro, like a real one.** Each side has the upper hand twice at least, and the beats say from when on (`ahead`): the
   check counts. Give it half of the film or more. They size each other up, fake and miss; they grab, shove, fall, and need a moment to get up;
-  someone heavy can't stop at once; nobody is caught by the same trick twice; they tire and breathe hard, and the dust stays on them (`state`).
+  someone heavy can't stop at once; nobody is caught by the same trick twice; they tire and breathe hard, and the dust stays on them. Write all
+  that down in the beat it happens in (`state`, under their id). Said only in the beat's sentence, it is gone after the next cut.
   Look up how the real animal attacks and what it does just before, and let the opponent fight like that. The end comes from a slip or an
   opening. A fight that goes one way says why (`one_way`, beside its `threat`).
 - **A fight is cut fast, and filmed in exchanges.** An exchange runs from one blow to the next, and whoever takes the blow reacts in

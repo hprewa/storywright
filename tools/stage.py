@@ -138,7 +138,9 @@ def content(show, ep, stage, left=(), unpainted=None):
     own = [beats.poster(plan)] if beats.poster(plan) else []
     every = beats.stills(plan, middle=True) if left else []
     moments = {f["beat"] for f in every if name_in(f) in left}
-    shown = [{k: v for k, v in b.items() if k != "hear"} for b in plan.get("beats", [])]  # what is heard is judged by ear, in the sound stage
+    # what is heard is judged by ear, in the sound stage; and what is on people in the pictures that show it: neither moves anybody
+    shown = [{**{k: v for k, v in b.items() if k not in ("hear", "state")}, **({"state": things} if things else {})}
+             for b in plan.get("beats", []) for things in [beats.things(plan, b)]]
     if stage == "beats" and left:
         return [[b for b in shown if b["id"] not in moments], [[s["id"], s.get("beats"), s.get("gap")] for s in shots + own],
                 [[name_in(f), beats.shot_of(plan, f["shot"]).get("shows", {}).get(f["which"])] for f in every if f["beat"] not in moments]]

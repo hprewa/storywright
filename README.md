@@ -39,6 +39,8 @@ python3 tools/board.py roughcut SHOW_DIR EPISODE_DIR OUT.mp4 OUT.html  # that fi
 python3 tools/keyframes.py SHOW_DIR EPISODE_DIR                     # the stills it needs, and what to send for each
 python3 tools/animatic.py SHOW_DIR EPISODE_DIR en OUT.mp4           # the stills, timed, with temporary sound
 python3 tools/takes.py check SHOW_DIR EPISODE_DIR s01               # a shot's takes, the one with the fewest faults first
+python3 tools/scale.py takes SHOW_DIR EPISODE_DIR                   # how big everyone is in every piece of the picked takes
+python3 tools/board.py motion SHOW_DIR EPISODE_DIR FILM.mp4 OUT.html  # the picked takes beside their stills, to approve
 python3 tools/grade.py PICTURE LOOK.cube OUT.jpg                    # try a look: another light, put on in the edit
 python3 tools/light.py SHOW_DIR EPISODE_DIR s01                     # the plan's beams, glows, flashes and impacts, over the picked take
 python3 tools/effects.py TAKE.mp4 EFFECTS.json OUT.mp4              # the same for any film, from a list of your own

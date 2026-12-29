@@ -24,8 +24,9 @@ approved end still; a shot whose ending doesn't matter says why in "no_end". The
 motion rules (skills/shots). What happens on the way goes between them: the beats in the middle of a long shot, then its own
 "video_prompt". The moves of the approved rough cut go in too: what each one does, what the camera reacts to, and when (tools/beats.py:
 "does", "reacts_to", "beat_times", "camera_times"). A camera that moves is told so from the shot's two cameras, or in the words of
-"camera_move". The clip runs a second longer than the shot at each end, because the last second, in which a take slows down, is never
-used. At a "continuous" join (tools/beats.py) there is no such second: one clip ends on the picture that the next one starts from.
+"camera_move". What has happened to somebody, such as dust or a torn sleeve (a beat's "state": tools/beats.py), is told to stay on them, for a take
+adds none by itself and lets it wear off on the way. The clip runs a second longer than the shot at each end, because the last second, in which a
+take slows down, is never used. At a "continuous" join (tools/beats.py) there is no such second: one clip ends on the picture that the next one starts from.
 If the clip before it is better cut short, the picture it is cut at goes under picks, joins ({"s03": "episodes/01-name/joins/s03.png"}):
 the next clip then starts from that one instead of the still. Light is drawn over the picked take afterwards, for nothing (tools/light.py):
 the clip is told what the beats have "filmed", and one whose words ask for a beam or for sparks isn't made.
@@ -123,11 +124,25 @@ def ready(show, ep, sid, prices):
     return prod, plan, shot, images.load_takes(ep)
 
 
+def stays(show, lay, plan, shot, unnamed=()):
+    """What has happened to everyone in a staged shot, as a video model is told of it: what is on them all the way through, and what is there by the end."""
+    import keyframes
+    frames, by_id, on = [f for f in beats.frames(plan, filmed=True) if f["shot"] == shot["id"]], {b["id"]: b for b in plan["beats"]}, beats.on_them(plan)
+    ends = [by_id[b] for b in beats.ends(shot)]
+    first, last = (keyframes.on_them(plan, lay, beat, keyframes.in_sight(show, lay, plan, f), unnamed) for beat, f in zip(ends, (frames[0], frames[-1])))
+    kept = {who for who in first if on[ends[1]["id"]].get(who) == on[ends[0]["id"]][who] or not beats.seen(ends[1]["who"].get(who, {}))}
+    said = [[f"{keyframes.called(lay, who)}: {how}" for who, how in some.items()] for some in (
+        {who: how for who, how in first.items() if who in kept},  # and not whoever has been washed clean by the end
+        {who: how for who, how in last.items() if first.get(who) != how})]
+    return " ".join(words + "; ".join(some) + "." for words, some in zip((
+        "What has happened to them shows on them all the way through, and doesn't wear off: ", "By the end this shows too, and stays: "), said) if some)
+
+
 def fix(show, ep, sid, change, go=False, prices=None, transport=send, final=False):
     """Change one thing in a shot's take and keep the rest, at the take's resolution or at the final one. Returns the lines to print."""
     show, ep = Path(show), Path(ep)
     prices = prices or images.read(budget.PRICES)
-    prod, plan, _, takes = ready(show, ep, sid, prices)
+    prod, plan, shot, takes = ready(show, ep, sid, prices)
     made = [c for c in takes["calls"] if c["step"] == "shots" and c["id"] == sid and c.get("status") == "ok"]
     pick = takes.get("picks", {}).get("shots", {}).get(sid)
     source = next((c for c in reversed(made) if c["file"] == (pick or c["file"])), None)
@@ -136,7 +151,8 @@ def fix(show, ep, sid, change, go=False, prices=None, transport=send, final=Fals
     resolution, seconds = prod["resolution"]["final"] if final else source["resolution"], source["seconds"]
     cost = round(seconds * prices["video"]["per_second"][resolution], 4)
     model, limit = prices["video"]["model"].split()[0], budget.limit(prod, show, ep)
-    prompt = f"{change.strip()} Keep everything else the same."
+    kept = stays(show, called_in(show, layout.load(ep))[0], plan, shot) if shot.get("beats") else ""
+    prompt = f"{change.strip()} Keep everything else the same. {kept}".strip()
     images.afford(takes, cost, limit)
     lines = [f"shots {sid}: {model}, {seconds} s at {resolution}, ${cost:.3f}; "
              f"${images.spent(takes):.2f} of ${limit:.2f} spent so far", f"take: {source['file']}",
@@ -150,15 +166,20 @@ def fix(show, ep, sid, change, go=False, prices=None, transport=send, final=Fals
                                      change=change.strip(), **{"from": source["file"]})]
 
 
+def called_in(show, lay):
+    """(the layout, the cast by id), with what a video model hears instead of a name that makes it draw somebody else ("called" in cast.json, or in the
+    layout)."""
+    cast = images.cast_of(show)
+    return {**lay, "people": {who: {**man, **({"called": cast[who]["called"]} if cast.get(who, {}).get("called") else {})}
+                              for who, man in lay["people"].items()}}, cast
+
+
 def between(show, ep, plan, shot, takes):
     """(start still, end still, words) of a staged shot. Refused if one is missing: nothing is made from words alone."""
     import keyframes  # here, because only a staged episode has a layout
-    lay, cast = layout.load(ep), images.cast_of(show)
+    lay, cast = called_in(show, layout.load(ep))
     if beats.stray(plan, shot["id"]):
         raise Refused("; ".join(beats.stray(plan, shot["id"])))
-    # what a video model hears instead of a name that makes it draw somebody else ("called" in cast.json, or in the layout)
-    lay = {**lay, "people": {who: {**man, **({"called": cast[who]["called"]} if cast.get(who, {}).get("called") else {})}
-                             for who, man in lay["people"].items()}}
     frames = [f for f in beats.frames(plan, filmed=True) if f["shot"] == shot["id"]]
     stills = [images.keyframe(takes, f) for f in frames]
     missing = [keyframes.name_of(f) for f, still in zip(frames, stills) if not still]
@@ -212,6 +233,7 @@ def between(show, ep, plan, shot, takes):
         keyframes.renamed(happens, lay),
         f"What each one does: {'; '.join(keyframes.renamed(line, lay) for line in acts)}." if acts else "",
         f"The faces change only as in the two pictures: {'; '.join(turns)}." if turns else "Every face keeps the expression it has.",
+        stays(show, lay, plan, shot, unnamed),
         "They are already moving in the first moment. " + (
             "Nobody stops, poses or waits before the end." if len(stills) == 1 else
             "The action is over about a second before the end, and in that last second everything goes on moving, as in the last picture: "
