@@ -10,10 +10,13 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
+import beats  # noqa: E402
 import cards  # noqa: E402
 import cuts  # noqa: E402
+import episode  # noqa: E402
 import fingerprints  # noqa: E402
 import images  # noqa: E402
+import layout  # noqa: E402
 import scale  # noqa: E402
 import shots  # noqa: E402
 import stage  # noqa: E402
@@ -176,6 +179,19 @@ class Stages(unittest.TestCase):
         self.approve("beats", "layout", "roughcut")
         self.change("episode", lambda plan: plan["shots"][0].update(shows={"start": "The hero hears a giant's step."}))
         self.refuses("the beats changed after it was approved on 2026-01-05", stage.need, self.show, self.ep, "keyframes")
+
+    def test_what_is_on_people_can_still_be_written_when_the_beats_are_approved(self):
+        """Dust that nobody had written down was missing from fifty stills. It moves nobody; but a door that opens is another picture."""
+        self.approve("beats", "layout", "roughcut")
+        drawn = [layout.drawn_from(self.show, layout.load(self.ep), episode.load(self.ep / "episode.json"), f) for f in beats.frames(staged.PLAN)]
+        self.change("episode", lambda plan: [plan["beats"][1]["state"].update(hero="dust on his back"), plan["beats"][2].pop("state")])
+        self.refuses("the beats changed", stage.need, self.show, self.ep, "keyframes")
+        self.change("episode", lambda plan: plan["beats"][2].update(state={"door": "shut", "hero": "dust on his back and in his hair"}))
+        stage.need(self.show, self.ep, "keyframes")
+        plan = episode.load(self.ep / "episode.json")
+        self.assertEqual([layout.drawn_from(self.show, layout.load(self.ep), plan, f) for f in beats.frames(plan)], drawn)
+        self.change("episode", lambda plan: plan["beats"][2]["state"].update(door="open"))
+        self.refuses("the beats changed", stage.need, self.show, self.ep, "keyframes")
 
     def test_a_question_to_the_person_is_no_part_of_what_they_approve(self):
         self.approve("beats", "layout", "roughcut")

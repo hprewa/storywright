@@ -422,7 +422,7 @@ class Takes(Case):
                                                for c in staged.CAST]})
         code, said = self.run_tool(takes, "check", self.show, self.ep, "s02", file)
         self.assertEqual(code, 0, said)
-        self.assertIn("by eye: s02: its piece 2 is on 'giant', who has no colour of their own to be measured by: is their head in it?", said)
+        self.assertIn("by eye: s02: its piece 2 is on the giant, who has no colour of their own to be measured by: is their head in it?", said)
 
     def test_a_take_is_asked_for_as_long_as_what_happens_in_it(self):
         self.shot.update(camera=["main", "close"], reacts_to="the hand", camera_times=[0.2, 1.7])

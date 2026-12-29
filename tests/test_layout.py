@@ -1207,6 +1207,33 @@ class Pages(Case):
         self.assertIn("The automatic checks pass", page)
         self.assertNotIn("Judge these by eye", page)
 
+    def test_the_keyframe_board_lists_what_should_show_on_them(self):
+        """Dust was in the story and in no picture, and nobody who looked at the board could know that it was missing."""
+        staged.picked(self.show, self.ep)
+        page = board.keyframe_board(self.show, self.ep)
+        self.assertNotIn("Should show", page)
+        self.assertIn("The plan puts no dust, damage or tiredness on anybody.", page)  # and there is a fight in it
+        self.plan["beats"][1]["state"]["hero"] = "dust on his back"
+        self.plan["beats"][3]["state"].update(hero="dust on his back & a torn skirt", giant="out of breath")
+        self.plan["shots"][2]["dark"] = ["giant"]
+        staged.write(self.ep, episode=self.plan)
+        layout.draw(self.show, self.ep)
+        staged.picked(self.show, self.ep, plan=self.plan)
+        page = board.keyframe_board(self.show, self.ep)
+        self.assertNotIn("The plan puts no dust", page)
+        self.assertIn("<b>The hero</b>: dust on his back, from the end of s01 on; dust on his back &amp; a torn skirt, from the end of s03 on.", page)
+        said = re.findall(r"<b>(Start|End)</b> .*?</figcaption>", page), re.findall(r"<b>Should show</b> (.*?)</figcaption>", page)
+        self.assertEqual(len(said[0]), 6)
+        self.assertEqual(said[1], ["The hero: dust on his back."] * 4 + ["The hero: dust on his back &amp; a torn skirt."])  # and no dark shape shows any
+        self.assertNotIn("Should show", self.pack())  # a rough frame is a cut-out: it can't
+
+    def test_the_continuity_sheet_says_what_is_on_them_with_the_rest_of_them(self):
+        self.plan["beats"][1]["state"]["hero"] = "dust on his back"
+        sheet = board.continuity(self.lay, self.plan)[1:]
+        self.assertEqual(["dust on his back" in beat for beat in sheet], [False, True, True, True])
+        self.assertIn("stick in his belt; on them: dust on his back</dd>", sheet[1])
+        self.assertIn("<dt>Also</dt><dd>door open</dd>", sheet[1])
+
     def test_a_picture_that_waits_for_its_approval_stands_there_in_rough(self):
         """One picture of the layout isn't approved yet. The others can be painted without it, and looked at in order."""
         for s in ("beats", "layout"):

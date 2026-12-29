@@ -144,7 +144,7 @@ def drawn_from(show, lay, plan, frame):
                           None if pose.get("waits") else stage.sum_of(Path(show) / pose["file"]), view.spot(place, now["at"]),
                           {k: v for k, v in now.items() if k not in ("face", "props", "why")}]
     return summed([there, {k: place.get(k) for k in ("things", "sun", "colours")}, {k: v for k, v in eye.items() if k not in ("from", "has")},
-                   eye["picture"] and stage.sum_of(Path(show) / eye["picture"]), beat.get("state"), effects,
+                   eye["picture"] and stage.sum_of(Path(show) / eye["picture"]), beats.things(plan, beat) or None, effects,
                    place["spots"] if effects else None, frame["dark"]])
 
 

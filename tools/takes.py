@@ -21,6 +21,9 @@
 
 The plan can say that something is meant: a shot's "holds" (it ends still), "soft" (someone is lost in dust or in a
 blur), "lit" (a light changes their colours): each says why, and that check lets the shot be.
+
+No check can see dust, damage or tiredness, and they are what a take and a still leave out most easily. So what the beats put on
+somebody (their "state", tools/beats.py) is listed with every check, "by eye", for each picture and each shot that has to show it.
 """
 
 import colorsys
@@ -337,6 +340,29 @@ def there(show, lay, plan, frame):
     return {f["who"] for f in view.figures(show, lay, plan, frame) if view.seen(show, f) > 0}
 
 
+def should_show(show, lay, plan, sid, which=None):
+    """{who: what has to be seen on them} in a shot, from its start to its end, or in one of its pictures: the dust, damage and tiredness that the
+    beats have put on them by then. Whoever is only a dark shape there shows none."""
+    frames = [f for f in beats.stills(plan, middle=True) if f["shot"] == sid and which in (None, f["which"])]
+    bright = {f["who"] for frame in frames for f in view.figures(show, lay, plan, frame) if view.seen(show, f) > 0 and not f["dark"]}
+    if not which:
+        return beats.through(plan, beats.shot_of(plan, sid), bright)
+    return {who: how for who, how in beats.on_them(plan)[frames[0]["beat"]].items() if who in bright}
+
+
+def to_show(show, lay, plan, sid, which=None):
+    """The same, as lines of text."""
+    return [f"{sid}{f' {which}' if which else ''}: should show on {lay['people'][who]['name']}: {how}"
+            for who, how in should_show(show, lay, plan, sid, which).items()]
+
+
+def eyes(show, ep):
+    """What the checks of the picked takes can't measure, as lines of text."""
+    lay, plan, cast = layout.opened(show, ep)
+    return [line for shot in plan["shots"] if shot.get("beats") for line in (
+        *scale.nobody(plan, cast, shot["id"]), *scale.untold(lay, plan, cast, shot["id"]), *unmeasured(lay, plan, cast, shot))]
+
+
 def checked(show, ep, sid, file):
     """{check: [what is wrong]} for one take of a staged shot."""
     show = Path(show)
@@ -429,10 +455,10 @@ def colours_of_stills(show, ep):
         return [line for lines in pool.map(in_still, *zip(*jobs)) for line in lines] if jobs else []
 
 
-def unmeasured(plan, cast, shot):
+def unmeasured(lay, plan, cast, shot):
     """The closer pieces that `aim` can't look at, as lines of text."""
     known = scale.keys(cast, set(shot.get("cast", [])))
-    return [f"{shot['id']}: its piece {n} is on '{p['on']}', who has no colour of their own to be measured by: is their head in it?"
+    return [f"{shot['id']}: its piece {n} is on {lay['people'][p['on']]['name']}, who has no colour of their own to be measured by: is their head in it?"
             for n, p in enumerate(beats.pieces(shot), 1) if "on" in p and p["on"] not in known]
 
 
@@ -454,18 +480,22 @@ def main(argv):
             for file, lines in found:
                 print(f"{file}: " + ("ok" if not lines else f"{len(lines)} to look at"))
                 print("".join(f"  {line}\n" for line in lines), end="")
-            _, plan, cast = layout.opened(argv[2], argv[3])
-            unsure = scale.by_eye(argv[2], argv[3], argv[4]) + unmeasured(plan, cast, beats.shot_of(plan, argv[4]))
+            lay, plan, cast = layout.opened(argv[2], argv[3])
+            unsure = scale.by_eye(argv[2], argv[3], argv[4]) + unmeasured(lay, plan, cast, beats.shot_of(plan, argv[4]))
+            unsure += to_show(argv[2], lay, plan, argv[4])
             print("".join(f"by eye: {line}\n" for line in unsure), end="")
             return 1 if found[0][1] else 0
         if len(argv) == 4 and argv[1] == "picked":
             found = fingerprints.logged(argv[3], "motion", picked(argv[2], argv[3]))
             lines = [f"{name}: {line}" for name, some in found.items() for line in some]
-            lay, plan, cast = layout.opened(argv[2], argv[3])
-            print("".join(f"by eye: {line}\n" for s in plan["shots"] if s.get("beats") for line in
-                          scale.nobody(plan, cast, s["id"]) + scale.untold(lay, plan, cast, s["id"]) + unmeasured(plan, cast, s)), end="")
+            lay, plan, _ = layout.opened(argv[2], argv[3])
+            unsure = eyes(argv[2], argv[3]) + [line for s in plan["shots"] if s.get("beats") for line in to_show(argv[2], lay, plan, s["id"])]
+            print("".join(f"by eye: {line}\n" for line in unsure), end="")
         elif len(argv) == 4 and argv[1] == "stills":
             lines = fingerprints.logged(argv[3], "keyframes", {"colour": colours_of_stills(argv[2], argv[3])})["colour"]
+            lay, plan, _ = layout.opened(argv[2], argv[3])
+            print("".join(f"by eye: {line}\n" for f in beats.stills(plan) if not f["same"] for line in
+                          to_show(argv[2], lay, plan, f["shot"], f["which"])), end="")
         else:
             print("usage: takes.py check SHOW_DIR EPISODE_DIR SHOT_ID [FILE ...]\n       takes.py picked|stills SHOW_DIR EPISODE_DIR")
             return 2
