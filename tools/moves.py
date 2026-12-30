@@ -96,7 +96,8 @@ class Way:
         self.lay, self.plan, self.shot, self.secs = lay, plan, shot, beats.action(shot)
         self.pieces, self.parts = beats.pieces(shot), {}
         self.beats, self.times = [by_id[b] for b in shot["beats"]], beats.times(shot)
-        self.turns = [max(0.5, 1 - QUICK / (b - a)) if beats.lights(beat, beats.STRIKES) else 0.5
+        # the moment at which each beat but the first takes over from the one before
+        self.turns = [max((a + b) / 2, b - QUICK if beats.lights(beat, beats.STRIKES) else a)
                       for a, b, beat in zip(self.times, self.times[1:], self.beats[1:])]
         self.places = [lay["places"][b["place"]] for b in self.beats]
         self.views = [view.camera(self.places[end], beats.camera(shot, end)) for end in (0, -1)]
@@ -116,8 +117,7 @@ class Way:
 
     def nearest(self, t):
         """Which of its beats the shot is nearest to at a moment. A blow is near only just before it lands."""
-        n, share = self.step(t)
-        return n + (share >= self.turns[n]) if self.turns else n
+        return bisect.bisect_right(self.turns, t)
 
     def drawing(self, t):
         """The drawings it uses in place of the beat's own at a moment ({person: pose}). A shot that holds one beat changes them half-way."""

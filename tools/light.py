@@ -13,7 +13,8 @@ The first run for a take writes a draft, EPISODE_DIR/light/s08_take3.json, and d
 light where the plan has it, a point for each quarter of a second. Nobody in a take is quite where they were drawn, so look at the sheet and put
 the points right: "giant.mouth" is one way under "points", and every light that comes from there goes along. Then run it again. The file stays as it
 is until --new asks for another draft. tools/effects.py says what may stand in it, and draws it. A light burns from half-way between the beat
-before and its first beat to half-way to the first one without it, as in the rough cut: move its "from" to the moment when the mouth is open.
+before and its first beat to half-way to the first one without it, or from and to just before that beat if a blow lands in it, as in the rough
+cut: move its "from" to the moment when the mouth is open.
 
 The edit takes the lit film in the place of the take, and stops if the plan has light that isn't drawn, or if a film was drawn before its take or
 its light changed. Stills are lit in the same way for the boards and the animatic, from the plan alone.
@@ -80,7 +81,7 @@ def style(effect):
 
 def burning(way):
     """[[a beam or a glow of a shot, when it comes, when it goes]], in moments of what happens in it, as the rough cut has it (moves.Way.effects)."""
-    out, edges = [], [0, *((a + b) / 2 for a, b in zip(way.times, way.times[1:])), way.secs]
+    out, edges = [], [0, *way.turns, way.secs]
     for n, beat in enumerate(way.beats):
         for e in beats.lights(beat, beats.SHINES):
             goes_on = next((run for run in out if (run[0]["what"], run[0]["shape"], run[2]) == (e["what"], e["shape"], edges[n])), None)

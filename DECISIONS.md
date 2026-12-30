@@ -436,3 +436,7 @@ Append-only, newest at the bottom.
   from the film alone, at full speed, and there a boy who grows for a second and a coat that is clean again go by unseen.
 - 2026-12-29: That page shows what the checks found as a number at each shot, to be opened. Why: a phone would have shown a hundred lines before the
   first picture.
+- 2026-12-30: The moment at which one beat takes over from the one before is worked out in one place (`moves.Way.turns`), and the light goes by it.
+  Why: it was worked out twice, with two roundings. In a real fight a beam began at 0.65 seconds by the one and a hair later by the other, and
+  the light tool stopped with an error, which would have kept the gate of the edit shut. The light in the beat of a blow stopped it as well: the
+  rough cut has that beat only from just before the blow, and the light was looked for from half-way on.

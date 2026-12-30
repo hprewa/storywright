@@ -49,7 +49,8 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
 - [ ] S.6b Light that is drawn in code over a take: beams, glows, flashes and impact frames (`tools/effects.py`). Tried on one shot of a finished
       fight, and Harsh made it the rule (2026-12-28). In now: a beat says what is `filmed` without its light, the rough cut shows the light, stills and
       takes are asked for without it and refused if they aren't, `tools/light.py` drafts it for each picked take from the plan and draws it, and
-      the edit stops where some is missing. Built and tested, and tried on a take of that fight; no shot filmed without its light yet
+      the edit stops where some is missing. Built and tested, and tried on a take of that fight; no shot filmed without its light yet.
+      Mended (2026-12-30): it stopped with an error at a light that begins exactly half-way between two beats, or in the beat of a blow
 - [ ] S.6c Sizes and state in the takes, from Harsh's review of the first staged fight that was filmed (2026-12-29): `tools/scale.py takes` measures every
       piece of every take and flags two who touch and drift apart in size, what has happened to somebody (dust, damage, tiredness) stands in the
       beats and goes into the requests, and the still board and the new page of the takes (`tools/board.py motion`) list it beside every
