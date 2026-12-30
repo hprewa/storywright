@@ -278,17 +278,13 @@ def journeys(lay, plan, name):
 
 def faces(show, lay, plan, cast):
     """Every face the beats ask for, once each, with the beats that use it."""
-    used = {}
-    for beat in plan["beats"]:
-        for who, now in beat["who"].items():
-            if "hidden" not in now and now["face"] != beats.FACELESS:
-                used.setdefault((who, now["face"]), []).append(beat["id"].lstrip("b"))
     out = []
-    for (who, face), where in sorted(used.items(), key=lambda u: list(lay["people"]).index(u[0][0])):
+    for (who, face), where in sorted(beats.faces(plan).items(), key=lambda u: list(lay["people"]).index(u[0][0])):
         sheet = cast.get(who, {}).get("expressions", {}).get(face)
         shown = picture(Path(show) / sheet, 360, face) if sheet and (Path(show) / sheet).is_file() else "<p>not made yet</p>"
         out.append(f'<figure>{shown}<figcaption><b>{escape(first_up(face))}</b> {escape(first_up(lay["people"][who]["name"]))}'
-                   f'<br><span class="soft">beat{"s" if len(where) > 1 else ""} {", ".join(where)}</span></figcaption></figure>')
+                   f'<br><span class="soft">beat{"s" if len(where) > 1 else ""} {", ".join(bid.lstrip("b") for bid in where)}</span>'
+                   '</figcaption></figure>')
     return out
 
 
@@ -433,7 +429,7 @@ def player(path, moments):
 def unpainted(show, ep, plan, cast):
     """What is still drawn in plain shapes, or not at all, in words, one line for each kind. Of more than a few it only says how many."""
     lay = images.read(ep / "layout.json")
-    waits = standins.waiting(show, lay, cast)
+    waits = standins.waiting(show, lay, plan, cast)
     names, where = {who: man["name"] for who, man in lay["people"].items()}, {b["id"]: b["place"] for b in plan["beats"]}
     used = {(where[f["beat"]], view.camera(lay["places"][where[f["beat"]]], f["camera"])["from"]) for f in beats.frames(plan, middle=True)}
 

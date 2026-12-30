@@ -40,6 +40,9 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
 - [x] S.3g What the first episode with a long fight needed for its layout and rough cut: palms, names for spots given in numbers, poses that change just
       before a blow and not half-way, things in the cast that have no face, captions that hide nobody, and pages that can still be read: a map for
       every few shots, both heroes in the table of the fight, one list of questions. Built and tested; merged by Harsh (2026-12-28)
+- [ ] S.3h Episodes that share their characters and are made at the same time: the approval of a layout holds only the faces that its own beats show,
+      and an episode can have a `cast.json` of its own for what is so in it alone (a face of the same name, the colour that finds somebody in
+      its places). Built and tested, and tried on a copy of a show in which two such episodes were joined (2026-12-30); waiting for Harsh
 - [ ] S.4 The keyframes: skill, `tools/keyframes.py`, the board. Built and tested. A real episode's stills are made (2026-12-26),
       each as an edit of its rough frame, but for three that wait for the approval of one picture. What that needed is in too: requests
       that say what stays before what changes, and a size check that looks at outlines where the light changes the colours

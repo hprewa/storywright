@@ -3,7 +3,7 @@
     python3 tools/scale.py stills SHOW_DIR EPISODE_DIR                 # the picked keyframes
     python3 tools/scale.py take SHOW_DIR EPISODE_DIR SHOT_ID [FILE]    # a take, piece by piece: the picked one, or FILE
     python3 tools/scale.py takes SHOW_DIR EPISODE_DIR                  # every picked take, small or sharp
-    python3 tools/scale.py measure SHOW_DIR PICTURE                    # what it finds, to set a colour by
+    python3 tools/scale.py measure SHOW_DIR PICTURE [EPISODE_DIR]      # what it finds, to set a colour by
 
 A cast member's key colour, in cast.json, is one nobody and nothing else around them has: a skin, a coat, a hat.
 
@@ -741,8 +741,8 @@ def run_through(show, ep, sid=None, file=None):
 
 def main(argv):
     try:
-        if len(argv) == 4 and argv[1] == "measure":
-            people = keys(images.cast_of(argv[2]), shared=True)
+        if len(argv) in (4, 5) and argv[1] == "measure":
+            people = keys(images.cast_of(argv[2], *argv[4:]), shared=True)
             for who, found in measured(argv[3], people, {})[0].items():
                 print(f"{who}: " + (", ".join(f"{k} {v:.3f}" for k, v in found.items()) if found else "not found"))
             return 0
@@ -757,7 +757,7 @@ def main(argv):
                 return 0
         else:
             print("usage: scale.py stills SHOW_DIR EPISODE_DIR\n       scale.py take SHOW_DIR EPISODE_DIR SHOT_ID [FILE]\n"
-                  "       scale.py takes SHOW_DIR EPISODE_DIR\n       scale.py measure SHOW_DIR PICTURE")
+                  "       scale.py takes SHOW_DIR EPISODE_DIR\n       scale.py measure SHOW_DIR PICTURE [EPISODE_DIR]")
             return 2
     except (Refused, OSError, ValueError, KeyError) as e:
         print(f"refused: {e}")

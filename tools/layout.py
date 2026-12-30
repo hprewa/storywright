@@ -476,7 +476,7 @@ def opened(show, ep):
     found = episode.problems(plan)
     if found or "beats" not in plan:
         raise Refused("; ".join(found) or "the plan has no beats yet (tools/beats.py says how to write them)")
-    return load(ep), plan, images.cast_of(show)
+    return load(ep), plan, images.cast_of(show, ep)
 
 
 def picture(ep, frame):

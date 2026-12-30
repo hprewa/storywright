@@ -16,7 +16,8 @@ its path. production.json holds where each episode is, and every approval with i
 
 A stage is approved only when its automatic checks pass, and only with the person's words: never write any they didn't
 say. The seal is a short sum of what was approved, with the lines and voices of the first language only: the others follow
-once the episode is locked. If that changes afterwards the approval no longer holds, and images.py and shots.py refuse
+once the episode is locked. Of the faces in cast.json it holds those that the episode's own beats show: the characters are in
+other episodes too. If that changes afterwards the approval no longer holds, and images.py and shots.py refuse
 to make the next thing until it is given again. They also refuse anything that runs ahead of its gate: a still before the
 rough cut is approved, a take before the animatic is. An episode made before there were stages has no entry, and works
 as it did.
@@ -129,9 +130,9 @@ def spoken(plan, voices):
     return {sid: {first: text} for sid, text in lines.items() if text}, voices and {k: v for k, v in voices.items() if k == first}
 
 
-def content(show, ep, stage, left=(), unpainted=None):
+def content(show, ep, stage, left=(), unpainted=None, every_face=False):
     """What an approval of a stage is an approval of, but for what belongs to the pictures `left` open alone, and for what was still
-    `unpainted` then (standins.waiting)."""
+    `unpainted` then (standins.waiting). With `every_face` as layouts were sealed until 30 December 2026 (`holds`)."""
     show, ep = Path(show), Path(ep)
     plan, picks = episode.load(ep / "episode.json"), images.load_takes(ep).get("picks", {})
     shots = plan["shots"]
@@ -149,7 +150,11 @@ def content(show, ep, stage, left=(), unpainted=None):
                 [[s["id"], s.get("beats"), s.get("gap"), *([s["shows"]] if s.get("shows") else [])] for s in shots + own]]
     if stage == "layout":
         lay = {k: v for k, v in images.read(ep / "layout.json").items() if k not in ("ask", "answers")}
-        lay, faces = standins.without(lay, {who: c.get("expressions") for who, c in images.cast_of(show).items() if who in lay["people"]}, unpainted)
+        faces = {who: c.get("expressions") for who, c in images.cast_of(show, ep).items() if who in lay["people"]}
+        if not every_face:  # only those that its own beats show: the others are there for other episodes
+            shown = [who_face for who_face, where in beats.faces(plan).items() if set(where) - moments]
+            faces = {who: {face: (known or {}).get(face) for one, face in shown if one == who} for who, known in faces.items()}
+        lay, faces = standins.without(lay, faces, unpainted)
         if left:
             rest = [f for f in every if f["beat"] not in moments]
             return [kept(plan, lay, rest), faces, [[name_in(f), f["camera"], f["poses"], f["dark"]] for f in rest]]
@@ -174,15 +179,22 @@ def content(show, ep, stage, left=(), unpainted=None):
     return heard if stage == "sound" else [content(show, ep, "edit"), heard]
 
 
-def seal(show, ep, stage, left=(), unpainted=None):
-    text = json.dumps(content(show, ep, stage, left, unpainted), sort_keys=True, ensure_ascii=False)
+def seal(show, ep, stage, left=(), unpainted=None, every_face=False):
+    text = json.dumps(content(show, ep, stage, left, unpainted, every_face), sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+def holds(show, ep, stage, done):
+    """Is what was approved then still what is there? Until 30 December 2026 a layout was sealed with every face that its people had in the
+    cast, those for other episodes too. Such an approval holds as long as none has come since, and the next one that is given seals it like
+    the others (`ready`)."""
+    rules = (False, True) if stage == "layout" else (False,)
+    return done["seal"] in (seal(show, ep, stage, done.get("open", ()), done.get("unpainted"), rule) for rule in rules)
 
 
 def changed(show, ep, entry):
     """The approved stages whose work is no longer what was approved."""
-    return [s for s, done in ((s, entry["approved"].get(s)) for s in STAGES)
-            if done and seal(show, ep, s, done.get("open", ()), done.get("unpainted")) != done["seal"]]
+    return [s for s in STAGES if s in entry["approved"] and not holds(show, ep, s, entry["approved"][s])]
 
 
 def still_open(show, ep):
@@ -210,7 +222,7 @@ def painted(show, ep, waited):
     import layout  # here, because it needs this file
     lay, plan, cast = layout.opened(show, ep)
     found, left = layout.outdated(show, ep, lay, plan), still_open(show, ep)
-    if standins.waiting(show, images.read(Path(ep) / "layout.json"), cast) != waited:
+    if standins.waiting(show, images.read(Path(ep) / "layout.json"), plan, cast) != waited:
         found = layout.problems(show, lay, plan, cast) + found
     theirs = tuple(f"{f['shot']} {f['which']}:" for f in beats.stills(plan) if name_in(f) in left)
     found = [line for line in found if not line.startswith(theirs)]
@@ -278,7 +290,7 @@ def checks(show, ep, stage, file=None):
     if stage == "edit":
         return {**{k: found[k] for k in ("cuts", "settle")}, "light": light.problems(show, ep) if "beats" in plan else []}
     like = next((show / f for f in images.load_takes(ep).get("picks", {}).get("shots", {}).values()), None)
-    cut = assemble.cutting_list(show, plan, images.load_takes(ep), images.cast_of(show), episode.languages(plan)[0], True, ep)
+    cut = assemble.cutting_list(show, plan, images.load_takes(ep), images.cast_of(show, ep), episode.languages(plan)[0], True, ep)
     whole = {"file": assemble.faults(file, cut, like)}
     heard = {"contact": beats.silent(plan), "hear": hear.missing(plan)}
     return {"jump": found["jump"], **heard, **whole} if stage == "sound" else {**found, **heard, **whole}
@@ -298,7 +310,8 @@ def begin(show, ep):
 
 
 def ready(show, ep, entry, stages, said, file=None):
-    """Refused, unless there are the person's words, the checks of these stages pass, and what was approved before still holds."""
+    """Refused, unless there are the person's words, the checks of these stages pass, and what was approved before still holds. That is sealed again
+    then, as it would be today."""
     if not said.strip():
         raise Refused("an approval needs the person's own words")
     found = [line for s in stages for line in check(show, ep, s, file if s in WATCHED else None)]
@@ -307,6 +320,8 @@ def ready(show, ep, entry, stages, said, file=None):
     moved = changed(show, ep, entry)
     if moved:
         raise Refused(f"the {moved[0]} changed after it was approved: undo the change, or take it back first")
+    for s, done in entry["approved"].items():
+        done["seal"] = seal(show, ep, s, done.get("open", ()), done.get("unpainted"))
 
 
 def approve(show, ep, what, said, file=None, today=None, leave=()):
@@ -333,13 +348,14 @@ def approve(show, ep, what, said, file=None, today=None, leave=()):
     if leave and what not in PIECEMEAL:
         raise Refused(f"only the {', the '.join(PIECEMEAL[:-1])} and the {PIECEMEAL[-1]} can be approved with a picture left open: what comes after "
                       f"the {what} needs them all")
-    unknown = [n for n in leave if n not in {name_in(f) for f in beats.stills(episode.load(Path(ep) / "episode.json"))}]
+    plan = episode.load(Path(ep) / "episode.json")
+    unknown = [n for n in leave if n not in {name_in(f) for f in beats.stills(plan)}]
     if unknown:
         raise Refused(f"the plan has no picture '{unknown[0]}'")
     if what not in PIECEMEAL and still_open(show, ep):
         raise Refused(next(iter(still_open(show, ep).values())))
     ready(show, ep, entry, [what], said, file)
-    waits = standins.waiting(show, images.read(Path(ep) / "layout.json"), images.cast_of(show)) if what == "layout" else {}
+    waits = standins.waiting(show, images.read(Path(ep) / "layout.json"), plan, images.cast_of(show, ep)) if what == "layout" else {}
     entry["approved"][what] = {"on": today, "said": said.strip(), **({"open": list(leave)} if leave else {}),
                                **({"unpainted": waits} if waits else {}), "seal": seal(show, ep, what, leave, waits),
                                **({"file": Path(file).name, "sum": sum_of(file)} if what in WATCHED else {})}

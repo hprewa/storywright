@@ -78,15 +78,15 @@ def cards(plan, only=None):
     return "\n".join(head) + "\n" + "\n\n".join(body) + "\n".join(tail) + "\n"
 
 
-def sheet_cards(show, plan):
+def sheet_cards(show, ep, plan):
     """One card per sheet in the plan's cast that isn't in the show yet, in the plan's order."""
     show, cards_by_file, body = Path(show), {}, []
-    cast = images.cast_of(show)
+    cast = images.cast_of(show, ep)
     aspect = plan.get("settings", {}).get("aspect", "16:9")
     for c in plan["cast"]:
         if c["sheet"].startswith("none") or (show / c["sheet"]).is_file():
             continue
-        prompt, refs = images.sheet(show, c["id"])
+        prompt, refs = images.sheet(show, c["id"], ep)
         attach = []
         for ref in refs:
             name = ref.relative_to(show).as_posix()
@@ -202,7 +202,7 @@ def main(argv):
     try:
         if kind == "--sheets":
             stage.paid(*args[:2])
-        text = {"--sheets": lambda: sheet_cards(args[0], plan), "--moves": lambda: move_cards(plan),
+        text = {"--sheets": lambda: sheet_cards(*args[:2], plan), "--moves": lambda: move_cards(plan),
                 "--keyframes": lambda: keyframe_cards(*args[:2], plan), "--motion": lambda: motion_cards(*args[:2], plan),
                 None: lambda: cards(plan, only)}[kind]()
     except images.Refused as e:

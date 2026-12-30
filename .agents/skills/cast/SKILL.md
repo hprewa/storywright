@@ -42,6 +42,10 @@ A model asked for an expression in words invents one: a menacing monster told to
   in one picture came back as twins. Say what must stay: a threat that is shocked is still a threat. Cut each face out to a
   picture of its own, and name it under `expressions` in `cast.json`:
   `{"shocked": "cast/faces/giant_shocked.jpg"}`. Harsh approves them like any other sheet.
+- **What is so in one episode only** goes into a `cast.json` in that episode's folder, with the character's id and only what differs:
+  `{"cast": [{"id": "giant", "expressions": {"shocked": "cast/faces/giant_shocked_2.jpg"}, "unkeyed": null}]}`. It goes before the show's; `null`
+  takes something away. It is for two cases: another episode has a face of the same name on another sheet, or other things stand around
+  somebody there, so that another colour finds them (`tools/scale.py measure SHOW_DIR PICTURE EPISODE_DIR` tries it). All else belongs in the show's.
 - **Poses.** One picture for each pose the beats name, on a plain background, whole, in the view the camera has.
   `tools/layout.py cut` takes it off its sheet (skill `layout`). Two poses to a sheet came out well; eight didn't. Say where the
   camera stands and what they hold: a view from behind needs a drawing of its own.

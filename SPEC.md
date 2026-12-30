@@ -39,7 +39,8 @@ as a rough film that is drawn in code: what is too long, who has nothing to do a
 
 Every stage ends at a gate: its automatic checks pass, then Harsh approves. `tools/stage.py` keeps the order, runs the checks,
 and records each approval with its date, Harsh's own words, and a seal of what was approved. If that changes later, the approval no
-longer holds. The lines and voices of the first language are sealed, not those that follow in others. The tools that spend money
+longer holds. The lines and voices of the first language are sealed, not those that follow in others, and of a character's faces those
+that the episode shows, not those that other episodes add. The tools that spend money
 refuse to run ahead of a gate. The beats, the layout and the rough cut can also be approved but for one picture: the stills of the
 others are made meanwhile, and that one, with whatever shows the same moment, waits for its own approval.
 
@@ -156,7 +157,8 @@ Each part has "done when" criteria. "Looks fine" does not move it forward.
 ### Part 2: cast
 - Skill `cast`: one reference sheet per character (front, three-quarter, side, back) in the
   show's style, made in Nano Banana with the style line and a style reference attached.
-- `cast.json` lists each character, their sheet, a one-line look description and their voice.
+- `cast.json` lists each character, their sheet, a one-line look description and their voice. An episode can have one of its own, for
+  what is so in it alone.
 - A show can have a second look beside its first: a game's flat 2D art and a 3D film look, say. The second
   look has entries and sheets of its own, made from the first look's sheets. An entry can carry its own words
   and pictures (`sheet_prompt`, `sheet_refs`), and a place that shots must match can have a sheet too.

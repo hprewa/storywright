@@ -120,7 +120,7 @@ def make(show, ep, ids, lang, voice=None, go=False, prices=None, transport=shots
     if prod["routes"]["narration"] != "api":
         raise Refused(f"the route for 'narration' is '{prod['routes']['narration']}', not 'api'")
     who, text, secs = lines_of(plan, ids, lang)
-    cast = next((c for c in images.read(show / "cast.json")["cast"] if c["id"] == who), None)
+    cast = images.cast_of(show, ep).get(who)
     if not cast:
         raise Refused(f"'{who}' is not in cast.json, so there is no voice for them")
     name = voice or cast.get("voices", {}).get(lang)

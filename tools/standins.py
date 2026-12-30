@@ -28,6 +28,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import beats
+
 TALL = 600  # points
 EYE, BACK = "#1c1a1f", 0.72  # the colour of an eye, and how light an arm or a leg on the far side is
 WIDE = {"person": 0.5, "beast": 1.5, "door": 0.55}
@@ -119,14 +121,15 @@ def put_in(lay):
     return out
 
 
-def waiting(show, lay, cast):
+def waiting(show, lay, plan, cast):
     """What a layout, as it is written, has no painting of yet: {"poses": [[who, pose]], "cameras": [[place, camera]], "faces": [[who, face]],
-    "landmark": True}, without what isn't missing."""
+    "landmark": True}, without what isn't missing. Of the faces, only those that the beats show: the others are there for other episodes."""
+    shown = beats.faces(plan)
     out = {"poses": [[who, name] for who, man in lay["people"].items() for name, pose in man["poses"].items() if waits(pose)],
            "cameras": [[name, one] for name, place in lay["places"].items() for one, how in place["cameras"].items()
                        if "crop" not in how and not how.get("picture")],
            "faces": [[who, face] for who in lay["people"] for face, sheet in cast.get(who, {}).get("expressions", {}).items()
-                     if not (Path(show) / sheet).is_file()], "landmark": waits(lay["landmark"])}
+                     if (who, face) in shown and not (Path(show) / sheet).is_file()], "landmark": waits(lay["landmark"])}
     return {what: some for what, some in out.items() if some}
 
 

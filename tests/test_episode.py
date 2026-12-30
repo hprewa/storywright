@@ -260,7 +260,7 @@ class Cards(unittest.TestCase):
 
     def sheets(self, *cast, **kw):
         show = self.show(*cast, **kw)
-        return cards.sheet_cards(show, episode.load(show / "episode.json"))
+        return cards.sheet_cards(show, show, episode.load(show / "episode.json"))
 
     CROW = {"id": "crow", "sheet": "cast/crow.png"}
     CLAY = {"id": "clay", "sheet": "cast/clay.png", "sheet_prompt": "The attached crow, in clay.",

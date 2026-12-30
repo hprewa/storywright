@@ -1,5 +1,7 @@
 """A size that jumps, someone who vanishes or turns up: each is planted in pictures and clips drawn here, and must be found."""
 
+import contextlib
+import io
 import shutil
 import sys
 import unittest
@@ -140,6 +142,18 @@ class Stills(Case):
         shutil.move(self.show / "cast" / "new.jpg", yard)
         staged.picked(self.show, self.ep, lambda *_: True)  # drawn anew, with the door in them
         self.assertEqual([line for line in scale.stills(self.show, self.ep) if "hero" in line], [])
+
+    def test_a_colour_can_be_tried_for_one_episode(self):
+        """The same coat has other things around it in another episode's places, so its colour there is another one."""
+        def found(*more):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(scale.main(["scale.py", "measure", str(self.show), str(self.ep / "layout" / "s01_start.jpg"), *more]), 0)
+            return {line.split(":")[0]: "tall" in line for line in out.getvalue().splitlines()}
+        staged.write(self.ep, cast={"cast": [{"id": "child", "key": None, "unkeyed": "a wall as pink as the coat"},
+                                             {"id": "hero", "key": {"hue": [100, 110]}}]})
+        self.assertEqual(found(), {"hero": True, "child": True, "giant": True})
+        self.assertEqual(found(str(self.ep)), {"hero": False, "giant": True})
 
     def test_whoever_cannot_be_measured_is_named(self):
         cast = [dict(c) for c in staged.CAST]

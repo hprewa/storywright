@@ -87,13 +87,23 @@ def spent(takes):
     return sum(c["cost"] for c in takes["calls"])
 
 
-def cast_of(show):
-    return {c["id"]: c for c in read(Path(show) / "cast.json")["cast"]}
+def cast_of(show, ep=None):
+    """The show's cast by id; for an episode, with what its own cast.json says of somebody in the place of what the show's does. That is for what
+    is so in it alone, such as a face drawn for it. Faces are put in one by one, and null takes something away."""
+    cast = {c["id"]: c for c in read(Path(show) / "cast.json")["cast"]}
+    own = Path(ep) / "cast.json" if ep else None
+    for c in read(own)["cast"] if own and own.is_file() else []:
+        was = cast.get(c["id"], {})
+        if not was and "sheet" not in c:
+            raise Refused(f"{own}: the show's cast.json has no '{c['id']}'")
+        faces = {"expressions": {**was.get("expressions", {}), **c["expressions"]}} if c.get("expressions") else {}
+        cast[c["id"]] = {k: v for k, v in {**was, **c, **faces}.items() if v is not None}
+    return cast
 
 
-def sheet(show, who):
+def sheet(show, who, ep=None):
     """(prompt, attachments) for the sheet of one cast entry: its own, or the show's usual ones."""
-    show, cast = Path(show), cast_of(show)
+    show, cast = Path(show), cast_of(show, ep)
     if who not in cast:
         raise Refused(f"'{who}' is not in cast.json")
     c = cast[who]
@@ -117,11 +127,11 @@ def job(kind, show, ep, who):
     if found:
         raise Refused("the plan does not pass the check yet: " + "; ".join(found))
     if kind == "sheet":
-        return "cast", *sheet(show, who), show / "cast" / who
+        return "cast", *sheet(show, who, ep), show / "cast" / who
     if "beats" in plan:
         import keyframes  # here, because it needs this file first
         return "stills", *keyframes.request(show, ep, who), ep / "stills" / who
-    cast = cast_of(show)
+    cast = cast_of(show, ep)
     shot = next((s for s in plan["shots"] if s["id"] == who), None)
     if not shot or shot.get("made_in", "video") != "video":
         raise Refused(f"'{who}' is not a shot that needs a still")
@@ -189,7 +199,8 @@ def used(price, reply):
 
 def fix(show, ep, sid, change, using=(), **more):
     """Change one thing in a shot's still and keep the rest. Returns the lines to print."""
-    cast, unknown = cast_of(show), [w for w in using if w not in cast_of(show)]
+    cast = cast_of(show, ep)
+    unknown = [w for w in using if w not in cast]
     if not change.strip() or unknown:
         raise Refused(f"not in cast.json: {', '.join(unknown)}" if unknown else "say what to change")
     return make("still", show, ep, sid, change=change.strip(), using=[cast[w]["sheet"] for w in using], **more)

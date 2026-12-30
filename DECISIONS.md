@@ -440,3 +440,14 @@ Append-only, newest at the bottom.
   Why: it was worked out twice, with two roundings. In a real fight a beam began at 0.65 seconds by the one and a hair later by the other, and
   the light tool stopped with an error, which would have kept the gate of the edit shut. The light in the beat of a blow stopped it as well: the
   rough cut has that beat only from just before the blow, and the light was looked for from half-way on.
+- 2026-12-30: Of the faces in `cast.json`, the approval of a layout holds those that the episode's own beats show, and no others. Why: a character
+  is in many episodes, and the pack shows only the faces that this one needs. When two episodes were joined, each one's new faces of the same
+  boy ended the approval of the other's layout, though not a picture of it had changed.
+- 2026-12-30: A layout that was sealed the old way, with every face, still holds, and is sealed the new way when the next approval is given. Why:
+  the person shouldn't be asked for a yes again because a tool has changed. The new seal is written only at a moment when the old one is found
+  to fit, so it can't cover up a change.
+- 2026-12-30: An episode can have a `cast.json` of its own, and what stands there of somebody goes before the show's. Why: two episodes made at the
+  same time had each drawn a face called "determined" for the same boy, and each finds him by another blue, because other things stand around
+  him. One file can't hold both, and whichever had given way would have lost its approval or its measurements.
+- 2026-12-30: A line about somebody whom the show's cast doesn't have is refused in it, unless it is a whole entry with a sheet. Why: with the name
+  written wrong nothing would happen, and nobody would know.

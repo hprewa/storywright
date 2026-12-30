@@ -478,7 +478,7 @@ def opened(show, ep):
     found = episode.problems(plan)
     if found:
         raise Refused("; ".join(found))
-    return plan, images.load_takes(ep), {c["id"]: c for c in images.read(show / "cast.json")["cast"]}
+    return plan, images.load_takes(ep), images.cast_of(show, ep)
 
 
 def marks_of(take):
