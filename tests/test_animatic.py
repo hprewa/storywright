@@ -4,6 +4,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
@@ -13,6 +14,7 @@ import images  # noqa: E402
 import shots  # noqa: E402
 import stage  # noqa: E402
 import staged  # noqa: E402
+import view  # noqa: E402
 
 
 class Animatic(unittest.TestCase):
@@ -69,6 +71,81 @@ class Animatic(unittest.TestCase):
         self.assertFalse([line for line in animatic.problems(self.show, self.ep, self.out) if "changed" in line])
         staged.look(self.show / staged.LOOK, 1, 0.9, 0.7)
         self.assertIn("it was made before s01 changed: make it again", animatic.problems(self.show, self.ep, self.out))
+
+    def test_an_upright_plan_gives_an_upright_animatic(self):
+        self.addCleanup(assemble.shape, {}, True)
+        self.addCleanup(setattr, assemble, "WIDTH", assemble.WIDTH)
+        self.addCleanup(setattr, assemble, "HEIGHT", assemble.HEIGHT)
+        self.plan(lambda plan: plan.update(settings={**plan.get("settings", {}), "aspect": "9:16"}))
+        staged.picked(self.show, self.ep)
+        self.assertEqual(animatic.make(self.show, self.ep, "en", self.out)[0], [])
+        self.assertEqual(view.picture_size(self.out), (720, 1280))
+
+    def test_a_camera_that_moves_in_glides_over_its_start_still_to_where_the_end_still_is(self):
+        def moves_in(plan):
+            plan["shots"][0].update(camera=["main", "near"], camera_move="Moves in", reacts_to="the giant")
+        self.plan(moves_in)
+        lay = json.loads((self.ep / "layout.json").read_text())
+        cameras = lay["places"]["yard"]["cameras"]
+        cameras["near"] = {"crop": "main", "zoom": 1.6, "centre": [0.55, 0.6]}
+        staged.write(self.ep, layout=lay)
+        plan = animatic.episode.load(self.ep / "episode.json")
+        way = animatic.moves.Way(animatic.layout.load(self.ep), plan, plan["shots"][0])
+        left, top, share = animatic.reached(way)
+        self.assertAlmostEqual(share, 1 / 1.6, places=5)  # the crop that the layout asks for, and no other
+        self.assertAlmostEqual(left, 0.55 - 0.5 / 1.6, places=5)
+        self.assertAlmostEqual(top, 0.6 - 0.5 / 1.6, places=5)
+        flat = [self.show / "cast" / "yard.jpg"] * 2  # the same picture twice says nothing of a move, so the layout's word holds
+        cut = animatic.timed(plan["shots"][0], flat, 48, way, self.show)
+        self.assertEqual([one[0] for one in cut], flat)
+        self.assertEqual(sum(one[1] for one in cut) - animatic.MELTS, 48)
+        self.assertEqual(cut[0][2], (animatic.moves.WHOLE, (left, top, share)))
+        # and it is seen: a mark near that crop's left edge stands well inside the picture at first, and near its edge at last
+        still, out = self.show / "mark.png", self.show / "glide.mp4"
+        layer = view.Layer((1280, 720), "#202020")
+        x, y = left + 0.05, top + share / 2
+        layer.shape([(x - 0.04, y - 0.1), (x + 0.04, y - 0.1), (x + 0.04, y + 0.1), (x - 0.04, y + 0.1)], "#ffffff")
+        staged.save(layer, still)
+        animatic.clip([(still, 40, (animatic.moves.WHOLE, (left, top, share)), "x"), (still, 8 + animatic.MELTS, (left, top, share), "x")], [], out)
+        self.assertGreater(staged.colour_at(out, (x, y), 0)[0], 200)
+        self.assertLess(staged.colour_at(out, (x, y), 1.2)[0], 80)
+        for at in 1.55, 1.8:  # at the end of the glide, and in the end still
+            self.assertGreater(staged.colour_at(out, (0.05 / share, 0.5), at)[0], 200)
+
+    def test_a_glide_goes_as_far_as_the_painted_stills_do(self):
+        """What is far away grows less than whoever is near, so the layout's way may be longer than that of nearly all of the picture."""
+        start, end = self.show / "start.png", self.show / "end.png"
+        layer = view.Layer((1280, 720), "#a0a0a0")
+        for n in range(24):
+            x, y = 0.04 + 0.92 * (n * 7 % 24) / 24, 0.06 + 0.88 * (n * 11 % 24) / 24
+            layer.oval(x, y, 0.02 + 0.003 * (n % 5), 0.05, "#202020" if n % 2 else "#f0f0f0")
+        staged.save(layer, start)
+        staged.run("-i", start, "-vf", "crop=iw*0.8:ih*0.8:iw*0.1:ih*0.12,scale=1280:720", "-frames:v", "1", end)
+        left, top, share = animatic.matched(start, end, (0.2, 0.24, 0.6))
+        self.assertAlmostEqual(share, 0.8, delta=0.03)
+        self.assertAlmostEqual(left, 0.1, delta=0.02)
+        self.assertAlmostEqual(top, 0.12, delta=0.02)
+
+    def test_a_camera_that_goes_back_or_stands_still_shows_its_stills_as_they_are(self):
+        plan = staged.fresh()[0]
+        lay = animatic.layout.load(self.ep)
+        self.assertIsNone(animatic.reached(animatic.moves.Way(lay, plan, plan["shots"][0])))
+        plan["shots"][0]["camera"] = ["close", "main"]
+        self.assertIsNone(animatic.reached(animatic.moves.Way(lay, plan, plan["shots"][0])))
+
+    def test_a_temporary_voice_says_a_line_that_nobody_has_recorded(self):
+        self.plan(self.with_sound)
+        staged.picked(self.show, self.ep)
+        with mock.patch("roughcut.speaks", return_value=True), mock.patch("roughcut.said") as said:
+            def say(words, narrates, seconds, out):
+                self.assertEqual((words, narrates), ("It goes.", True))
+                staged.run("-f", "lavfi", "-i", "sine=f=500:d=0.5", str(out))
+                return str(out)
+            said.side_effect = say
+            wrong, later = animatic.make(self.show, self.ep, "en", self.out, scratch=True)
+        self.assertEqual(wrong, [])
+        self.assertIn("s03: a computer says its line for now", later)
+        self.assertFalse([line for line in later if "written in the picture" in line])
 
     def test_a_rough_one_is_only_a_preview(self):
         wrong, later = animatic.make(self.show, self.ep, "en", self.out, rough=True)

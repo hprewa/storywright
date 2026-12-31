@@ -10,7 +10,8 @@ This skill has two stages of an episode: the animatic, before anything is filmed
 ## The animatic
 
 **In:** the approved keyframes, and temporary sound: a bed, rough effects, a scratch reading of the lines. None of it is kept.
-**Made by:** `python3 tools/animatic.py SHOW_DIR EPISODE_DIR LANG OUT.mp4`. Each still gets half of its shot. What has no sound
+**Made by:** `python3 tools/animatic.py SHOW_DIR EPISODE_DIR LANG OUT.mp4`. Each still gets half of its shot; a camera that moves in glides over
+the start still and melts into the end still. `--scratch` lets a computer say the English lines that aren't recorded yet. What has no sound
 yet is listed, and an unrecorded line is written in the picture.
 **Approved by:** Harsh, by watching it at full speed: `tools/stage.py approve ... animatic "Harsh's words" OUT.mp4`.
 

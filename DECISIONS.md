@@ -489,3 +489,10 @@ Append-only, newest at the bottom.
   there is no room beside it, and two lines about what isn't painted yet pushed out what everyone does.
 - 2026-12-31: A sheet is wide, 16:9, whatever shape the episode has, on the API route and on the cards; `sheet_aspect` in the show's cast file makes
   one another shape. Why: several views stand beside each other on it, and an upright episode would have squeezed them into a narrow picture.
+- 2026-12-31: In an animatic a camera that moves in glides over the start still for seven tenths of the shot, then melts into the end still. A camera
+  that goes back, or leaves the picture, still cuts. Why: a cut in the middle of a camera move hides what the animatic is there to judge, its pace,
+  and what lies outside the start still isn't painted.
+- 2026-12-31: How far it glides is measured on the two stills, along the way the layout gives. Why: in one show the layout's way was right for whoever
+  stands near, but the painted house behind them grew less, so the picture jumped back when it melted.
+- 2026-12-31: `--scratch` lets a computer say the lines that aren't recorded yet, English only, and the tool names each one. Why: how long a line
+  takes decides the length of its shot, and nothing is recorded before the sound stage.

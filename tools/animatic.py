@@ -1,6 +1,6 @@
 """Time an episode's keyframes into a slideshow with temporary sound, to see whether the story reads before it is filmed.
 
-    python3 tools/animatic.py SHOW_DIR EPISODE_DIR LANG OUT.mp4 [--rough]
+    python3 tools/animatic.py SHOW_DIR EPISODE_DIR LANG OUT.mp4 [--rough] [--scratch]
 
 Each shot shows its start still for the first half of its length and its end still for the second, each with the shot's id in
 a corner. A shot that the edit cuts ("cuts", tools/beats.py) shows them piece by piece, as close as each piece will be. Then the cut is made as the film will be (tools/assemble.py): the same lengths, transitions, effects, beds,
@@ -9,11 +9,14 @@ effect whose file is missing is left out; both are listed, so nobody takes the s
 layout's rough frame where a keyframe isn't picked yet.
 
 Watch it at full speed, once, before anything else. If the story doesn't read as stills, video won't fix it: change the
-keyframes or the plan. OUT.mp4.json says which stills and lengths it was made of, and the check of the animatic stage
-fails when they are no longer the plan's.
+keyframes or the plan. --scratch has a computer say, in English, every line that isn't recorded yet, as in the rough cut, so that the lengths
+can be judged with it. Where the layout moves the camera closer, its move is seen: it glides over the start still until that shows what the end
+still does, and then melts into it. An upright plan gives an upright film, 720x1280. OUT.mp4.json says which stills and lengths it was made
+of, and the check of the animatic stage fails when they are no longer the plan's.
 """
 
 import json
+import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -28,7 +31,11 @@ import layout  # noqa: E402
 import light  # noqa: E402
 import moves  # noqa: E402
 import stage  # noqa: E402
+import view  # noqa: E402
 from images import Refused  # noqa: E402
+
+ALIKE, LOOKS = 0.3, 14  # how alike two pictures' edges must be to say how far a camera went, and how many ways of it are looked at
+GLIDES, MELTS = 0.7, 6  # the share of a shot in which a camera makes its whole move, and for how many frames its two stills melt together
 
 
 def slides(show, ep, plan, takes, rough=False):
@@ -62,9 +69,58 @@ def label(shot, n=None):
     return f"{shot['id']} · {n + 1} of {len(shot['cuts'])} · {round(piece['to'] - piece['from'], 2):g} s"
 
 
+def reached(way):
+    """The part of the start still that shows what the camera sees at the end of its way: (left, top, how much of its width and height).
+    None if the camera stays, goes back or leaves that picture: then there is nothing to glide over. A camera that comes nearer by itself, not
+    by its lens, sees what is near grow faster than what is far, and no still can: this goes by those the shot shows."""
+    if not way.moving() or way.places[0] is not way.places[-1]:
+        return None
+    place, (first, last) = way.places[0], way.views
+    spots = [view.spot(place, who["at"]) for who in way.beats[-1]["who"].values() if "at" in who]
+    seen = [(view.seen_from(first, spot), view.seen_from(last, spot)) for spot in spots]
+    seen = [view.in_picture(eye, at) for pair in seen if min(at[1] for at in pair) > 0.1 for eye, at in zip((first, last), pair)]
+    seen = [pair for pair in zip(seen[::2], seen[1::2]) if all(0 <= x <= 1 for x, _, _ in pair)]
+    if not seen:
+        return None
+    (x0, y0, per0), (x1, y1, per1) = ([sum(values) / len(seen) for values in zip(*end)] for end in zip(*seen))
+    share = per0 / per1
+    left, top = x0 - x1 * share, y0 - y1 * share
+    if share > 0.98 or min(left, top) < -0.05 or max(left, top) + share > 1.05:
+        return None
+    return (*(max(0, min(1 - share, at)) for at in (left, top)), share)
+
+
+def matched(start, end, part):
+    """How far on its way to `part` of the start still a camera has to glide until that looks like the end still, as a part again. All of it, if
+    the two are painted as the layout has them, or have too little in common to tell."""
+    wide, high = view.small(256)
+
+    def edges(still, part=None):
+        look = f"{assemble.nearer(part)}scale={wide}:{high}:flags=area,format=gray,sobel,gblur=sigma=2"
+        order = ["ffmpeg", "-v", "error", "-i", str(still), "-frames:v", "1", "-vf", look, "-f", "rawvideo", "-"]
+        run = subprocess.run(order, capture_output=True, check=True)
+        middle = sum(run.stdout) / len(run.stdout)
+        return [value - middle for value in run.stdout]
+
+    def alike(one):
+        across = sum(a * b for a, b in zip(one, there))
+        return across / ((sum(a * a for a in one) * sum(b * b for b in there)) ** 0.5 or 1)
+    there, ways = edges(end), [1 - 0.7 * k / LOOKS for k in range(LOOKS + 1)]
+    ways = [(left * far, top * far, 1 - (1 - share) * far) for far in ways for left, top, share in [part]]
+    with ThreadPoolExecutor(4) as pool:
+        found = [alike(one) for one in pool.map(lambda one: edges(start, one), ways)]
+    best = max(range(len(ways)), key=found.__getitem__)
+    return ways[best] if found[best] > ALIKE and 0 < best < len(ways) - 1 else part
+
+
 def timed(shot, pictures, frames, way=None, show=None):
     """[(a still, for how many frames, the part of it that is seen, what stands in its corner)] for a shot: the nearer of its two at every
-    moment. `frames` is all that is needed of it, a transition's share included. `way` (tools/moves.py) knows how close its pieces are."""
+    moment. `frames` is all that is needed of it, a transition's share included. `way` (tools/moves.py) knows how close its pieces are.
+    A still that the camera glides over has two parts, the first and the last, and lies MELTS frames under the next."""
+    to = reached(way) if way and len(pictures) > 1 and not shot.get("cuts") else None
+    if to and frames > 4 * MELTS:
+        begins, to = round(frames * GLIDES), matched(*pictures, to)
+        return [(pictures[0], begins, (moves.WHOLE, to), shot["id"]), (pictures[1], frames - begins + MELTS, moves.WHOLE, shot["id"])]
     if len(pictures) < 2 or not shot.get("cuts"):
         parts = [frames - frames // 2, frames // 2] if len(pictures) > 1 else [frames]
         return [(still, long, moves.WHOLE, shot["id"]) for still, long in zip(pictures, parts)]
@@ -78,25 +134,39 @@ def timed(shot, pictures, frames, way=None, show=None):
     return out
 
 
+def glide(first, last, frames):
+    """The filter for a camera that goes evenly from one part of a picture to another. Not a crop: that jumps from point to point."""
+    at = f"min(1,in/{max(1, frames - 1)})"
+    left, top, share = (f"({a:.5f}+{b - a:.5f}*{at})" for a, b in zip(first, last))
+    x, y = (f"{side}*{start}" for side, start in (("W", left), ("H", top)))
+    return f"perspective=x0='{x}':y0='{y}':x1='{x}+W*{share}':y1='{y}':x2='{x}':y2='{y}+H*{share}':x3='{x}+W*{share}':y3='{y}+H*{share}'" \
+           ":interpolation=cubic:eval=frame,"
+
+
 def clip(stills, words, out):
     """A silent clip of a shot's stills (`timed`), one after the other, with its id, and its line if nobody has said it yet."""
-    frames = sum(long for _, long, *_ in stills)
+    glides = [isinstance(part[0], tuple) for _, _, part, _ in stills]
+    frames = sum(long for _, long, *_ in stills) - MELTS * sum(glides[:-1])
     with tempfile.TemporaryDirectory() as tmp:
         def written(k, line, size, at):
             path = Path(tmp) / f"{k}.txt"
             path.write_text(line, encoding="utf-8")
             return f"drawtext=textfile={path}:fontsize={size}:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=7:{at}"
-        graph = [f"[{k}:v]{assemble.nearer(part)}{assemble.filled()}setsar=1,fps={assemble.FPS},trim=end_frame={long},setpts=PTS-STARTPTS,"
-                 f"format=yuv420p,{written(f'corner{k}', says, 22, 'x=16:y=h-th-14')}[p{k}]" for k, (_, long, part, says) in enumerate(stills)]
+        graph = [f"[{k}:v]{'' if glides[k] else assemble.nearer(part)}{assemble.filled()}setsar=1,fps={assemble.FPS},trim=end_frame={long},"
+                 f"setpts=PTS-STARTPTS,format=yuv420p,{glide(*part, long) if glides[k] else ''}"
+                 f"{written(f'corner{k}', says, 22, 'x=16:y=h-th-14')}[p{k}]" for k, (_, long, part, says) in enumerate(stills)]
         draw = [written(k, line, 34, f"x=(w-tw)/2:y=h-{44 * (len(words) - k) + 20}") for k, line in enumerate(words)]
-        graph.append("".join(f"[p{k}]" for k in range(len(stills))) + f"{','.join([f'concat=n={len(stills)}:v=1:a=0', *draw])}[v]")
+        joined = (f"xfade=transition=fade:duration={MELTS / assemble.FPS:.5f}:offset={(stills[0][1] - MELTS) / assemble.FPS:.5f}" if any(glides[:-1])
+                  else f"concat=n={len(stills)}:v=1:a=0")
+        graph.append("".join(f"[p{k}]" for k in range(len(stills))) + f"{','.join([joined, *draw])}[v]")
         assemble.ffmpeg(*[a for still, *_ in stills for a in ("-loop", "1", "-framerate", str(assemble.FPS), "-i", str(still))],
                         "-f", "lavfi", "-t", f"{frames / assemble.FPS:.5f}", "-i", f"anullsrc=r={assemble.RATE}:cl=stereo",
                         "-filter_complex", ";".join(graph), "-map", "[v]", "-map", f"{len(stills)}:a", "-c:v", "libx264", "-crf", "20",
                         "-preset", "veryfast", "-c:a", "aac", str(out))
 
 
-def wrapped(words, wide=58):
+def wrapped(words, wide=None):
+    wide = wide or (58 if assemble.WIDTH > assemble.HEIGHT else 34)
     out = [""]
     for word in words.split():
         if len(out[-1]) + len(word) >= wide and out[-1]:
@@ -105,12 +175,14 @@ def wrapped(words, wide=58):
     return out if words else []
 
 
-def make(show, ep, lang, out, rough=False):
+def make(show, ep, lang, out, rough=False, scratch=False):
     """Make the animatic. Returns (what is wrong with the file, what isn't in it yet)."""
     show, ep, out = Path(show), Path(ep), Path(out)
     plan, takes, cast = assemble.opened(show, ep)
     if "beats" not in plan:
         raise Refused("only an episode made in stages has keyframes to time")
+    import roughcut  # here, because it needs this file first
+    assemble.shape(plan, small=True)
     found, missing = slides(show, ep, plan, takes, rough)
     if missing:
         raise Refused("no picked still yet for " + ", ".join(missing) + (": draw the layout first" if rough else ""))
@@ -121,6 +193,9 @@ def make(show, ep, lang, out, rough=False):
             sid, words = shot["id"], episode.narration(shot, lang, primary).strip()
             voice = picks.get("voices", {}).get(lang, {}).get(sid) or (
                 assemble.newest_that_fits(takes, sid, lang, shot["seconds"], show, words) if words else None)
+            if words and not voice and scratch and lang == "en" and roughcut.speaks():
+                voice = roughcut.said(words, shot.get("speaker", "narrator") == "narrator", shot["seconds"], Path(tmp) / f"{sid}.wav")
+                later.append(f"{sid}: a computer says its line for now")
             if words and voice:
                 spoken[sid] = voice
             elif words:
@@ -136,7 +211,7 @@ def make(show, ep, lang, out, rough=False):
                 chosen[sid] = str(Path(tmp) / f"{sid}.mp4")
                 # a transition shows a little more of a shot than its own length
                 over = sum(episode.transition(s)[1] / 2 for s in (shot, *plan["shots"][plan["shots"].index(shot) + 1:][:1]))
-                way = moves.Way(layout.load(ep), plan, shot) if shot.get("cuts") else None
+                way = moves.Way(layout.load(ep), plan, shot) if shot.get("cuts") or not beats.look(shot) else None
                 jobs.append((timed(shot, found[sid], round((shot["seconds"] + over) * assemble.FPS), way, show),
                              wrapped(words) if not voice else [], chosen[sid]))
             shot.pop("cuts", None)  # they are in the clip
@@ -184,12 +259,12 @@ def problems(show, ep, out):
 
 
 def main(argv):
-    args = [a for a in argv[1:] if a != "--rough"]
+    args = [a for a in argv[1:] if a not in ("--rough", "--scratch")]
     if len(args) != 4 or any(a.startswith("--") for a in args):
-        print("usage: animatic.py SHOW_DIR EPISODE_DIR LANG OUT.mp4 [--rough]")
+        print("usage: animatic.py SHOW_DIR EPISODE_DIR LANG OUT.mp4 [--rough] [--scratch]")
         return 2
     try:
-        wrong, later = make(*args, rough="--rough" in argv)
+        wrong, later = make(*args, rough="--rough" in argv, scratch="--scratch" in argv)
     except (Refused, OSError, ValueError) as e:
         print(f"refused: {e}")
         return 1
