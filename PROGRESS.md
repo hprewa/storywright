@@ -102,9 +102,8 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
 - [x] 4.1 `tools/assemble.py`: the 16:9 master, and a marked draft before every shot is filmed (2026-12-24)
 - [ ] 4.1b 9:16 crop for Shorts, with captions
 - [ ] 4.1b2 A film made upright (9:16) from the start: the layout, the rough cut and the animatic, with their checks and pages, are built and
-      tested (2026-12-31), and the edit joins films of that size, with a computer's voice for lines not recorded yet; still to
-      do: `scale.py` takes a thing in the hero's colour for the hero in shots without him, `takes.py` looks for the head of whoever hangs
-      upside down at their top, and the light (`effects.py`)
+      tested (2026-12-31), and the edit joins films of that size, with a computer's voice for lines not recorded yet, and a take
+      is measured by who is in sight and which way up; still to do: the light (`effects.py`)
 - [x] 4.1b3 A finished film, or a stretch of it, as a shot of the edit, and a picture on a card (2026-12-31)
 - [x] 4.1c Softer cuts: dissolves, page turns and dips set in the plan, and scene sound that carries over
       every cut; a gap in it is now a fault, and so is a file phones can't play (2026-12-25)

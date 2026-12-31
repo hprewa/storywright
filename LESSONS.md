@@ -462,6 +462,7 @@ From the plans of three finished films (28 Dec).
 - **Look at the sharp version as if it were a new take.** Smoke became a snake, and eyes that shut for a moment stayed shut. Say what doubtful
   things are, and when. (26 Dec) It can add marks, jewellery, fangs or another colour. The cure is free: enlarge the small take with an
   upscaler that runs here, and put it back where the two disagree. (28 Dec)
+- **A sharp version forgets faint light.** A golden glow was in the small take, but not in the words that went with it, and the sharp one left it out. Name every light in the request. The enlarged small take put it back for nothing, from a cut on. (31 Dec)
 - **A clip can jump to its last still in the final frames.** Lay the last 17 frames side by side: a hero shrank by half in three of them. (26 Dec)
 - **Count the day's requests, not only the money.** The video model takes 40 a day, and the sharp versions need one each. (26 Dec) It also
   takes no more than 8 a minute, so send a batch in small groups. (28 Dec)

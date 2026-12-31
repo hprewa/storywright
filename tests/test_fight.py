@@ -411,6 +411,21 @@ class Takes(Case):
         self.assertEqual(len(found), 1)
         self.assertIn("s02_take1.mp4: its piece 2 is on the giant, and cuts off their head: in this take their top is at", found[0])
 
+    def test_the_head_of_whoever_hangs_upside_down_is_at_their_bottom(self):
+        """By where the face is in the file of their pose. The piece looks low, so it has the head of somebody who hangs, and not of who stands."""
+        self.save()
+        staged.picked(self.show, self.ep, plan=self.plan)
+        file = staged.film(self.show, self.ep, "s02")
+        with images.locked(self.ep) as kept:
+            kept["picks"].update(shots={"s02": file}, cuts={"s02": [{"from": 1, "to": 1.5}, {"from": 1.7, "to": 2.2, "centre": [0.6, 0.9]},
+                                                                   {"from": 2.2, "to": 2.7}]})
+        self.assertEqual(len(takes.checked(self.show, self.ep, "s02", file)["aim"]), 1)
+        lay = staged.fresh()[1]
+        for pose in lay["people"]["giant"]["poses"].values():
+            pose.setdefault("points", {})["face"] = [0.4, 0.85]
+        staged.write(self.ep, layout=lay)
+        self.assertEqual(takes.checked(self.show, self.ep, "s02", file)["aim"], [])
+
     def test_a_closer_piece_on_someone_who_cannot_be_measured_goes_to_the_eye(self):
         """The check can't know if their head is in it, so it says so, and stops nothing."""
         self.save()

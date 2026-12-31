@@ -78,6 +78,7 @@ ASIDE = 0.12  # how far the middle of someone may be from where they belong, in 
 LEAST = 90  # points of the colour that make a person rather than a speck
 GONE = 3  # looks in a row without someone: more than a blink
 STAYS = 0.7  # of the width of whoever a picture is about: as much has to stay in an upright cut from its middle
+GROWN = 2  # how many times as big as a thing in their colour somebody has to be, to be there after all, where no beat shows them
 SPECK = 0.4  # of someone's size: once they are out of sight, as little of their colour is something else, or the last of them behind a door
 COVER = 0.1  # of someone's own colour: as much of someone else's right beside it may hide a part of them
 SOLID = 0.25  # of someone's colour, in patches that it fills: what has less is a tree's leaves, or a pattern
@@ -574,6 +575,17 @@ def along(looks, start, end, hidden, called, sid, since=0, step=STEP):
     return out
 
 
+def turned_up(looks, stills, called, sid, since=0, step=STEP):
+    """Is someone in a piece of a take who is out of sight in both of its stills? What the stills have in their colour, such as a door, is not
+    them: only what is GROWN times as big, or is there at all where the stills have nothing. One line of text, or none."""
+    here = 0
+    for n, now in enumerate(looks):
+        here = here + 1 if now and is_someone(now) and all(times(now, still) > GROWN for still in stills if still) else 0
+        if here == GONE:
+            return [f"{sid}: {called} turns up at {since + (n - GONE + 1) / step:.1f} s, and no beat shows them there"]
+    return []
+
+
 def around(shot, moment):
     """The beats on both sides of a moment of what happens in a shot, by their places in it; the same one twice in a shot of a single beat."""
     when = beats.times(shot)
@@ -669,12 +681,16 @@ def followed(show, ep, sid, file=None, parts=None):
                  if still[who] and who in per and still[who]["solid"] >= SOLID} for who in people if who not in doubt}
     own = {who: sizes for who, sizes in own.items() if sizes}  # in metres, but for whatever part of them has no colour of its own
     names, out, rows, every = {who: lay["people"][who]["name"] for who in people}, [], [], []
+    shown = {f["who"] for frame in ends for f in view.figures(show, lay, plan, frame) if view.seen(show, f) > 0}
     planned = beats.pieces(shot) if parts and len(parts) == len(beats.pieces(shot)) else [{"from": 0, "to": beats.action(shot)}] * len(parts or [0])
     for number, ((since, until), piece) in enumerate(zip(parts or [(0, None)], planned), 1):
         looks = measured(show / file, people, masks, step=STEP, start=since, to=until)
         clock = [since + n / STEP for n in range(len(looks))]
         every += zip(clock, looks)
         for who in [w for w in theirs if w not in doubt]:
+            if who not in shown:
+                out += turned_up([look[who] for look in looks], [still[who] for still in at], names[who], sid, since)
+                continue
             away = ["hidden" in b["who"].get(who, {}) for b in (first, last)]
             sizes = [None if out_of_sight else still[who] for out_of_sight, still in zip(away, at)]
             out += along([look[who] for look in looks], *sizes, any(away), names[who], sid, since)
@@ -686,7 +702,7 @@ def followed(show, ep, sid, file=None, parts=None):
         out += apart(touch, clock, names, sid)
     lead, final = (beats.about(shot, which) for which in ("start", "end"))
     for who, begins, stops in ((lead, 0, len(every)),) if lead == final else ((lead, 0, GONE), (final, len(every) - GONE, len(every))):
-        if lay.get("upright") and who in theirs and who not in doubt:
+        if lay.get("upright") and who in theirs and who in shown and who not in doubt:
             out += leaves([(t, look[who] if begins <= n < stops else None) for n, (t, look) in enumerate(every)], names[who], sid)
     return out, rows
 

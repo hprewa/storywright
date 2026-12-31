@@ -109,19 +109,24 @@ def aim(show, lay, plan, shot, file, takes, people, names, parts):
         if frame["shot"] == shot["id"]:
             for who, mask in scale.left_out(show, lay, plan, frame, people).items():
                 masks[who] = masks.get(who, 0) | mask
-    seen = views(show, lay, plan, shot, takes, file) if near else []
+    seen, by_id = views(show, lay, plan, shot, takes, file) if near else [], {b["id"]: b for b in plan["beats"]}
     for n, who in near:
         (since, until), part = parts[n], seen[n]
         looks = [look[who] for look in scale.measured(Path(show) / file, {who: people[who]}, masks, step=STEP, start=since, to=until) if look[who]]
-        tops = [(one["x"], max(0, one["y"] - one["tall"] / 2)) for one in looks]
+        poses = [lay["people"][who]["poses"].get(by_id[b]["who"].get(who, {}).get("pose"), {}) for b in shot["beats"]]
+        hangs = [pose["points"]["face"][1] > 0.5 for pose in poses if "face" in pose.get("points", {})]
+        over = -1 if hangs and all(hangs) else 1  # whoever hangs upside down has their head at their bottom
+        tops = [(one["x"], min(1, max(0, one["y"] - over * one["tall"] / 2))) for one in looks]
         if not part or not tops:
             continue
         left, top, share = part
-        out_of_it = [not (left < x < left + share and top - EDGE < y < top + 0.8 * share) for x, y in tops]
+        low, high = (top - EDGE, top + 0.8 * share) if over > 0 else (top + 0.2 * share, top + share + EDGE)
+        out_of_it = [not (left < x < left + share and low < y < high) for x, y in tops]
         if sum(out_of_it) * 2 > len(tops):
             x, y = sorted(tops)[len(tops) // 2]
-            out.append(f"{shot['id']}: {Path(file).name}: its piece {n + 1} is on {names[who]}, and cuts off their head: in this take their top is "
-                       f"at {y:.2f} of the picture's height and their middle at {x:.2f} of its width, and the piece shows {top:.2f} to "
+            out.append(f"{shot['id']}: {Path(file).name}: its piece {n + 1} is on {names[who]}, and cuts off their head: in this take their "
+                       f"{'top' if over > 0 else 'head'} is at {y:.2f} of the picture's height and their middle at {x:.2f} of its width, "
+                       f"and the piece shows {top:.2f} to "
                        f"{top + share:.2f} and {left:.2f} to {left + share:.2f}. Give it a \"centre\" (takes.json: picks, cuts)")
     return out
 

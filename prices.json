@@ -12,7 +12,9 @@
   "video": {
     "model": "gemini-omni-1.2-flash",
     "per_second": {"360p": 0.023, "720p": 0.07, "1080p": 0.104, "4k": 0.209},
+    "per_million": {"total_input_tokens": 1.5, "total_thought_tokens": 9.0, "total_output_tokens": 12.0},
     "min_seconds": 3,
+    "note": "per_second is the video alone. What is sent and what the model thinks comes on top: mostly 1 to 2 cents a take, but one thought for $0.59 (31 Dec 2026). The log books what each reply says was used.",
     "source": "https://aistudio.google.com/docs/pricing"
   },
   "speech": {

@@ -498,3 +498,9 @@ Append-only, newest at the bottom.
   takes decides the length of its shot, and nothing is recorded before the sound stage.
 - 2026-12-31: `assemble.py --review --scratch` lets a computer say the English lines that have no recording, as the animatic does. Why: small takes
   are judged as a film with its pace, and the lines are only recorded at the sound stage. It needs `--review`, and never becomes a pick.
+- 2026-12-31: A take is booked at what its reply says was used, as a still already was. Why: the price by the second leaves out what is sent and what
+  the model thinks. One take thought for $0.59, and a budget that doesn't see that isn't one.
+- 2026-12-31: Someone who is out of sight in both stills of a shot isn't measured in its takes; only what is twice as big as anything in their colour
+  in those stills counts as them, and is said to turn up. Why: a door in the hero's blue was called the hero in shots he isn't in.
+- 2026-12-31: Whose face lies in the lower half of the file of their pose hangs upside down, and has their head at their bottom. Why: a closer piece
+  that shows it was said to cut it off.

@@ -95,6 +95,16 @@ def video_in(reply):
     raise Refused(f"the model sent no video ({why[:400]})")
 
 
+def used(prices):
+    """A function that says what a reply comes to by the tokens it counts, or None if it counts none or the list has no token prices."""
+    per = prices["video"].get("per_million") or {}
+
+    def price(reply):
+        counts = reply.get("usage") or {}
+        return round(sum((counts.get(kind) or 0) * each for kind, each in per.items()) / 1e6, 6) or None
+    return price
+
+
 def request_body(model, prompt, files, resolution, aspect, seconds=None):
     """The files in the order the prompt speaks of them: the first frame, the last, sheets, a filmed move.
     Without `seconds` the video is as long as the one that is sent."""
@@ -162,7 +172,7 @@ def fix(show, ep, sid, change, go=False, prices=None, transport=send, final=Fals
     body = request_body(model, prompt, [show / source["file"]], resolution,
                         plan.get("settings", {}).get("aspect", "16:9"))
     return lines + [images.paid_call(show, ep, "shots", sid, model, cost, limit, ep / "takes" / sid, "take",
-                                     lambda: transport(body), video_in, resolution=resolution, seconds=seconds,
+                                     lambda: transport(body), video_in, used(prices), resolution=resolution, seconds=seconds,
                                      change=change.strip(), **{"from": source["file"]})]
 
 
@@ -294,7 +304,7 @@ def make(show, ep, sid, final=False, go=False, prices=None, transport=send):
     files = [still, *([show / end] if end else []), *sheets, *([show / move] if move else [])]
     body = request_body(model, prompt, files, resolution, plan.get("settings", {}).get("aspect", "16:9"), seconds)
     return lines + [images.paid_call(show, ep, "shots", sid, model, cost, limit, ep / "takes" / sid, "take",
-                                     lambda: transport(body), video_in, resolution=resolution,
+                                     lambda: transport(body), video_in, used(prices), resolution=resolution,
                                      seconds=seconds, still=pick, **({"end": end} if end else {}),
                                      **({"move": move} if move else {}))]
 
