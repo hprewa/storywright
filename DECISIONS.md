@@ -506,3 +506,5 @@ Append-only, newest at the bottom.
   that shows it was said to cut it off.
 - 2026-12-31: A shot that shows a finished film lists that film's own cuts ("cuts", in its seconds). Why: the edit's check held every one of them for
   a fault. A listed cut that isn't seen is a fault too, so the list can't hide a wrong film.
+- 2026-12-31: The checks of the sound and the final stage set the film's shape from the plan first, as making the film does. Why: the first upright
+  film to get there passed when it was made, and its own stage then called the upright films inside it another shape.

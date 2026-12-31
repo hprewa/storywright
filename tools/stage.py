@@ -290,6 +290,7 @@ def checks(show, ep, stage, file=None):
         return {"animatic": animatic.problems(show, ep, file)}
     if stage == "motion":
         return takes.picked(show, ep)
+    assemble.shape(plan)
     earlier = {"instead": assemble.misfits(plan, images.load_takes(ep))}
     if any(earlier.values()):
         return earlier  # nobody can say where its cuts belong

@@ -6,14 +6,17 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 import assemble  # noqa: E402
 import board  # noqa: E402
+import cuts  # noqa: E402
 import layout  # noqa: E402
 import moves  # noqa: E402
 import roughcut  # noqa: E402
+import stage  # noqa: E402
 import staged  # noqa: E402
 import view  # noqa: E402
 
@@ -210,6 +213,26 @@ class Pack(Case):
     def test_a_wide_pack_is_as_it_was(self):
         page = board.layout_pack(self.show, self.ep)  # the files are still those of the wide film
         self.assertNotIn('class="covered"', page)
+
+
+
+class Finished(unittest.TestCase):
+    def test_the_sound_and_the_finished_film_are_checked_in_the_films_own_shape(self):
+        """Whatever shape was made before: an upright film inside an upright film fits, and in a wide one it doesn't."""
+        show, ep = staged.show(self)
+        self.addCleanup(assemble.shape, {})
+        staged.run("-f", "lavfi", "-i", "color=red:s=180x320:r=24:d=2", str(show / "up.mp4"))
+        plan = {"episode": "1", "title": "T", "languages": ["en"], "settings": {"aspect": "9:16"}, "beats": [],
+                "shots": [{"id": "s01", "seconds": 2, "picture": "p", "made_in": "edit", "film": {"file": "up.mp4"}}]}
+        for name in ("sound", "final"):
+            with self.subTest(name), mock.patch.object(cuts, "checks", return_value={"cuts": [], "settle": [], "jump": []}), \
+                    mock.patch.object(assemble, "faults", side_effect=lambda *_: [(assemble.WIDTH, assemble.HEIGHT)]):
+                staged.write(ep, episode=plan)
+                assemble.shape({})
+                self.assertEqual(stage.checks(show, ep, name, show / "up.mp4")["file"], [(1080, 1920)])
+                staged.write(ep, episode={**plan, "settings": {"aspect": "16:9"}})
+                with self.assertRaisesRegex(assemble.Refused, "another shape than this film"):
+                    stage.checks(show, ep, name, show / "up.mp4")
 
 
 if __name__ == "__main__":
