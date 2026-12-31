@@ -40,7 +40,7 @@ frame) and "sound_from" (a shot whose sound rises under it, full as the words ap
 a picture that is shown in place of words, whole, on black.
 It can show a finished film too: "film": {"file": "path", "from": 0, "to": 1.5, "rings": 0.5}, a stretch of it, or all, exactly as long as
 the shot, with the sound it has. That goes on for "rings" more seconds and dies away. The film has the shape of this one: a wide film in an
-upright one is framed shot by shot first, never with one crop from its middle.
+upright one is framed shot by shot first, never with one crop from its middle. "cuts" says at which of its seconds it has cuts of its own.
 The film is 1280x720, or 1080x1920 if the plan's settings ask for "aspect" 9:16.
 The plan's "music_mix" sets how the music sits: "volume" (0.35 of its own, to stay under a narrator), "fade_in"
 (1.5 s) and "fade_out" (2 s).

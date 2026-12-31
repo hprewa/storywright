@@ -121,6 +121,17 @@ class Films(unittest.TestCase):
         self.assertEqual(len(found), 1, found)
         self.assertRegex(found[0], r"s01: there is a cut inside it, at 0\.\d+ s, that the plan doesn't have")
 
+    def test_the_cuts_of_a_finished_film_in_a_shot_are_its_own(self):
+        """The plan says where they are, in the film's own seconds, and one that isn't there is found as well."""
+        plan = staged.fresh()[0]
+        plan["shots"][0]["film"] = {"file": "f.mp4", "from": 2, "cuts": [2.7]}
+        self.assertEqual(cuts.checks(self.folder / "cut inside.mkv", plan)["cuts"], [])
+        plan["shots"][0]["film"]["cuts"] = [2.7, 3]
+        self.assertEqual(cuts.checks(self.folder / "cut inside.mkv", plan)["cuts"],
+                         ["s01: the finished film it shows should have a cut at 3 s, 1.00 s into this one, and none is seen"])
+        plan["shots"][0]["film"]["cuts"] = []
+        self.assertIn("there is a cut inside it", cuts.checks(self.folder / "cut inside.mkv", plan)["cuts"][0])
+
     def test_the_cuts_of_earlier_takes_lie_where_the_edit_has_them(self):
         ep = self.folder / "earlier"
         ep.mkdir()

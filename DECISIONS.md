@@ -504,3 +504,5 @@ Append-only, newest at the bottom.
   in those stills counts as them, and is said to turn up. Why: a door in the hero's blue was called the hero in shots he isn't in.
 - 2026-12-31: Whose face lies in the lower half of the file of their pose hangs upside down, and has their head at their bottom. Why: a closer piece
   that shows it was said to cut it off.
+- 2026-12-31: A shot that shows a finished film lists that film's own cuts ("cuts", in its seconds). Why: the edit's check held every one of them for
+  a fault. A listed cut that isn't seen is a fault too, so the list can't hide a wrong film.
