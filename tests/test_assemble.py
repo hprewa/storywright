@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 import assemble  # noqa: E402
 import images  # noqa: E402
+import roughcut  # noqa: E402
 import staged  # noqa: E402
 
 STYLE = "cartoon, no text, no dialogue"
@@ -197,6 +198,22 @@ class Assemble(unittest.TestCase):
                                for f in ("v.wav", "long.wav")]
         self.refuses("s01: no picked voice")
         self.assertEqual(self.cuts(review=True)[0]["voice"], "v.wav")  # the newest one is too long
+
+    def test_a_computer_can_say_a_line_for_a_review_only(self):
+        self.takes["picks"]["voices"] = {}
+
+        def say(words, narrates, seconds, out):
+            self.assertEqual((words, narrates, seconds), ("one two", False, 2))  # the sky says it, not the narrator
+            shutil.copy(self.show / "v.wav", out)
+            return str(out)
+        with mock.patch.object(roughcut, "speaks", return_value=True), mock.patch.object(roughcut, "said", side_effect=say) as said:
+            filled = assemble.scratch(self.show, self.plan, self.takes, "en", self.show)
+            self.assertNotIn("en", self.takes["picks"]["voices"])  # it is never a pick
+            self.takes = filled
+            self.assertTrue(self.cuts(review=True)[0]["voice"].endswith("s01.wav"))
+            assemble.scratch(self.show, self.plan, filled, "en", self.show)  # it has a voice now, so nothing is said again
+            self.assertEqual(said.call_count, 1)
+        self.assertEqual(assemble.main(["assemble.py", ".", "ep", "en", "out.mp4", "--scratch"]), 2)  # without --review
 
     def test_a_recording_of_old_words_is_never_used(self):
         self.takes["calls"] = [{"step": "narration", "id": "s01_en", "status": "ok", "file": "v.wav",

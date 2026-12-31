@@ -496,3 +496,5 @@ Append-only, newest at the bottom.
   stands near, but the painted house behind them grew less, so the picture jumped back when it melted.
 - 2026-12-31: `--scratch` lets a computer say the lines that aren't recorded yet, English only, and the tool names each one. Why: how long a line
   takes decides the length of its shot, and nothing is recorded before the sound stage.
+- 2026-12-31: `assemble.py --review --scratch` lets a computer say the English lines that have no recording, as the animatic does. Why: small takes
+  are judged as a film with its pace, and the lines are only recorded at the sound stage. It needs `--review`, and never becomes a pick.

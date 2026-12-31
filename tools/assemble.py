@@ -1,6 +1,6 @@
 """Cut an episode together from its picked takes and one language's narration, then check the result.
 
-    python3 tools/assemble.py SHOW_DIR EPISODE_DIR LANG OUT.mp4 [--review]
+    python3 tools/assemble.py SHOW_DIR EPISODE_DIR LANG OUT.mp4 [--review [--scratch]]
 
 It reads episode.json for the order and lengths, and takes.json for what was picked:
   picks.shots    {"s01": "path"}            the take for each shot made by a video model
@@ -51,7 +51,8 @@ or from "from" to "to" in seconds. An episode made in stages (it has "beats") is
 which is another one in every take, isn't used at all.
 A cast member's "effect": "sky" keeps their words dry and clear, with a quiet lower copy under them and
 a short, quiet echo behind; while they speak the scene drops 9 dB and its hum (350 to 900 Hz) is
-thinned. Sound under any voice is lowered while it speaks. --review also shows a shot whose take is
+thinned. Sound under any voice is lowered while it speaks. With --scratch a computer says the English
+lines that have no recording at all, as in the animatic. --review also shows a shot whose take is
 still to come as its newest still, or as a card with its name. A recording whose words are no longer
 the plan's words is never used.
 
@@ -67,6 +68,7 @@ import math
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -136,6 +138,20 @@ def newest_that_fits(takes, sid, lang, secs, show, words):
             if voices.length((show / c["file"]).read_bytes()) <= secs:
                 return c["file"]
     return None
+
+
+def scratch(show, plan, takes, lang, folder):
+    """takes.json as a review reads it, with a computer's voice for each English line that isn't recorded yet, saved in `folder`."""
+    import roughcut  # here, because it needs this file first
+    primary, picks = episode.languages(plan)[0], takes.get("picks", {})
+    if lang != "en" or not roughcut.speaks():
+        return takes
+    theirs = dict(picks.get("voices", {}).get(lang, {}))
+    for shot in plan["shots"]:
+        sid, words = shot["id"], episode.narration(shot, lang, primary).strip()
+        if words and not theirs.get(sid) and not newest_that_fits(takes, sid, lang, shot["seconds"], show, words):
+            theirs[sid] = roughcut.said(words, shot.get("speaker", "narrator") == "narrator", shot["seconds"], Path(folder) / f"{sid}.wav")
+    return {**takes, "picks": {**picks, "voices": {**picks.get("voices", {}), lang: theirs}}}
 
 
 def misfits(plan, takes):
@@ -614,12 +630,15 @@ def marks_of(take):
         *about(take, "v", *COLOURS)) if take else ""
 
 
-def make(show, ep, lang, out, review=False):
+def make(show, ep, lang, out, review=False, spoken=False):
     show, ep, out = Path(show), Path(ep), Path(out)
     plan, takes, cast = opened(show, ep)
     shape(plan)
-    cuts = cutting_list(show, plan, takes, cast, lang, review, ep)
-    return cuts, film(show, cuts, takes.get("picks", {}).get("music"), out)
+    with tempfile.TemporaryDirectory() as tmp:
+        if review and spoken:
+            takes = scratch(show, plan, takes, lang, Path(tmp).resolve())
+        cuts = cutting_list(show, plan, takes, cast, lang, review, ep)
+        return cuts, film(show, cuts, takes.get("picks", {}).get("music"), out)
 
 
 def film(show, cuts, music, out):
@@ -641,12 +660,12 @@ def film(show, cuts, music, out):
 
 
 def main(argv):
-    args = [a for a in argv[1:] if a != "--review"]
-    if len(args) != 4 or any(a.startswith("--") for a in args):
-        print("usage: assemble.py SHOW_DIR EPISODE_DIR LANG OUT.mp4 [--review]")
+    args = [a for a in argv[1:] if a not in ("--review", "--scratch")]
+    if len(args) != 4 or any(a.startswith("--") for a in args) or "--scratch" in argv and "--review" not in argv:
+        print("usage: assemble.py SHOW_DIR EPISODE_DIR LANG OUT.mp4 [--review [--scratch]]")
         return 2
     try:
-        cuts, wrong = make(*args, review="--review" in argv)
+        cuts, wrong = make(*args, review="--review" in argv, spoken="--scratch" in argv)
     except (Refused, OSError, ValueError) as e:
         print(f"refused: {e}")
         return 1

@@ -457,6 +457,8 @@ From the plans of three finished films (28 Dec).
   and paint in what is missing before it is laid into a frame. (26 Dec)
 - **Tell a video model what to show, never what to leave out.** "No mark on his forehead" painted one there, and "the blue boy's skin is bare"
   turned his friend blue. (26 Dec)
+- **Describe a shadow as a flat patch of shade.** "A huge winged shadow glides over them" put the creature itself into the picture. And give
+  each of a group their own way from start to end: three children who changed places came back as four. (31 Dec)
 - **Look at the sharp version as if it were a new take.** Smoke became a snake, and eyes that shut for a moment stayed shut. Say what doubtful
   things are, and when. (26 Dec) It can add marks, jewellery, fangs or another colour. The cure is free: enlarge the small take with an
   upscaler that runs here, and put it back where the two disagree. (28 Dec)
