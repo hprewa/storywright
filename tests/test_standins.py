@@ -85,6 +85,23 @@ class StandIns(unittest.TestCase):
         self.assertEqual((dot(file, 0.5, 0.5), dot(file, 0.25, 0.12)), ((0x6b, 0x45, 0xa0, 255), (0xff, 0x14, 0x14, 255)))
         self.assertEqual((standins.drawn(BENT, "left", "#6b45a0"), standins.drawn(BENT, "left", "#000000") == file), (file, False))
 
+    def test_one_can_borrow_a_picture_that_is_there(self):
+        """The hero hangs by his knees, before anyone has painted that: upside down, with some air under his head, and one arm more."""
+        hangs = {"from": "cast/hero.png", "turn": 180, "room": [0, 0, 0, 0.25], "parts": [["line", 0.05, [0.5, 0.5], [0.5, 0.97]]],
+                 "under": [["oval", 0.5, 0.9, 1, 0.1, "#ffffff"]]}
+        file = standins.drawn(hangs, "us", "#00ff00", self.show)
+        self.assertEqual(view.picture_size(file), (240, 600))  # 200 by 400, and a quarter more below
+        hero = dot(self.show / "cast" / "hero.png", 0.31, 0.63)
+        for at, (x, y) in {"his skirt": (0.69, 0.37 * 0.8)}.items():
+            for a, b in zip(dot(file, x, y), hero):
+                self.assertAlmostEqual(a, b, delta=4, msg=at)
+        self.assertEqual((dot(file, 0.5, 0.95), dot(file, 0.1, 0.9), dot(file, 0.02, 0.02)[3]), ((0, 255, 0, 255), (255, 255, 255, 255), 0))
+        self.lay["people"]["hero"]["poses"]["hang"] = {"stand_in": hangs, "looks": "us", "flies": True}
+        self.save()
+        self.assertTrue(layout.load(self.ep)["people"]["hero"]["poses"]["hang"]["waits"])
+        with self.assertRaisesRegex(ValueError, "borrows cast/nobody.png"):
+            standins.drawn({**hangs, "from": "cast/nobody.png"}, "us", "#00ff00", self.show)
+
     def test_whoever_looks_away_has_no_face(self):
         eye = tuple(int(standins.EYE[k:k + 2], 16) for k in (1, 3, 5)) + (255,)
         self.assertEqual([dot(standins.drawn("person", looks, "#aabbcc"), 0.62, 0.1) == eye for looks in ("us", "away")], [True, False])

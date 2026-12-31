@@ -75,6 +75,12 @@ summary{cursor:pointer;color:var(--mark)}details ul{margin:.3em 0;padding-left:1
 .faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
 .faces figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
 .cuts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 8px}.cuts figure{margin:0}.cuts figcaption{font-size:.8rem;color:var(--soft)}
+.covered{position:relative;overflow:hidden;border-radius:8px}
+.covered::before,.covered::after{content:"";position:absolute;background:rgba(20,18,25,.34)}
+.covered::before{left:0;right:0;bottom:0;height:var(--below)}.covered::after{right:0;top:0;bottom:var(--below);width:var(--right)}
+.pair.tall{grid-template-columns:1fr 1fr}.pair.tall.one{max-width:50%}
+.pair.tall.many{grid-template-columns:repeat(3,1fr)}.pair.tall figcaption{font-size:.85rem}
+.more{max-width:420px;margin:0 auto}
 .good{color:#2f6b34}.bad{color:#a3271d}
 .film{position:sticky;top:0;z-index:2;background:var(--paper);padding:6px 0 8px;margin:0 -4px}
 video{display:block;width:100%;max-height:46vh;border-radius:8px;background:#000}
@@ -101,6 +107,13 @@ def picture(path, wide=960, alt="", upright=False):
     if run.returncode:
         raise Refused(f"can't read {path}: {run.stderr.decode()[-200:]}")
     return f'<img alt="{escape(alt)}" src="data:image/jpeg;base64,{base64.b64encode(run.stdout).decode()}">'
+
+
+def framed(lay, plan, path, alt):
+    """One picture of the film as an <img>; in an upright film, with what buttons and text will cover drawn over it."""
+    over = layout.clear(lay, plan)
+    return f'<div class="covered" style="--below:{over["below"]:.0%};--right:{over["right"]:.0%}">{picture(path, 540, alt)}</div>' if over else (
+        picture(path, alt=alt))
 
 
 def first_up(words):
@@ -160,12 +173,13 @@ def shot_cards(lay, plan, frames, file_of, waits=(), on=None):
             waiting_yet = (f["shot"], f["which"]) in waits
             rough = "<b>Not painted yet: this is its rough frame.</b> " if waiting_yet else ""
             shows = escape(bears(lay, on(f))) if on and not waiting_yet else ""
-            figures.append(f'<figure>{picture(file_of(f), alt=what)}<figcaption><b>{first_up(f["which"])}</b> {rough}{escape(what)}{star}'
+            figures.append(f'<figure>{framed(lay, plan, file_of(f), what)}<figcaption><b>{first_up(f["which"])}</b> {rough}{escape(what)}{star}'
                            + (f"<br><b>Should show</b> {shows}." if shows else "") + "</figcaption></figure>")
         moves = travels(lay, plan, shot)
+        side = (" two" if len(mine) > 1 else "") if not layout.clear(lay, plan) else " tall" + {1: " one", 3: " many"}.get(len(mine), "")
         out.append(f'<section class="shot"><h3>{n}. {escape(shot["picture"])}</h3><div class="soft">{escape(shot["id"])} · '
                    f'{shot["seconds"]:g} s{" · the camera " + escape(moves) if moves else ""}</div>'
-                   f'<div class="pair{" two" if len(mine) > 1 else ""}">{"".join(figures)}</div></section>')
+                   f'<div class="pair{side}">{"".join(figures)}</div></section>')
         last = shot
     return out
 
@@ -288,9 +302,11 @@ def faces(show, lay, plan, cast):
     return out
 
 
-def verdict(found, fine, lay):
+def verdict(found, fine, lay, plan=None):
     if not found:
-        return f'<p class="good">{escape(fine + (" An upright cut still shows whoever each picture is about." if lay.get("upright") else ""))}</p>'
+        also = " An upright cut still shows whoever each picture is about." if lay.get("upright") else (
+            " No face and no blow lies where YouTube's buttons and text are." if plan and layout.clear(lay, plan) else "")
+        return f'<p class="good">{escape(fine + also)}</p>'
     return f'<p class="bad">The checks found {len(found)} thing{"s" if len(found) > 1 else ""} to fix:</p><ul>' + "".join(
         f"<li>{escape(line)}</li>" for line in found) + "</ul>"
 
@@ -318,6 +334,13 @@ def asked(lay):
     return out
 
 
+def besides(show, lay):
+    """What else a layout has for the person to decide on, such as a logo ("more")."""
+    return [part for one in lay.get("more", []) for part in (
+        f"<h2>{escape(one['title'])}</h2>", f"<p>{escape(one['says'])}</p>",
+        f'<div class="more">{picture(Path(show) / one["file"], 720, one["title"])}</div>')]
+
+
 def layout_pack(show, ep):
     show, ep = Path(show), Path(ep)
     lay, plan, cast = layout.opened(show, ep)
@@ -332,7 +355,9 @@ def layout_pack(show, ep):
                "Sheets are made once the rough cut is approved.</p>"] if any(map(standins.waits, [
                    pose for man in images.read(ep / "layout.json")["people"].values() for pose in man["poses"].values()])) else []),
             verdict(layout.problems(show, lay, plan, cast), "The automatic checks pass: everyone is placed, in shot, on their own side, "
-                    "the same size on every camera, and nobody vanishes.", lay)]
+                    "the same size on every camera, and nobody vanishes.", lay, plan),
+            *(["<p class=\"soft\">The film is made upright, 9:16. What is a little darker in the pictures, at the lower and the right edge, is where "
+               "buttons and text will lie over them.</p>"] if layout.clear(lay, plan) else []), *besides(show, lay)]
     where = {b["id"]: b["place"] for b in plan["beats"]}
     for name, place in lay["places"].items():
         first = next((f for f in frames if where[f["beat"]] == name), None)

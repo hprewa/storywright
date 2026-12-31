@@ -70,6 +70,11 @@ The plan's beats (tools/beats.py) say who is where; EPISODE_DIR/layout.json says
   tools/effects.py knows of a light may stand here too: "twist", "rays", "sparks", "grow", "fade", "cast", "seconds", "frames", "colours", "jolt".
 - "dark": ["giant"] in a shot, a dark shape against the light. Right in front of the sun someone can be that alone, in a place that is
   lit as usual, and then a little of their own colour is left.
+- a film that is made upright says so in the plan ("settings": {"aspect": "9:16"}), and all of its pictures are drawn and measured in that
+  shape. A camera whose "picture" was painted wide has its "shape": "16:9", and only crops of it are looked through: "centre" is in shares of
+  the wide picture, and "zoom" goes by its height. "clear": {"below": 0.25, "right": 0.15} is how much of an upright picture the buttons
+  and the text of the place it is shown in may cover: no face and no blow lies there. Those two are what it is if nothing is written.
+- "more": [{"title": "The logo", "says": "...", "file": "cast/logo.png"}] is what else the pack shows, for the person to decide on.
 - "upright": 0.25, if an upright cut (a Short) will be made from the middle of it: how far from the edges the middle of whoever a picture
   is about must stay, as a share of the width. That is the first in the shot's cast, unless its "about" names another, {"end": "hero"}.
   The cut itself is measured too: see "Checked".
@@ -88,6 +93,7 @@ nothing; the light doesn't change at a cut inside one place; the thumbnail, whet
 face of the first in its cast, big enough for a phone; a big dark shape stands in a place that is dark too, with the sun in the picture,
 or right in front of the sun. If an upright cut will be made, it keeps whoever a picture is about, and the place where two touch; and in
 each shot it shows, at one end at least, the face of either side of a fight that the wide picture shows, and something of the threat.
+In a film that is made upright, no face and no blow lies where buttons and text will cover it ("clear").
 Someone is in a picture when their outline is: the empty corner under a wing is nobody.
 """
 
@@ -115,12 +121,15 @@ JUMP = 1.25  # two views of one moment from the same side must differ more than 
 BLACK = 0.3  # of the picture's height: a dark shape as tall as this isn't far off, so whatever is around it is dark too
 POSTER = 0.5  # of the picture's height: the least that whoever a thumbnail is about must be, or a phone shows no face
 KEPT, AIR = 0.9, 0.03  # an upright cut keeps so much of whoever a picture is about, and a face no nearer its edge than this, in picture widths
+COVERED = {"below": 0.25, "right": 0.15}  # of an upright picture, as good as covered by buttons and text where Shorts are watched
+CHIN = 0.07  # from the middle of a face to its edge, as a share of whoever has it
 FAR, ROOM = 1.5, 1.5  # someone so many times as far away as another seems to touch them, unless so many of that one's heights lie between
 
 
 def load(ep):
     """layout.json, with a drawing in the place of every cut-out that waits for its sheet."""
-    return standins.put_in(images.read(Path(ep) / "layout.json"))
+    show = next((up for up in Path(ep).resolve().parents if (up / "cast.json").is_file()), Path("."))
+    return standins.put_in(images.read(Path(ep) / "layout.json"), show)
 
 
 def summed(what):
@@ -130,6 +139,7 @@ def summed(what):
 
 def drawn_from(show, lay, plan, frame):
     """A short sum of all that one rough frame is drawn from: where another one comes out, the frame is out of date."""
+    view.shape(plan)
     beat = next(b for b in plan["beats"] if b["id"] == frame["beat"])
     place, there = lay["places"][beat["place"]], {}
     gone = beats.lights(beat) if frame["bare"] else beats.lights(beat, beats.STRIKES)
@@ -143,14 +153,36 @@ def drawn_from(show, lay, plan, frame):
                           {k: v for k, v in pose.items() if k not in ("file", "props", "has", "sheet")},
                           None if pose.get("waits") else stage.sum_of(Path(show) / pose["file"]), view.spot(place, now["at"]),
                           {k: v for k, v in now.items() if k not in ("face", "props", "why")}]
+    shaped = [view.aspect_of(plan)] if view.aspect_of(plan) != "16:9" else []  # the older sums, all of wide pictures, stay what they were
     return summed([there, {k: place.get(k) for k in ("things", "sun", "colours")}, {k: v for k, v in eye.items() if k not in ("from", "has")},
                    eye["picture"] and stage.sum_of(Path(show) / eye["picture"]), beats.things(plan, beat) or None, effects,
-                   place["spots"] if effects else None, frame["dark"]])
+                   place["spots"] if effects else None, frame["dark"], *shaped])
+
+
+def shapeless(lay, plan):
+    """What is wrong with the cameras that a plan looks through, for the shape of its pictures, as lines of text."""
+    out, where, aspect = [], {b["id"]: b["place"] for b in plan["beats"]}, view.aspect_of(plan)
+    if aspect == "9:16" and lay.get("upright"):
+        out.append("the film is made upright, so nothing is cut from its middle: leave 'upright' out of the layout")
+    used = dict.fromkeys((where.get(bid), name) for s in filter(None, [*plan["shots"], beats.poster(plan)]) if s.get("beats")
+                         for bid, name in ((s["beats"][end], beats.camera(s, end)) for end in (0, -1)))
+    for at, name in used:
+        cameras = lay.get("places", {}).get(at, {}).get("cameras", {})
+        if name not in cameras or cameras[name].get("crop", name) not in cameras:
+            continue
+        eye = view.camera(lay["places"][at], name)
+        if eye.get("shape", aspect) != aspect:
+            out.append(f"the camera '{name}' in {at} has the shape {eye['shape']}: see it through a crop, in the film's own, {aspect}")
+        (left, top, share), narrow = eye["part"], eye.get("narrow", 1)
+        if eye["picture"] and narrow != 1 and min(left, top, 1 - left - share * narrow, 1 - top - share) < -1e-3:
+            out.append(f"the camera '{name}' in {at} looks past the edge of its picture: move its centre, or go closer")
+    return out
 
 
 def misplaced(show, lay, plan, cast):
     """What the beats name and the layout or the sheets don't have. Nothing else can be checked until this is empty."""
-    out, show = [], Path(show)
+    view.shape(plan)
+    out, show = shapeless(lay, plan), Path(show)
     mark = lay.get("landmark", {})
     if not mark.get("tall") or not (show / mark.get("file", "?")).is_file():
         out.append("the landmark needs its height ('tall') and a picture ('file') for the lineup")
@@ -278,7 +310,7 @@ def against(show, place, eye, people, shown):
     if not sun or not all(0 < at < 1 for at in sun):
         out.append("its camera looks against the light, but the sun isn't in its picture: turn it, or give it a sun of its own")
     if eye["picture"]:
-        now, meant = view.inky(Path(show) / eye["picture"], eye["part"]), view.inky(view.backdrop(eye, place, (160, 90)))
+        now, meant = view.inky(Path(show) / eye["picture"], eye["part"], eye.get("narrow", 1)), view.inky(view.backdrop(eye, place, view.small(160)))
         if now < view.ENOUGH * meant:
             out.append(f"its camera looks against the light, but its picture of the place is lit from the front: {now:.0%} of it is dark, and "
                        f"{meant:.0%} would be")
@@ -362,6 +394,37 @@ def cut_upright(show, lay, plan, pictures):
         if sid in fought and threat not in faces and not any(threat_shown(show, lay, plan, f, threat, view.MIDDLE) for f, _, _ in them):
             out.append(f"{called(sid)}: an upright cut would show nothing of {lay['people'][threat]['name']} in " + (
                 "it" if own else f"{'any' if them[2:] else 'either'} of its pictures"))
+    return out
+
+
+def clear(lay, plan):
+    """How much of the pictures of an upright film may be covered where it is shown: {"below", "right"}, in shares; None for a wide one."""
+    return {**COVERED, **lay.get("clear", {})} if view.aspect_of(plan) == "9:16" else None
+
+
+def covered(show, lay, plan, pictures):
+    """The faces and the blows of an upright film that lie under the buttons and the text of the place where it is shown, as lines of text."""
+    out, over, by_id = [], clear(lay, plan), {b["id"]: b for b in plan["beats"]}
+    below, right = f"in the bottom {over['below']:.0%}", f"in the last {over['right']:.0%} at the right"
+    for frame, people in pictures:
+        if frame["shot"] == beats.THUMBNAIL:
+            continue
+        beat, name = by_id[frame["beat"]], f"{frame['shot']} {frame['which']}"
+        place, there = lay["places"][beat["place"]], view.present(show, people.values())
+        eye = view.camera(place, frame["camera"])
+        for who in sorted(there):
+            f = people[who]
+            if "face" in f["points"] and view.face_shows(f):
+                x, y, chin = *f["points"]["face"], CHIN * f["box"][3]
+                out += [f"{name}: {lay['people'][who]['name']}'s face lies {where}, where buttons and text cover it: {how}" for bad, where, how in (
+                    (over["below"] and y + chin > 1 - over["below"], below, "tilt the camera down, or go wider"),
+                    (over["right"] and x + chin / view.ASPECT > 1 - over["right"], right, "move them, or the camera")) if bad]
+        for a, b in beat.get("contact", []):
+            if all(n.partition(".")[0] in there for n in (a, b) if n not in {e["what"] for e in beat.get("effects", [])}):
+                boxes = [view.touched(n, beat, place, eye, list(people.values())) for n in (a, b)]
+                x, y = ((max(p[k] for p in boxes) + min(p[k] + p[k + 2] for p in boxes)) / 2 for k in (0, 1))
+                out += [f"{name}: {a} and {b} touch in {beat['id']}, but {where}, where buttons and text cover it"
+                        for bad, where in ((y > 1 - over["below"], below), (x > 1 - over["right"], right)) if bad]
     return out
 
 
@@ -449,6 +512,7 @@ def problems(show, lay, plan, cast):
                 if who in lay["people"] and who not in shown]
         before = (frame, place, lit)
     out += cut_upright(show, lay, plan, pictures) if lay.get("upright") else []
+    out += covered(show, lay, plan, pictures) if clear(lay, plan) else []
     for sid, shot in shots.items():
         if not shot.get("beats"):
             continue
@@ -476,6 +540,7 @@ def opened(show, ep):
     found = episode.problems(plan)
     if found or "beats" not in plan:
         raise Refused("; ".join(found) or "the plan has no beats yet (tools/beats.py says how to write them)")
+    view.shape(plan)
     return load(ep), plan, images.cast_of(show, ep)
 
 

@@ -101,6 +101,8 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
 ## Part 4: assemble
 - [x] 4.1 `tools/assemble.py`: the 16:9 master, and a marked draft before every shot is filmed (2026-12-24)
 - [ ] 4.1b 9:16 crop for Shorts, with captions
+- [ ] 4.1b2 A film made upright (9:16) from the start: the layout, its checks and its pack are built and tested (2026-12-31); the rough cut,
+      the stills, the takes and the edit come next
 - [x] 4.1c Softer cuts: dissolves, page turns and dips set in the plan, and scene sound that carries over
       every cut; a gap in it is now a fault, and so is a file phones can't play (2026-12-25)
 - [ ] 4.1d Sound effects on their frames, and how the music sits, set in the plan. Built and tested; waiting for Harsh

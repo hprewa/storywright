@@ -463,3 +463,15 @@ Append-only, newest at the bottom.
   on from. Why: nobody has needed it yet, and it is refused with a plain sentence, not half done.
 - 2026-12-31: Seals that were given before this hold. What an approval of the edit holds changes only for an episode that has such a stretch, and
   then it holds the old takes' own bytes too. Why: a person isn't asked for a yes again because a tool has changed.
+- 2026-12-31: A film's shape is said once, in its plan (`settings.aspect`, 16:9 or 9:16), and the layout draws and measures everything in it. Why: a
+  wide film with an upright cut and a film that is made upright are two things. The first has a frame inside the frame, the second has one frame,
+  and every size, crop and check goes by its width.
+- 2026-12-31: In an upright film the middle of a face, with a little for its edge, and the place of a blow stay out of the bottom 25% and the last
+  15% at the right. The two shares can be changed in the layout ("clear"). Why: the place it is shown in puts its buttons and its text there, and
+  gives no exact measure of them, so the first is what the person asked for and the second is chosen.
+- 2026-12-31: A stand-in may borrow a picture that the show has, turned over or drawn on. Why: a boy who hangs upside down with butter in his hand
+  can't be judged in ovals and lines, and a sheet for him costs money that isn't approved yet.
+- 2026-12-31: A shadow over somebody is drawn lighter on them, and falls on the ground at their feet too; a light that comes out of a face is drawn
+  as a veil over it. Why: in both the rough picture hid the face, which is what the picture was about.
+- 2026-12-31: The outline of a shadow has at most 3000 rows. Why: one that lies right at a camera's feet asked for a picture of 160,000, and the
+  check stopped with an error.

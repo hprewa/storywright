@@ -70,6 +70,12 @@ shot. Here it is decided once, in metres. Every picture is then made from it, an
   that it goes along with them. The pack and the rough cut show it. The stills are painted without it, over a rough frame of their own
   (`s08_end_filmed.jpg`), once the beat says what is `filmed`.
 - **A cut at one moment changes the view clearly:** closer, wider, or round to another side.
+- **A film that is watched on a phone held upright is made upright** (`"aspect": "9:16"` in the plan's settings), not cut out of a wide
+  one. Put people above and below each other, or one behind the other and higher, not side by side. A camera a little above the head of
+  whoever is near shows those behind over it. Buttons and text cover the bottom quarter and the last 15% at the right: the check keeps
+  faces and blows out of there, and the pack shades it. A place that was painted wide is looked through by crops (`"shape": "16:9"`).
+- **A stand-in that is bent out of a cut-out you have** (`"from"`; the header of `tools/standins.py`) is judged much better than plain
+  shapes: the same person upside down, or with both arms up.
 - **If a Short will be cut from it, set `upright` before the first camera is placed.** Whoever a shot is about stays in the middle
   third, and two who face each other stand one in front of the other: the camera low behind the hero, the giant over him. The check
   measures the upright cut, and the pack shows it for every picture.
