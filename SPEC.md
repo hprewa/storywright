@@ -39,7 +39,8 @@ as a rough film that is drawn in code: what is too long, who has nothing to do a
 
 Every stage ends at a gate: its automatic checks pass, then Harsh approves. `tools/stage.py` keeps the order, runs the checks,
 and records each approval with its date, Harsh's own words, and a seal of what was approved. If that changes later, the approval no
-longer holds. The lines and voices of the first language are sealed, not those that follow in others. The tools that spend money
+longer holds. The lines and voices of the first language are sealed, not those that follow in others, and of a character's faces those
+that the episode shows, not those that other episodes add. The tools that spend money
 refuse to run ahead of a gate. The beats, the layout and the rough cut can also be approved but for one picture: the stills of the
 others are made meanwhile, and that one, with whatever shows the same moment, waits for its own approval.
 
@@ -51,7 +52,7 @@ others are made meanwhile, and that one, with whatever shows the same moment, wa
 | 4. keyframes | a sheet for every new face and pose, a painted start still for every shot, an end still wherever the ending matters, and the thumbnail if it is a still of its own, made from the rough frames and the sheets (`tools/keyframes.py`) | `tools/scale.py stills`, `tools/takes.py stills` | the board (`tools/board.py keyframes`) |
 | 5. animatic | the stills in time, with temporary voice, music and effects | `tools/animatic.py` | the film, watched at full speed |
 | 6. motion | two to four takes of every shot, from its start still to its end still, without the light that the edit draws; and that light, laid over the picked ones (`tools/light.py`) | `tools/takes.py`, `tools/scale.py takes` | the picks, joined, beside their stills (`tools/board.py motion`) |
-| 7. edit | the cut: on the move, without the settling frames, a flash over what no model can move, the light of the plan over its takes, and a look on a shot whose light turns (`tools/grade.py`) | `tools/cuts.py`, `tools/light.py` | the cut |
+| 7. edit | the cut: on the move, without the settling frames, a flash over what no model can move, the light of the plan over its takes, a look on a shot whose light turns (`tools/grade.py`), and an earlier take in the place of a shot, if the person likes that one better (`picks.instead`, `tools/assemble.py`) | `tools/cuts.py`, `tools/light.py` | the cut |
 | 8. sound | one continuous track: a bed, the music, an effect on every contact and for every key sound, the voices | `tools/cuts.py`, `tools/assemble.py` | the cut with its sound |
 | 9. final | the finished film, held against the pass bar of its brief | all of the above, on the finished file | the film |
 
@@ -80,6 +81,9 @@ others are made meanwhile, and that one, with whatever shows the same moment, wa
   its effect, and the sound doesn't jump by 3 dB at any.
 - **What they don't see.** Whether the acting is right, a foot slides, a move looks real, or a stranger can follow the story.
   A check that can't measure something says so, and the page to approve lists it.
+- **What the person liked stays in the running.** A shot that replaces one they had marked "keep" is shown to them beside it at every gate, and
+  in motion as soon as anything moves, until they have chosen. If the older one wins after all, the edit shows it in the place of the new
+  one, and what was approved before the edit stays as it is.
 - **Contact is always on a picture,** and nobody leaves without a picture that shows where they went.
 - **What the model can't do** (flips, tumbles, two who grapple) is acted out by a person for it to copy, or hidden in a cut or
   a flash. The plan has to say which.
@@ -156,7 +160,8 @@ Each part has "done when" criteria. "Looks fine" does not move it forward.
 ### Part 2: cast
 - Skill `cast`: one reference sheet per character (front, three-quarter, side, back) in the
   show's style, made in Nano Banana with the style line and a style reference attached.
-- `cast.json` lists each character, their sheet, a one-line look description and their voice.
+- `cast.json` lists each character, their sheet, a one-line look description and their voice. An episode can have one of its own, for
+  what is so in it alone.
 - A show can have a second look beside its first: a game's flat 2D art and a 3D film look, say. The second
   look has entries and sheets of its own, made from the first look's sheets. An entry can carry its own words
   and pictures (`sheet_prompt`, `sheet_refs`), and a place that shots must match can have a sheet too.

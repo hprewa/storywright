@@ -436,6 +436,78 @@ Append-only, newest at the bottom.
   from the film alone, at full speed, and there a boy who grows for a second and a coat that is clean again go by unseen.
 - 2026-12-29: That page shows what the checks found as a number at each shot, to be opened. Why: a phone would have shown a hundred lines before the
   first picture.
+- 2026-12-30: The moment at which one beat takes over from the one before is worked out in one place (`moves.Way.turns`), and the light goes by it.
+  Why: it was worked out twice, with two roundings. In a real fight a beam began at 0.65 seconds by the one and a hair later by the other, and
+  the light tool stopped with an error, which would have kept the gate of the edit shut. The light in the beat of a blow stopped it as well: the
+  rough cut has that beat only from just before the blow, and the light was looked for from half-way on.
+- 2026-12-30: Of the faces in `cast.json`, the approval of a layout holds those that the episode's own beats show, and no others. Why: a character
+  is in many episodes, and the pack shows only the faces that this one needs. When two episodes were joined, each one's new faces of the same
+  boy ended the approval of the other's layout, though not a picture of it had changed.
+- 2026-12-30: A layout that was sealed the old way, with every face, still holds, and is sealed the new way when the next approval is given. Why:
+  the person shouldn't be asked for a yes again because a tool has changed. The new seal is written only at a moment when the old one is found
+  to fit, so it can't cover up a change.
+- 2026-12-30: An episode can have a `cast.json` of its own, and what stands there of somebody goes before the show's. Why: two episodes made at the
+  same time had each drawn a face called "determined" for the same boy, and each finds him by another blue, because other things stand around
+  him. One file can't hold both, and whichever had given way would have lost its approval or its measurements.
+- 2026-12-30: A line about somebody whom the show's cast doesn't have is refused in it, unless it is a whole entry with a sheet. Why: with the name
+  written wrong nothing would happen, and nobody would know.
+- 2026-12-31: The edit may show earlier takes in the place of planned shots (`picks.instead` in `takes.json`), and the plan and every approval before
+  the edit stay as they are. Why: the person liked a fight of the first test better than the one that had gone through all the stages. Written into
+  the plan as if they had been staged, the old takes would have failed the checks of the beats, the layout and the rough cut, rightly, and either
+  the checks or the record would have had to be bent. What the person did decide is a matter of the edit, and is recorded as that.
+- 2026-12-31: Such a stretch lasts exactly as long as the shots that it replaces, and plays at the speed it was filmed. Why: nothing after it moves,
+  so the approved timing, the sounds and the music hold; and whoever wants another length changes the plan, which is a decision of its own.
+- 2026-12-31: "why" is required, and it is shown wherever the stage is shown. Why: a film that shows something else than its plan has to say so, and
+  who wanted it, or the next session puts it "right" again.
+- 2026-12-31: A shot with a line, a wordless voice or a look can't give way to an earlier take, and neither can one that the next shot goes straight
+  on from. Why: nobody has needed it yet, and it is refused with a plain sentence, not half done.
+- 2026-12-31: Seals that were given before this hold. What an approval of the edit holds changes only for an episode that has such a stretch, and
+  then it holds the old takes' own bytes too. Why: a person isn't asked for a yes again because a tool has changed.
+- 2026-12-31: A film's shape is said once, in its plan (`settings.aspect`, 16:9 or 9:16), and the layout draws and measures everything in it. Why: a
+  wide film with an upright cut and a film that is made upright are two things. The first has a frame inside the frame, the second has one frame,
+  and every size, crop and check goes by its width.
+- 2026-12-31: In an upright film the middle of a face, with a little for its edge, and the place of a blow stay out of the bottom 25% and the last
+  15% at the right. The two shares can be changed in the layout ("clear"). Why: the place it is shown in puts its buttons and its text there, and
+  gives no exact measure of them, so the first is what the person asked for and the second is chosen.
+- 2026-12-31: A stand-in may borrow a picture that the show has, turned over or drawn on. Why: a boy who hangs upside down with butter in his hand
+  can't be judged in ovals and lines, and a sheet for him costs money that isn't approved yet.
+- 2026-12-31: A shadow over somebody is drawn lighter on them, and falls on the ground at their feet too; a light that comes out of a face is drawn
+  as a veil over it. Why: in both the rough picture hid the face, which is what the picture was about.
+- 2026-12-31: The outline of a shadow has at most 3000 rows. Why: one that lies right at a camera's feet asked for a picture of 160,000, and the
+  check stopped with an error.
+- 2026-12-31: The edit can show a finished film, or a stretch of it, as a shot (`film`), at its own speed and with its own sound, which may ring on.
+  Why: a video is built around a scene that was finished and approved first, and it should come in untouched. A take's sound is mirrored where it is
+  short, and faded over its cut; a finished film's isn't.
+- 2026-12-31: Such a film must have the shape of the new one, or it is refused. How a wide film is framed for an upright one, shot by shot, stays
+  with the show for now. Why: a crop from the middle would be the easy way, and cuts off whoever stands at the side. One show has done it once; a
+  tool for it can come when a second one needs it.
+- 2026-12-31: A rough cut isn't out of date when the bytes of a film in it change, only when its place in the plan does. Why: some of its shots may
+  be filmed again after the approval, as every take is.
+- 2026-12-31: A rough film that is upright is 720x1280, and the finished one 1080x1920. Why: the first is watched once on a phone and sent there,
+  the second is what is posted.
+- 2026-12-31: In an upright rough cut what we hear is written below the shot's number, in short rows, and all stand-ins share one caption. Why:
+  there is no room beside it, and two lines about what isn't painted yet pushed out what everyone does.
+- 2026-12-31: A sheet is wide, 16:9, whatever shape the episode has, on the API route and on the cards; `sheet_aspect` in the show's cast file makes
+  one another shape. Why: several views stand beside each other on it, and an upright episode would have squeezed them into a narrow picture.
+- 2026-12-31: In an animatic a camera that moves in glides over the start still for seven tenths of the shot, then melts into the end still. A camera
+  that goes back, or leaves the picture, still cuts. Why: a cut in the middle of a camera move hides what the animatic is there to judge, its pace,
+  and what lies outside the start still isn't painted.
+- 2026-12-31: How far it glides is measured on the two stills, along the way the layout gives. Why: in one show the layout's way was right for whoever
+  stands near, but the painted house behind them grew less, so the picture jumped back when it melted.
+- 2026-12-31: `--scratch` lets a computer say the lines that aren't recorded yet, English only, and the tool names each one. Why: how long a line
+  takes decides the length of its shot, and nothing is recorded before the sound stage.
+- 2026-12-31: `assemble.py --review --scratch` lets a computer say the English lines that have no recording, as the animatic does. Why: small takes
+  are judged as a film with its pace, and the lines are only recorded at the sound stage. It needs `--review`, and never becomes a pick.
+- 2026-12-31: A take is booked at what its reply says was used, as a still already was. Why: the price by the second leaves out what is sent and what
+  the model thinks. One take thought for $0.59, and a budget that doesn't see that isn't one.
+- 2026-12-31: Someone who is out of sight in both stills of a shot isn't measured in its takes; only what is twice as big as anything in their colour
+  in those stills counts as them, and is said to turn up. Why: a door in the hero's blue was called the hero in shots he isn't in.
+- 2026-12-31: Whose face lies in the lower half of the file of their pose hangs upside down, and has their head at their bottom. Why: a closer piece
+  that shows it was said to cut it off.
+- 2026-12-31: A shot that shows a finished film lists that film's own cuts ("cuts", in its seconds). Why: the edit's check held every one of them for
+  a fault. A listed cut that isn't seen is a fault too, so the list can't hide a wrong film.
+- 2026-12-31: The checks of the sound and the final stage set the film's shape from the plan first, as making the film does. Why: the first upright
+  film to get there passed when it was made, and its own stage then called the upright films inside it another shape.
 - 2026-12-29: `shots.py fix` also takes a pick that was mended in code, and gets its length and resolution from the file. Why: the log only knows what
   was filmed, so a take with dust laid over it could be picked and edited, but no sharp version could be made from it. Every second that was begun
   counts as a whole one, so the limit is never passed.

@@ -40,6 +40,9 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
 - [x] S.3g What the first episode with a long fight needed for its layout and rough cut: palms, names for spots given in numbers, poses that change just
       before a blow and not half-way, things in the cast that have no face, captions that hide nobody, and pages that can still be read: a map for
       every few shots, both heroes in the table of the fight, one list of questions. Built and tested; merged by Harsh (2026-12-28)
+- [ ] S.3h Episodes that share their characters and are made at the same time: the approval of a layout holds only the faces that its own beats show,
+      and an episode can have a `cast.json` of its own for what is so in it alone (a face of the same name, the colour that finds somebody in
+      its places). Built and tested, and tried on a copy of a show in which two such episodes were joined (2026-12-30); waiting for Harsh
 - [ ] S.4 The keyframes: skill, `tools/keyframes.py`, the board. Built and tested. A real episode's stills are made (2026-12-26),
       each as an edit of its rough frame, but for three that wait for the approval of one picture. What that needed is in too: requests
       that say what stays before what changes, and a size check that looks at outlines where the light changes the colours
@@ -49,16 +52,21 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
 - [ ] S.6b Light that is drawn in code over a take: beams, glows, flashes and impact frames (`tools/effects.py`). Tried on one shot of a finished
       fight, and Harsh made it the rule (2026-12-28). In now: a beat says what is `filmed` without its light, the rough cut shows the light, stills and
       takes are asked for without it and refused if they aren't, `tools/light.py` drafts it for each picked take from the plan and draws it, and
-      the edit stops where some is missing. Built and tested, and tried on a take of that fight; no shot filmed without its light yet
+      the edit stops where some is missing. Built and tested, and tried on a take of that fight; no shot filmed without its light yet.
+      Mended (2026-12-30): it stopped with an error at a light that begins exactly half-way between two beats, or in the beat of a blow
 - [ ] S.6c Sizes and state in the takes, from Harsh's review of the first staged fight that was filmed (2026-12-29): `tools/scale.py takes` measures every
       piece of every take and flags two who touch and drift apart in size, what has happened to somebody (dust, damage, tiredness) stands in the
       beats and goes into the requests, and the still board and the new page of the takes (`tools/board.py motion`) list it beside every
       picture. Three lessons with their rules. Built and tested, and run on the small takes of that fight; waiting for Harsh
 - [ ] S.7 Edit and sound: `tools/cuts.py`, the flash, one bed under every cut. Built and tested, and tried on three real films. New: a
       look that turns the light of a shot (`tools/grade.py`, 2026-12-26), asked for in the review of the fourth layout pack
+- [ ] S.7b The edit may show an earlier take in the place of a shot (`picks.instead`), for when the person likes the older one better: as long
+      as what it replaces, with their words as the reason, and with the plan and the approvals before it unchanged. Built and tested, and used
+      once on a real fight (2026-12-31); waiting for Harsh
 - [ ] S.8 Failed checks are logged, and what keeps coming back is named: `tools/fingerprints.py`. Built and tested
 - [ ] S.9 The craft checks (rule 12), the retell test and the reference profile: waiting for the file from Harsh
-- [ ] S.10 A first film made through all nine stages, approved by Harsh
+- [x] S.10 A first film made through all nine stages, approved by Harsh: a fight of 35 seconds (2026-12-31). It is part of a longer video,
+      whose other shots have begun at the first stage
 
 ## Part 1: story
 - [x] 1.1 Story skill used on a first episode of a real show (2026-12-24; script waits for approval)
@@ -93,6 +101,10 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
 ## Part 4: assemble
 - [x] 4.1 `tools/assemble.py`: the 16:9 master, and a marked draft before every shot is filmed (2026-12-24)
 - [ ] 4.1b 9:16 crop for Shorts, with captions
+- [ ] 4.1b2 A film made upright (9:16) from the start: the layout, the rough cut and the animatic, with their checks and pages, are built and
+      tested (2026-12-31), and the edit joins films of that size, with a computer's voice for lines not recorded yet, and a take
+      is measured by who is in sight and which way up; still to do: the light (`effects.py`)
+- [x] 4.1b3 A finished film, or a stretch of it, as a shot of the edit, and a picture on a card (2026-12-31)
 - [x] 4.1c Softer cuts: dissolves, page turns and dips set in the plan, and scene sound that carries over
       every cut; a gap in it is now a fault, and so is a file phones can't play (2026-12-25)
 - [ ] 4.1d Sound effects on their frames, and how the music sits, set in the plan. Built and tested; waiting for Harsh

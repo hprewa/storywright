@@ -12,7 +12,8 @@ the camera, or a light that flickers, changes the outlines on every frame: a cut
   plan doesn't have was made by the video model, inside its take. A flash or an impact that the edit draws where the plan has it is no cut,
   and may hide one.
   A join the plan marks as "continuous" (tools/beats.py) is the other way round: there a cut that shows is the fault. One that
-  lies in the dark or in a flash doesn't show. A shot made of two takes that meet in a flash says what it is in "joined".
+  lies in the dark or in a flash doesn't show. A shot made of two takes that meet in a flash says what it is in "joined". A shot that shows a
+  finished film ("film", tools/assemble.py) says where that has its own cuts, in its own seconds: "cuts": [5, 7.25].
 - settle: just before a cut the picture still moves. A generated take slows down at its end; a cut there makes the film
   stop and start. Movement is measured where the picture moves most, against the shot's own.
 - jump: the half second after a cut is within 3 dB of the half second before it. Where someone speaks, only what is
@@ -29,9 +30,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import assemble  # noqa: E402
 import beats  # noqa: E402
 import episode  # noqa: E402
 import fingerprints  # noqa: E402
+import images  # noqa: E402
 from images import Refused  # noqa: E402
 
 FPS, WIDE, HIGH = 24, 160, 90
@@ -204,6 +207,13 @@ def misplaced(seen, shots, pale=(), blows=()):
         if how == "cut" and not near and not gone and not any(abs(at - first) <= BLOW for at in blows):
             out.append(f"{shot['id']}: the picture hardly changes at the cut to it, at {first / FPS:.2f} s, so it looks like a stutter: "
                        "run the two as one shot, or change the view more")
+        film = shot.get("film") or {}
+        for t in film.get("cuts", ()):
+            at = first + round((t - film.get("from", 0)) * FPS)
+            its = [c for c in seen if c[0] - NEAR <= at <= c[1] + NEAR]
+            known.update(its)
+            if not its and not any(a - NEAR <= at <= b + NEAR for a, b in pale):
+                out.append(f"{shot['id']}: the finished film it shows should have a cut at {t:g} s, {at / FPS:.2f} s into this one, and none is seen")
     for c in seen:
         if c not in known:
             shot = next((s for s, first, end, _ in shots if first <= c[0] < end), shots[-1][0])
@@ -261,7 +271,7 @@ def main(argv):
         print("usage: cuts.py FILM.mp4 [EPISODE_DIR]")
         return 2
     try:
-        plan = episode.load(Path(argv[2]) / "episode.json") if len(argv) == 3 else alone(argv[1])
+        plan = assemble.as_cut(episode.load(Path(argv[2]) / "episode.json"), images.load_takes(argv[2]))[0] if len(argv) == 3 else alone(argv[1])
         wrong = checks(argv[1], plan)
     except (Refused, OSError, ValueError, KeyError) as e:
         print(f"refused: {e}")

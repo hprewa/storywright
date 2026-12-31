@@ -155,6 +155,16 @@ From Harsh's fourth review of that layout (26 Dec), which approved all of it but
 - **Try a look on faces and skin, not only on the sky.** A look that makes a pale sky amber did the same to pale blue skin. Leave out what
   is clearly blue, and hold the graded picture beside the first one of the next shot.
 
+From Harsh's look at the finished cut (31 Dec), in which the clash of the two lights was weaker than the one of the first test.
+
+- **A frame that makes a fine thumbnail can be dead as a shot.** The new clash was one long shot from behind the hero, with the monster dark before
+  the sun: a strong still, and in motion a back and a monster that hardly stirred. Measured, 5% of the picture changed from one frame to the
+  next, against 14% in the older one. For every shot that is held, plan what goes on changing in it, and measure that against the version before.
+- **Two powers that push against each other are filmed from the side, with both faces in the picture.** Then both strain, the place where they
+  meet goes to and fro, and everyone sees who is winning. From behind one of them there is only one face, and it is far away.
+- **Light that is drawn over a take has to fall on people too.** Thin beams laid over a take left the faces, the ground and the smoke as they
+  were. The older ones were thick and lit both faces, and that made them strong.
+
 ## The rough cut
 
 From playing the layout of a finished episode as a film, in code (28 Dec).
@@ -343,6 +353,8 @@ From the plans of three finished films (28 Dec).
   hit falls on the beat. Nothing is made up in between, and in quick moves a missing frame is hard to see. (25 Dec)
 - **A new opening for a track that is already right:** ask for one in the same key and at the same beat, and join
   the two on a drum hit. (25 Dec)
+- **A blow is felt after a blink of quiet.** Music and effects hold their breath for a tenth of a second and come back on the frame of the blow. One
+  clash lay on its frame and sounded soft, because the roar before it was as loud as the clash. (31 Dec)
 - **A take's own sound can be an effect.** A monster's growl and screech came out of its takes, cut loose and put on
   their frames like any other effect. (25 Dec)
 - **A small speech detector finds words nobody asked for** in a take or a track, offline and for nothing (Silero).
@@ -350,6 +362,10 @@ From the plans of three finished films (28 Dec).
 
 ## Working
 
+- **What was marked "keep" is laid beside what replaces it, at every gate, until the person has chosen.** The clash of a fight was marked
+  "keep" in a first test. A review of the next layout made one long shot of it, which went through the stills, the takes and the cut, and each
+  of them was approved for what it was. Nobody laid the two next to each other until the person did, and the first was "much better". What is
+  approved step by step isn't approved against what it replaced. (31 Dec)
 - **Keep the show's look.** An episode of a show that already exists uses the look in its bible and the sheets it has. If anything
   points to another look (a prompt, a reference clip, a look test), stop before the first paid picture and ask plainly: the same
   look or a new one? Show the look test beside a frame of the last episode, and say what a new look would redo and roughly what it
@@ -433,14 +449,23 @@ From the plans of three finished films (28 Dec).
 - **Look at everyone enlarged again after the last mend.** A mend can leave what a take would copy: a spark laid over an arm
   read as a thread tied round it, and a patch that was too wide broke the edge of a hand. Cover what is wrong and no more,
   with what lies right beside it. (26 Dec)
+- **Look at a repair on every frame it touches, enlarged and beside the raw take.** A shoulder had been looked at on a few frames, and in motion,
+  where half a second goes by unseen. The repair had made it worse: a patch of sky was coloured like skin, and a side was cut off straight. That
+  stayed in every version of the film, until the final review held every frame of it against the take. (31 Dec)
 - **What something hid in a drawing is missing from the cut-out.** A beak had lain over an upper arm; in the rough frame the
   arm floated beside the chin, and the picture had gone out for approval like that. Look at every cut-out alone and enlarged,
   and paint in what is missing before it is laid into a frame. (26 Dec)
 - **Tell a video model what to show, never what to leave out.** "No mark on his forehead" painted one there, and "the blue boy's skin is bare"
   turned his friend blue. (26 Dec)
+- **Describe a shadow as a flat patch of shade.** "A huge winged shadow glides over them" put the creature itself into the picture. And give
+  each of a group their own way from start to end: three children who changed places came back as four. (31 Dec)
 - **Look at the sharp version as if it were a new take.** Smoke became a snake, and eyes that shut for a moment stayed shut. Say what doubtful
   things are, and when. (26 Dec) It can add marks, jewellery, fangs or another colour. The cure is free: enlarge the small take with an
   upscaler that runs here, and put it back where the two disagree. (28 Dec)
+- **To mend faces in an approved shot, send the shot itself.** Cut to its new shape and with cut-outs of the approved stills beside it, it comes back
+  with the same moves at the same moments, so its sound and cuts hold, for less than half of what a new take costs. What it tells differently is
+  left out: lay only the person who was meant into the approved picture. (31 Dec)
+- **A sharp version forgets faint light.** A golden glow was in the small take, but not in the words that went with it, and the sharp one left it out. Name every light in the request. The enlarged small take put it back for nothing, from a cut on. (31 Dec)
 - **A clip can jump to its last still in the final frames.** Lay the last 17 frames side by side: a hero shrank by half in three of them. (26 Dec)
 - **Count the day's requests, not only the money.** The video model takes 40 a day, and the sharp versions need one each. (26 Dec) It also
   takes no more than 8 a minute, so send a batch in small groups. (28 Dec)

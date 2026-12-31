@@ -21,7 +21,7 @@ launch.json       the launch phases: languages and platforms, and which phase is
 metrics.csv       views, watch time and subscribers per video, per week
 episodes/NN-slug/ episode.md (the script), episode.json (the plan and its beats), layout.json and layout/ (the rough
                   frames), stills/, takes/, audio/, takes.json (every call and every pick), fingerprints.jsonl (every
-                  check that failed), publish.md
+                  check that failed), publish.md; a cast.json only if somebody is different in this one (skill `cast`)
 ```
 
 ## Setting up a show
@@ -49,6 +49,10 @@ order and the approvals, and the tools that spend money refuse to run ahead of i
 | final | `assemble` | the finished film, against the pass bar of its brief |
 
 Then `publish`: `tools/launch.py check`, and the package. The person posts it.
+
+Two episodes can be made at the same time, on branches of their own. New characters, faces and measuring colours go into the show's
+`cast.json`; if both branches need the same name for something else, one of them moves its own into its episode's folder before they are
+joined. After joining, `tools/stage.py show` for every episode says whether all approvals still hold.
 
 At every stage:
 

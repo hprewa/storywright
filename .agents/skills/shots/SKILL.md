@@ -37,7 +37,8 @@ picked ones; then by eye (skill `intake`).
 6. **Check all the picks, piece by piece:** `tools/takes.py picked`, and `tools/scale.py takes`, which prints how big everyone is every half second
    and at every cut. Read its table too, not only its faults. Where two who touch have drifted apart in size, pick another piece of the take, or film
    the shot again.
-7. **The page:** join the picks with their light on (`tools/assemble.py ... --review`), then `python3 tools/board.py motion SHOW_DIR EPISODE_DIR
+7. **The page:** join the picks with their light on (`tools/assemble.py ... --review`, with `--scratch` for
+   a computer's voice where no line is recorded yet), then `python3 tools/board.py motion SHOW_DIR EPISODE_DIR
    FILM.mp4 OUT.html`. Every shot is there beside its start still, a moment of every piece, what should show on whom, and what the checks
    found. Look through it yourself first, then send it to Harsh, and record the answer with `tools/stage.py`.
 

@@ -1,5 +1,7 @@
 """The edit step: it refuses a cut with something missing, and its checks catch a bad master."""
 
+import array
+import copy
 import json
 import shutil
 import subprocess
@@ -14,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 import assemble  # noqa: E402
 import images  # noqa: E402
+import roughcut  # noqa: E402
 import staged  # noqa: E402
 
 STYLE = "cartoon, no text, no dialogue"
@@ -85,6 +88,58 @@ class Assemble(unittest.TestCase):
         self.takes["calls"] = [{"step": "stills", "id": "s02", "status": "ok", "file": "still.jpg"}]
         self.assertEqual(self.cuts(review=True)[1]["still"], "still.jpg")
 
+    def earlier(self, *show, shots=("s02", "s02b"), **more):
+        """Two shots, of two seconds and of one, for which the edit shows stretches of earlier takes: (id, take, from, to)."""
+        self.plan["shots"].insert(2, {"id": "s02b", "seconds": 1, "picture": "b", "still_prompt": "b", "video_prompt": "b"})
+        self.takes["picks"]["shots"]["s02b"] = "b.mp4"
+        self.takes["picks"]["instead"] = [{"shots": list(shots), "show": [dict(zip(("id", "take", "from", "to"), one)) for one in show],
+                                           "why": "They like the first one better.", **more}]
+
+    def test_the_edit_can_show_earlier_takes_in_the_place_of_shots(self):
+        self.earlier(("x1", "a.mp4", 0.5, 1.5), ("x2", "b.mp4", 0, 2))
+        self.plan["shots"][1].update(transition="dissolve", music_volume=0.5,
+                                     sounds=[{"file": "a.mp4", "at": 0.25}, {"file": "a.mp4", "at": 1, "volume": 2}])
+        self.plan["shots"][2]["sounds"] = [{"file": "b.mp4", "at": 0.5}]
+        before, cuts = copy.deepcopy((self.plan, self.takes)), self.cuts()
+        self.assertEqual([(c["id"], c["start"], c["seconds"], c["take"]) for c in cuts],
+                         [("s01", 0, 2, "a.mp4"), ("x1", 2, 1, "a.mp4"), ("x2", 3, 2, "b.mp4"), ("s03", 5, 1, None)])
+        self.assertEqual([c["trim"] for c in cuts[1:3]], [{"from": 0.5, "to": 1.5}, {"from": 0, "to": 2}])
+        self.assertEqual([c["transition"][0] for c in cuts[1:3]], ["dissolve", None])  # it comes in as what it replaces did
+        self.assertEqual([c["music_volume"] for c in cuts[1:3]], [0.5, 0.5])  # both begin where the first of the two shots was
+        # every sound stays at its moment of the film, whatever the picture does
+        self.assertEqual([(c["id"], s["file"], c["start"] + s["at"], s.get("volume")) for c in cuts for s in c["sounds"]],
+                         [("x1", "a.mp4", 2.25, None), ("x2", "a.mp4", 3, 2), ("x2", "b.mp4", 4.5, None)])
+        self.assertEqual((self.plan, self.takes), before)  # the plan is as it was approved
+
+    def test_an_earlier_take_may_say_what_a_shot_says_to_the_edit(self):
+        self.earlier(("x1", "a.mp4", 0, 3))
+        self.takes["picks"]["instead"][0]["show"][0].update(transition="flash", holds="it ends on a face")
+        shot = assemble.as_cut(self.plan, self.takes)[0]["shots"][1]
+        self.assertEqual((shot["transition"], shot["holds"], shot["seconds"]), ("flash", "it ends on a face", 3))
+        self.assertNotIn("take", shot)
+
+    def test_an_earlier_take_that_does_not_fit_is_refused(self):
+        right = ("x1", "a.mp4", 0, 3)
+        for text, show, shots, change in (
+                ("lasts 2 s, and what it replaces 3 s", ("x1", "a.mp4", 0, 2), ("s02", "s02b"), None),
+                ("must name shots that follow each other", right, ("s02", "s03"), None),
+                ("must name shots that follow each other", right, ("s09",), None),
+                ("must name shots that follow each other", right, (), None),
+                ("why", right, ("s02", "s02b"), lambda plan, run: run.update(why=" ")),
+                ("'from' and 'to'", ("x1", "a.mp4", 3, 3), ("s02", "s02b"), None),
+                ("two shots of the film are called s01", ("s01", "a.mp4", 0, 3), ("s02", "s02b"), None),
+                ("s02b: it has a line", right, ("s02", "s02b"), lambda plan, run: plan[2].update(narration={"en": "three"})),
+                ("s02: it has a look", right, ("s02", "s02b"), lambda plan, run: plan[1].update(grade={"look": "a.mp4"})),
+                ("s03: it goes straight on from s02b", right, ("s02", "s02b"), lambda plan, run: plan[3].update(continues=True)),
+                ("s03: it takes its sound from s02", right, ("s02", "s02b"), lambda plan, run: plan[3].update(sound_from="s02")),
+                ("x1: no picked take", ("x1", "gone.mp4", 0, 3), ("s02", "s02b"), None)):
+            with self.subTest(text):
+                self.setUp()
+                self.earlier(show, shots=shots)
+                if change:
+                    change(self.plan["shots"], self.takes["picks"]["instead"][0])
+                self.refuses(text)
+
     def test_a_card_can_carry_on_the_sound_of_a_shot(self):
         self.plan["shots"][2]["sound_from"] = "s01"
         self.assertEqual(self.cuts()[2]["sound"], "a.mp4")
@@ -143,6 +198,22 @@ class Assemble(unittest.TestCase):
                                for f in ("v.wav", "long.wav")]
         self.refuses("s01: no picked voice")
         self.assertEqual(self.cuts(review=True)[0]["voice"], "v.wav")  # the newest one is too long
+
+    def test_a_computer_can_say_a_line_for_a_review_only(self):
+        self.takes["picks"]["voices"] = {}
+
+        def say(words, narrates, seconds, out):
+            self.assertEqual((words, narrates, seconds), ("one two", False, 2))  # the sky says it, not the narrator
+            shutil.copy(self.show / "v.wav", out)
+            return str(out)
+        with mock.patch.object(roughcut, "speaks", return_value=True), mock.patch.object(roughcut, "said", side_effect=say) as said:
+            filled = assemble.scratch(self.show, self.plan, self.takes, "en", self.show)
+            self.assertNotIn("en", self.takes["picks"]["voices"])  # it is never a pick
+            self.takes = filled
+            self.assertTrue(self.cuts(review=True)[0]["voice"].endswith("s01.wav"))
+            assemble.scratch(self.show, self.plan, filled, "en", self.show)  # it has a voice now, so nothing is said again
+            self.assertEqual(said.call_count, 1)
+        self.assertEqual(assemble.main(["assemble.py", ".", "ep", "en", "out.mp4", "--scratch"]), 2)  # without --review
 
     def test_a_recording_of_old_words_is_never_used(self):
         self.takes["calls"] = [{"step": "narration", "id": "s01_en", "status": "ok", "file": "v.wav",
@@ -353,6 +424,56 @@ class Assemble(unittest.TestCase):
             run("-i", str(out), "-vf", f"drawbox=enable='between(t,1.75,{end})':color=black:t=fill", "-c:a", "copy",
                 str(bad))
             self.assertEqual(assemble.faults(bad, self.cuts()), says)
+
+    def test_a_finished_film_can_be_a_shot(self):
+        """Its picture and its sound come at the very frame, nothing of it is mirrored or faded, and it rings on into the next shot."""
+        run("-f", "lavfi", "-i", "color=red:s=320x180:r=24:d=1", "-f", "lavfi", "-i", "color=lime:s=320x180:r=24:d=3", "-f", "lavfi",
+            "-i", "sine=f=500:d=4:r=48000", "-filter_complex", "[0][1]concat=n=2:v=1,format=yuv420p[v]", "-map", "[v]", "-map", "2:a",
+            "-af", "volume=enable='lt(t,1)':volume=0", str(self.show / "f.mp4"))
+        self.plan["shots"] = [{"id": "black", "seconds": 1, "picture": "p", "made_in": "edit", "card": ""},
+                              {"id": "old", "seconds": 1.5, "picture": "p", "made_in": "edit",
+                               "film": {"file": "f.mp4", "from": 1, "to": 2.5, "rings": 0.5}},
+                              {"id": "end", "seconds": 1.5, "picture": "p", "made_in": "edit", "card": ""}]
+        out = self.show / "out.mp4"
+        assemble.film(self.show, self.cuts(), None, out)
+        rgb = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, check=True).stdout
+        self.assertEqual([k for k in range(96) if rgb[3 * k + 1] > 100], list(range(24, 60)))  # green, and never the red before it
+        self.assertFalse([k for k in range(96) if rgb[3 * k] > 100])
+        pcm = array.array("h", subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-f", "s16le", "-ac", "1", "-ar", "8000", "-"],
+                                              capture_output=True, check=True).stdout)
+        loud = [max(map(abs, pcm[k:k + 400])) for k in range(0, 8000 * 4 - 400, 400)]  # every 1/20 s
+        self.assertLess(max(loud[:19]), 0.02 * max(loud))
+        self.assertGreater(min(loud[21:49]), 0.8 * max(loud))
+        self.assertGreater(loud[52], 0.3 * max(loud))
+        self.assertLess(max(loud[62:]), 0.02 * max(loud))
+
+    def test_a_finished_film_has_to_fit(self):
+        run("-f", "lavfi", "-i", "color=red:s=320x180:r=24:d=2", str(self.show / "f.mp4"))
+        shot = {"id": "s03", "seconds": 2, "picture": "p", "made_in": "edit", "film": {"file": "f.mp4"}}
+        self.plan["shots"][2] = shot
+        self.assertEqual(self.cuts()[2]["trim"], {"from": 0, "to": 2})
+        shot["seconds"] = 1
+        self.refuses("s03: it shows 2 s of 'f.mp4', but lasts 1 s")
+        shot["seconds"], self.plan["settings"] = 2, {"aspect": "9:16"}
+        self.addCleanup(assemble.shape, {})
+        assemble.shape(self.plan)
+        self.refuses("frame it shot by shot first")
+        shot["film"]["file"] = "g.mp4"
+        self.refuses("s03: there is no file 'g.mp4'")
+
+    def test_a_card_can_be_a_picture(self):
+        """A square with a hole in it, whole, on black: nothing of it is cut off, and the hole is black whatever colour it hides."""
+        run("-f", "lavfi", "-i", "color=yellow:s=200x200", "-frames:v", "1", "-vf",
+            "format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='255*gt(hypot(X-100,Y-100),50)'", str(self.show / "logo.png"))
+        self.plan["shots"] = [{"id": "end", "seconds": 1, "picture": "p", "made_in": "edit", "card_picture": "logo.png", "card_at": 0.25}]
+        out = self.show / "out.mp4"
+        assemble.film(self.show, self.cuts(), None, out)
+        rows = [subprocess.run(["ffmpeg", "-v", "error", "-ss", str(at), "-i", str(out), "-frames:v", "1", "-vf", "scale=1280:720,crop=1280:1:0:360",
+                                "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout for at in (0, 0.9)]
+        self.assertLess(max(rows[0]), 30)
+        self.assertEqual([rows[1][x] > 100 for x in (100, 270, 300, 400, 640, 900, 990, 1010, 1200)],
+                         [False, False, True, True, False, True, True, False, False])
 
 
 if __name__ == "__main__":

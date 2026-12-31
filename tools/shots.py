@@ -98,6 +98,16 @@ def video_in(reply):
     raise Refused(f"the model sent no video ({why[:400]})")
 
 
+def used(prices):
+    """A function that says what a reply comes to by the tokens it counts, or None if it counts none or the list has no token prices."""
+    per = prices["video"].get("per_million") or {}
+
+    def price(reply):
+        counts = reply.get("usage") or {}
+        return round(sum((counts.get(kind) or 0) * each for kind, each in per.items()) / 1e6, 6) or None
+    return price
+
+
 def request_body(model, prompt, files, resolution, aspect, seconds=None):
     """The files in the order the prompt speaks of them: the first frame, the last, sheets, a filmed move.
     Without `seconds` the video is as long as the one that is sent."""
@@ -165,7 +175,7 @@ def fix(show, ep, sid, change, go=False, prices=None, transport=send, final=Fals
     resolution, seconds = prod["resolution"]["final"] if final else source["resolution"], source["seconds"]
     cost = round(seconds * prices["video"]["per_second"][resolution], 4)
     model, limit = prices["video"]["model"].split()[0], budget.limit(prod, show, ep)
-    kept = stays(show, called_in(show, layout.load(ep))[0], plan, shot) if shot.get("beats") else ""
+    kept = stays(show, called_in(show, ep)[0], plan, shot) if shot.get("beats") else ""
     prompt = f"{change.strip()} Keep everything else the same. {kept}".strip()
     images.afford(takes, cost, limit)
     lines = [f"shots {sid}: {model}, {seconds} s at {resolution}, ${cost:.3f}; "
@@ -176,14 +186,14 @@ def fix(show, ep, sid, change, go=False, prices=None, transport=send, final=Fals
     body = request_body(model, prompt, [show / source["file"]], resolution,
                         plan.get("settings", {}).get("aspect", "16:9"))
     return lines + [images.paid_call(show, ep, "shots", sid, model, cost, limit, ep / "takes" / sid, "take",
-                                     lambda: transport(body), video_in, resolution=resolution, seconds=seconds,
+                                     lambda: transport(body), video_in, used(prices), resolution=resolution, seconds=seconds,
                                      change=change.strip(), **{"from": source["file"]})]
 
 
-def called_in(show, lay):
+def called_in(show, ep):
     """(the layout, the cast by id), with what a video model hears instead of a name that makes it draw somebody else ("called" in cast.json, or in the
     layout)."""
-    cast = images.cast_of(show)
+    lay, cast = layout.load(ep), images.cast_of(show, ep)
     return {**lay, "people": {who: {**man, **({"called": cast[who]["called"]} if cast.get(who, {}).get("called") else {})}
                               for who, man in lay["people"].items()}}, cast
 
@@ -191,7 +201,7 @@ def called_in(show, lay):
 def between(show, ep, plan, shot, takes):
     """(start still, end still, words) of a staged shot. Refused if one is missing: nothing is made from words alone."""
     import keyframes  # here, because only a staged episode has a layout
-    lay, cast = called_in(show, layout.load(ep))
+    lay, cast = called_in(show, ep)
     if beats.stray(plan, shot["id"]):
         raise Refused("; ".join(beats.stray(plan, shot["id"])))
     frames = [f for f in beats.frames(plan, filmed=True) if f["shot"] == shot["id"]]
@@ -276,7 +286,7 @@ def make(show, ep, sid, final=False, go=False, prices=None, transport=send):
     still = show / pick
     if not still.is_file():
         raise Refused(f"{sid}: the approved still is missing: {still}")
-    sheets = [show / images.cast_of(show)[who]["sheet"] for who in shot.get("video_refs", [])]
+    sheets = [show / images.cast_of(show, ep)[who]["sheet"] for who in shot.get("video_refs", [])]
     gone = [f"missing sheet: {p}" for p in sheets if not p.is_file()]
     move = takes.get("picks", {}).get("moves", {}).get(sid) if "move" in shot else None
     gone += [f"the {what} is missing: {f}" for what, f in (("filmed move", move), ("last frame", end))
@@ -308,7 +318,7 @@ def make(show, ep, sid, final=False, go=False, prices=None, transport=send):
     files = [still, *([show / end] if end else []), *sheets, *([show / move] if move else [])]
     body = request_body(model, prompt, files, resolution, plan.get("settings", {}).get("aspect", "16:9"), seconds)
     return lines + [images.paid_call(show, ep, "shots", sid, model, cost, limit, ep / "takes" / sid, "take",
-                                     lambda: transport(body), video_in, resolution=resolution,
+                                     lambda: transport(body), video_in, used(prices), resolution=resolution,
                                      seconds=seconds, still=pick, **({"end": end} if end else {}),
                                      **({"move": move} if move else {}))]
 

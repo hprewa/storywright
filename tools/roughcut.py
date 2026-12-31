@@ -42,7 +42,8 @@ import view  # noqa: E402
 import voices  # noqa: E402
 from images import Refused  # noqa: E402
 
-FPS, WIDE, HIGH = assemble.FPS, 960, 540
+FPS = assemble.FPS
+WIDE, HIGH = 960, 540  # in points; upright, the two change places (shape), and so they do in the next two
 PLAIN, SOFT = (480, 270), (320, 180)  # how large a place in plain shapes is drawn, frame by frame, and an effect
 OFF = 0.5  # points: how far off its true place something may be, so that its course can be told in a few straight pieces
 MOST = 100_000  # letters: a longer list of filters doesn't fit on a command line
@@ -57,7 +58,17 @@ SOONER, LATER = 0.5, 1.5  # seconds that a sound is written on the screen before
 FASTEST = 2  # how many times as fast a temporary voice may speak, to fit its shot
 CAPTION, ROW, LETTER = 25, 37, 0.46  # points: how large a caption is, and from one line of it to the next; and how wide a letter, in shares of that
 BELOW = 84  # points: so far down begin those at the top, below the shot's number and what we hear
+LINE, SAYS, HEARD = 64, 62, 200  # letters in a row: of a line that is spoken, of a caption, and of what we hear
 UNSEEN = "picture", "video_prompt", "still_prompt", "end_prompt", "still_refs", "link", "about", "shows", "threat_seen", "split", "no_end"
+
+
+def shape(plan):
+    """From here on every picture of a rough cut has the shape that this plan's settings ask for."""
+    global WIDE, HIGH, PLAIN, SOFT, LINE, SAYS, HEARD
+    assemble.shape(plan, small=True)
+    WIDE, HIGH = view.small(960)
+    PLAIN, SOFT = view.small(480), view.small(320)
+    LINE, SAYS, HEARD = (64, 62, 200) if WIDE > HIGH else (36, 45, 46)
 
 
 def numbers(values, start=0, off=OFF):
@@ -92,12 +103,13 @@ def painted(source, eyes, picture):
     of that, and `picture` its size. Where the camera looks just past its edge it is mirrored there; where it looks further, its edges are
     soft, for the plain shapes behind it."""
     (left, top, share), where = source["part"], []
+    across = share * source.get("narrow", 1)  # of the picture's width; `share` of its height
     for eye in eyes:
         turn = max(-1, min(1, math.radians((source["heading"] - eye["heading"] + 180) % 360 - 180)))
         where.append((eye["middle"] + eye["lens"] * turn / view.ASPECT, eye["horizon"], eye["lens"] / source["lens"]))
     # what is seen in each, in shares of the whole picture
-    seen = [(left + share * (source["middle"] - x / z), top + share * (source["horizon"] - y / z),
-             left + share * (source["middle"] + (1 - x) / z), top + share * (source["horizon"] + (1 - y) / z)) for x, y, z in where]
+    seen = [(left + across * (source["middle"] - x / z), top + share * (source["horizon"] - y / z),
+             left + across * (source["middle"] + (1 - x) / z), top + share * (source["horizon"] + (1 - y) / z)) for x, y, z in where]
     ends = [(min(s[k] for s in seen), max(s[k + 2] for s in seen)) for k in (0, 1)]
     past = max(max(-first, last - 1) for first, last in ends)
     beyond, cut, borders = past > EDGE, [], []
@@ -109,7 +121,7 @@ def painted(source, eyes, picture):
         cut.append((min(first, a), max(last, b), a, b))
     (u0, u1, a0, a1), (v0, v1, b0, b1) = cut
     # a camera that goes close needs more points than the frame has, if the picture has them
-    more = min(max(u1 - u0, v1 - v0) * max(z for _, _, z in where) / share, (a1 - a0) * picture[0] / WIDE, SHARP)
+    more = min(max((u1 - u0) / across, (v1 - v0) / share) * max(z for _, _, z in where), (a1 - a0) * picture[0] / WIDE, SHARP)
     wide, high = (even(size * max(2, round(2 * more)) / 2) for size in (WIDE, HIGH))
     for (first, last, a, b), size in zip(cut, (wide, high)):
         borders += [even((a - first) / (last - first) * size), even((last - b) / (last - first) * size)]
@@ -122,9 +134,10 @@ def painted(source, eyes, picture):
         soft = SOFTLY * wide
         sides = [far for far, open_ in (("X", ends[0][0] < 0), ("W-1-X", ends[0][1] > 1), ("Y", ends[1][0] < 0), ("H-1-Y", ends[1][1] > 1)) if open_]
         chain += ",geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='255*" + "*".join(f"min(1,({far})/{soft:.0f})" for far in sides) + "'"
-    boxes = [tuple(size * (at + ((edge - begins) / share - source[middle]) * z)
-                   for edge, begins, middle, at, size in ((u0, left, "middle", x, wide), (v0, top, "horizon", y, high),
-                                                          (u1, left, "middle", x, wide), (v1, top, "horizon", y, high))) for x, y, z in where]
+    boxes = [tuple(size * (at + ((edge - begins) / part - source[middle]) * z)
+                   for edge, begins, part, middle, at, size in (
+                       (u0, left, across, "middle", x, wide), (v0, top, share, "horizon", y, high),
+                       (u1, left, across, "middle", x, wide), (v1, top, share, "horizon", y, high))) for x, y, z in where]
     return chain, (wide, high), boxes, beyond
 
 
@@ -416,6 +429,11 @@ def captions(show, way, news=()):
     return out
 
 
+def waiting(names):
+    """What a caption says of those who are there as stand-ins, in one line, so that there is room for what everyone does."""
+    return [f"{names[0]}: a stand-in, not painted yet"] if len(names) == 1 else [f"stand-ins, not painted yet: {', '.join(names)}"] if names else []
+
+
 def sounds(way):
     """What can't be heard yet in a shot, and when, in seconds: [(its row, text, from, to)], the turns of the music over its key sounds."""
     out, music, secs = [], hear.turns(way.plan), way.shot["seconds"]
@@ -430,7 +448,7 @@ def sounds(way):
 
 def texts(show, way, head, long, line, news=()):
     """Everything that is written over a shot, for Clip.words: its id and length, its line, its captions above that, and its sounds."""
-    said, up, secs = animatic.wrapped(line, 64), 12, way.shot["seconds"]
+    said, up, secs = animatic.wrapped(line, LINE), 12, way.shot["seconds"]
     out = [(animatic.label(way.shot), 18, "white", "x=12:y=10", 0, long)]
     for text in reversed(said):
         out.append((text, 28, "white", f"x=(w-tw)/2:y=h-th-{up}", 0, long))
@@ -441,10 +459,19 @@ def texts(show, way, head, long, line, news=()):
     now = {}
     for text, *when in captions(show, way, news):
         first, last = frames(*when)
-        for part in reversed(animatic.wrapped(text, 62)):
+        for part in reversed(animatic.wrapped(text, SAYS)):
             out.append((part, CAPTION, "0xffe08a", up + 4 + ROW * now.get(first, 0), first, last))
             now[first] = now.get(first, 0) + 1
-    return out + [(text, 22, "0xa8dcff", f"x=w-tw-14:y={12 + 34 * row}", *frames(*when)) for row, text, *when in sounds(way)]
+    if WIDE > HIGH:
+        return out + [(text, 22, "0xa8dcff", f"x=w-tw-14:y={12 + 34 * row}", *frames(*when)) for row, text, *when in sounds(way)]
+    heard = []  # below the shot's number: there is no room beside it
+    for _, text, *when in sounds(way):
+        first, last = frames(*when)
+        for part in animatic.wrapped(text, HEARD):
+            row = next(k for k in range(99) if not any(k == other and first < b and a < last for other, a, b in heard))
+            heard.append((row, first, last))
+            out.append((part, 20, "0xa8dcff", f"x=12:y={44 + 31 * row}", first, last))
+    return out
 
 
 def corners(captions):
@@ -456,7 +483,7 @@ def corners(captions):
     for side in ("left", "right", "left at the top", "right at the top"):
         stand = []
         for text, size, _, up, first, _ in captions:
-            down = BELOW + highest[first] - up if "top" in side else HIGH - up - ROW
+            down = (BELOW if WIDE > HIGH else 3 * BELOW) + highest[first] - up if "top" in side else HIGH - up - ROW
             wide = LETTER * size * len(text)
             stand.append((("x=16" if "left" in side else "x=w-tw-16") + (f":y={down}" if "top" in side else f":y=h-th-{up}"),
                           (16 if "left" in side else WIDE - 16 - wide, down, wide, ROW)))
@@ -528,6 +555,7 @@ def make(show, ep, lang, out):
     plan, takes, cast = assemble.opened(show, ep)
     if "beats" not in plan:
         raise Refused("only an episode made in stages has beats to play")
+    shape(plan)
     lay = layout.load(ep)
     found = layout.misplaced(show, lay, plan, cast)
     if found:
@@ -563,7 +591,7 @@ def make(show, ep, lang, out):
                 new = sorted({f["who"] for clip in clips for people in clip.people for f in people if f["file"] and f["waits"]} - met)
                 met |= set(new)
                 written = texts(show, way, head, sum(clip.long for clip in clips), line,
-                                [f"{moves.called(lay, who)}: a stand-in, not painted yet" for who in new])
+                                waiting([moves.called(lay, who) for who in new]))
                 chosen[sid], pieces[sid] = str(Path(tmp) / f"{sid}.mp4"), [str(Path(tmp) / f"{sid}_{clip.n}.mp4") for clip in clips]
                 jobs += [(clip, over(written, clip, head), shadow, file) for clip, file in zip(clips, pieces[sid])]
             shot.pop("cuts", None)  # they are in the clip

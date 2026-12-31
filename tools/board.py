@@ -75,9 +75,15 @@ summary{cursor:pointer;color:var(--mark)}details ul{margin:.3em 0;padding-left:1
 .faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
 .faces figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
 .cuts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 8px}.cuts figure{margin:0}.cuts figcaption{font-size:.8rem;color:var(--soft)}
+.covered{position:relative;overflow:hidden;border-radius:8px}
+.covered::before,.covered::after{content:"";position:absolute;background:rgba(20,18,25,.34)}
+.covered::before{left:0;right:0;bottom:0;height:var(--below)}.covered::after{right:0;top:0;bottom:var(--below);width:var(--right)}
+.pair.tall{grid-template-columns:1fr 1fr}.pair.tall.one{max-width:50%}
+.pair.tall.many{grid-template-columns:repeat(3,1fr)}.pair.tall figcaption{font-size:.85rem}
+.more{max-width:420px;margin:0 auto}
 .good{color:#2f6b34}.bad{color:#a3271d}
 .film{position:sticky;top:0;z-index:2;background:var(--paper);padding:6px 0 8px;margin:0 -4px}
-video{display:block;width:100%;max-height:46vh;border-radius:8px;background:#000}
+video{display:block;width:100%;max-height:46vh;border-radius:8px;background:#000}video.tall{max-height:62vh}
 button{font:inherit;font-size:.95rem;color:var(--mark);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 12px;
 cursor:pointer}
 .bar{display:flex;gap:2px;margin-top:6px}.bar button{flex:1 1 0;min-width:0;padding:6px 0;font-size:.72rem;border-radius:4px;overflow:hidden;position:relative}
@@ -101,6 +107,13 @@ def picture(path, wide=960, alt="", upright=False):
     if run.returncode:
         raise Refused(f"can't read {path}: {run.stderr.decode()[-200:]}")
     return f'<img alt="{escape(alt)}" src="data:image/jpeg;base64,{base64.b64encode(run.stdout).decode()}">'
+
+
+def framed(lay, plan, path, alt):
+    """One picture of the film as an <img>; in an upright film, with what buttons and text will cover drawn over it."""
+    over = layout.clear(lay, plan)
+    return f'<div class="covered" style="--below:{over["below"]:.0%};--right:{over["right"]:.0%}">{picture(path, 540, alt)}</div>' if over else (
+        picture(path, alt=alt))
 
 
 def first_up(words):
@@ -160,12 +173,13 @@ def shot_cards(lay, plan, frames, file_of, waits=(), on=None):
             waiting_yet = (f["shot"], f["which"]) in waits
             rough = "<b>Not painted yet: this is its rough frame.</b> " if waiting_yet else ""
             shows = escape(bears(lay, on(f))) if on and not waiting_yet else ""
-            figures.append(f'<figure>{picture(file_of(f), alt=what)}<figcaption><b>{first_up(f["which"])}</b> {rough}{escape(what)}{star}'
+            figures.append(f'<figure>{framed(lay, plan, file_of(f), what)}<figcaption><b>{first_up(f["which"])}</b> {rough}{escape(what)}{star}'
                            + (f"<br><b>Should show</b> {shows}." if shows else "") + "</figcaption></figure>")
         moves = travels(lay, plan, shot)
+        side = (" two" if len(mine) > 1 else "") if not layout.clear(lay, plan) else " tall" + {1: " one", 3: " many"}.get(len(mine), "")
         out.append(f'<section class="shot"><h3>{n}. {escape(shot["picture"])}</h3><div class="soft">{escape(shot["id"])} · '
                    f'{shot["seconds"]:g} s{" · the camera " + escape(moves) if moves else ""}</div>'
-                   f'<div class="pair{" two" if len(mine) > 1 else ""}">{"".join(figures)}</div></section>')
+                   f'<div class="pair{side}">{"".join(figures)}</div></section>')
         last = shot
     return out
 
@@ -278,23 +292,21 @@ def journeys(lay, plan, name):
 
 def faces(show, lay, plan, cast):
     """Every face the beats ask for, once each, with the beats that use it."""
-    used = {}
-    for beat in plan["beats"]:
-        for who, now in beat["who"].items():
-            if "hidden" not in now and now["face"] != beats.FACELESS:
-                used.setdefault((who, now["face"]), []).append(beat["id"].lstrip("b"))
     out = []
-    for (who, face), where in sorted(used.items(), key=lambda u: list(lay["people"]).index(u[0][0])):
+    for (who, face), where in sorted(beats.faces(plan).items(), key=lambda u: list(lay["people"]).index(u[0][0])):
         sheet = cast.get(who, {}).get("expressions", {}).get(face)
         shown = picture(Path(show) / sheet, 360, face) if sheet and (Path(show) / sheet).is_file() else "<p>not made yet</p>"
         out.append(f'<figure>{shown}<figcaption><b>{escape(first_up(face))}</b> {escape(first_up(lay["people"][who]["name"]))}'
-                   f'<br><span class="soft">beat{"s" if len(where) > 1 else ""} {", ".join(where)}</span></figcaption></figure>')
+                   f'<br><span class="soft">beat{"s" if len(where) > 1 else ""} {", ".join(bid.lstrip("b") for bid in where)}</span>'
+                   '</figcaption></figure>')
     return out
 
 
-def verdict(found, fine, lay):
+def verdict(found, fine, lay, plan=None):
     if not found:
-        return f'<p class="good">{escape(fine + (" An upright cut still shows whoever each picture is about." if lay.get("upright") else ""))}</p>'
+        also = " An upright cut still shows whoever each picture is about." if lay.get("upright") else (
+            " No face and no blow lies where YouTube's buttons and text are." if plan and layout.clear(lay, plan) else "")
+        return f'<p class="good">{escape(fine + also)}</p>'
     return f'<p class="bad">The checks found {len(found)} thing{"s" if len(found) > 1 else ""} to fix:</p><ul>' + "".join(
         f"<li>{escape(line)}</li>" for line in found) + "</ul>"
 
@@ -322,6 +334,13 @@ def asked(lay):
     return out
 
 
+def besides(show, lay):
+    """What else a layout has for the person to decide on, such as a logo ("more")."""
+    return [part for one in lay.get("more", []) for part in (
+        f"<h2>{escape(one['title'])}</h2>", f"<p>{escape(one['says'])}</p>",
+        f'<div class="more">{picture(Path(show) / one["file"], 720, one["title"])}</div>')]
+
+
 def layout_pack(show, ep):
     show, ep = Path(show), Path(ep)
     lay, plan, cast = layout.opened(show, ep)
@@ -336,7 +355,9 @@ def layout_pack(show, ep):
                "Sheets are made once the rough cut is approved.</p>"] if any(map(standins.waits, [
                    pose for man in images.read(ep / "layout.json")["people"].values() for pose in man["poses"].values()])) else []),
             verdict(layout.problems(show, lay, plan, cast), "The automatic checks pass: everyone is placed, in shot, on their own side, "
-                    "the same size on every camera, and nobody vanishes.", lay)]
+                    "the same size on every camera, and nobody vanishes.", lay, plan),
+            *(["<p class=\"soft\">The film is made upright, 9:16. What is a little darker in the pictures, at the lower and the right edge, is where "
+               "buttons and text will lie over them.</p>"] if layout.clear(lay, plan) else []), *besides(show, lay)]
     where = {b["id"]: b["place"] for b in plan["beats"]}
     for name, place in lay["places"].items():
         first = next((f for f in frames if where[f["beat"]] == name), None)
@@ -417,23 +438,25 @@ film.ontimeupdate = () => document.querySelectorAll("[data-from]").forEach(
 def player(path, moments):
     """(a film that plays in the page, small enough for a phone; the pictures in it at some moments, in seconds, one after the other). The page
     makes a file of the film first: a phone doesn't play one out of a text."""
-    wanted = [round(at * assemble.FPS) for at in moments]
+    wanted, (wide, high) = [round(at * assemble.FPS) for at in moments], view.picture_size(path)
+    across, still = (854, 480) if wide > high else (540, 240)
     with tempfile.TemporaryDirectory() as tmp:
         small = Path(tmp) / "small.mp4"
         chosen = "+".join(f"eq(n,{n})" for n in sorted(set(wanted)))
-        assemble.ffmpeg("-i", str(path), "-vf", "scale='min(854,iw)':-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
+        assemble.ffmpeg("-i", str(path), "-vf", f"scale='min({across},iw)':-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
                         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(small),
-                        "-vf", f"select='{chosen}',scale=480:-2:flags=area", "-fps_mode", "passthrough", "-q:v", "5", str(Path(tmp) / "%04d.jpg"))
+                        "-vf", f"select='{chosen}',scale={still}:-2:flags=area", "-fps_mode", "passthrough", "-q:v", "5", str(Path(tmp) / "%04d.jpg"))
         data = base64.b64encode(small.read_bytes()).decode()
         stills = {n: base64.b64encode(file.read_bytes()).decode() for n, file in zip(sorted(set(wanted)), sorted(Path(tmp).glob("*.jpg")))}
     shown = [f'<img alt="" src="data:image/jpeg;base64,{stills[n]}">' if n in stills else "" for n in wanted]
-    return f'<video id="film" controls playsinline preload="auto"></video><script type="text/plain" id="data">{data}</script>', shown
+    tall = "" if wide > high else ' class="tall"'
+    return f'<video id="film"{tall} controls playsinline preload="auto"></video><script type="text/plain" id="data">{data}</script>', shown
 
 
 def unpainted(show, ep, plan, cast):
     """What is still drawn in plain shapes, or not at all, in words, one line for each kind. Of more than a few it only says how many."""
     lay = images.read(ep / "layout.json")
-    waits = standins.waiting(show, lay, cast)
+    waits = standins.waiting(show, lay, plan, cast)
     names, where = {who: man["name"] for who, man in lay["people"].items()}, {b["id"]: b["place"] for b in plan["beats"]}
     used = {(where[f["beat"]], view.camera(lay["places"][where[f["beat"]]], f["camera"])["from"]) for f in beats.frames(plan, middle=True)}
 

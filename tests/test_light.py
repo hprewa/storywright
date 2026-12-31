@@ -73,6 +73,20 @@ class Drafts(Case):
         self.assertAlmostEqual(effects.much(drawn["effects"][0]["size"], 2.0), light.CORE["glow"] * 1.2 * per, delta=0.003)
         self.assertEqual(effects.problems(drawn, 3), [])
 
+    def test_a_light_begins_at_the_moment_at_which_its_beat_takes_over(self):
+        """With these times the tool stopped with an error, and the edit could never have been approved."""
+        self.shots["s03"].update(seconds=1.5, beat_times=[0.2, 1.1])
+        glow, = self.draft(self.plain(seconds=3.5))["effects"]
+        self.assertEqual((glow["from"], light.wanted(self.show, self.lay, self.plan, self.shots["s03"])), (1.65, ["the light"]))
+
+    def test_a_light_in_the_beat_of_a_blow_begins_just_before_the_blow(self):
+        """As in the rough cut, where nothing of such a beat is seen any earlier."""
+        self.beat["b4"]["effects"].append(HIT)
+        glow, blow = self.draft(self.plain())["effects"]
+        self.assertEqual((glow["from"], blow["at"]), (1.8, round(2 - 2 / 24, 3)))
+        way = moves.Way(self.lay, self.plan, self.shots["s03"])
+        self.assertEqual([[e["what"] for e in way.effects(self.show, t)] for t in (0.79, 0.81)], [[], ["the light"]])
+
     def test_lights_from_one_point_share_its_way(self):
         self.beat["b4"]["effects"].append(RAY)
         drawn = self.draft(self.plain())
@@ -196,6 +210,15 @@ class Films(Case):
         self.beat["b4"]["effects"].append(RAY)
         self.write()
         self.assertRegex("; ".join(light.problems(self.show, self.ep)), "s03: the plan has the green ray, and s03_take1.json doesn't")
+
+    def test_an_earlier_take_in_the_place_of_a_shot_has_its_light_in_it(self):
+        self.assertTrue(light.problems(self.show, self.ep))
+        with images.locked(self.ep) as takes:
+            takes["picks"]["instead"] = [{"shots": ["s03"], "show": [{"id": "x1", "take": self.file, "from": 0, "to": 1}], "why": "Better."}]
+        self.assertEqual(light.problems(self.show, self.ep), [])
+        lines, wrong = light.told(self.show, self.ep)
+        self.assertFalse(wrong)
+        self.assertNotIn("s03", " ".join(lines))
 
     def test_the_light_is_part_of_what_is_approved_in_the_edit(self):
         before = stage.content(self.show, self.ep, "edit")

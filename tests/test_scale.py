@@ -1,5 +1,7 @@
 """A size that jumps, someone who vanishes or turns up: each is planted in pictures and clips drawn here, and must be found."""
 
+import contextlib
+import io
 import shutil
 import sys
 import unittest
@@ -141,6 +143,33 @@ class Stills(Case):
         staged.picked(self.show, self.ep, lambda *_: True)  # drawn anew, with the door in them
         self.assertEqual([line for line in scale.stills(self.show, self.ep) if "hero" in line], [])
 
+    def test_a_colour_can_be_tried_for_one_episode(self):
+        """The same coat has other things around it in another episode's places, so its colour there is another one."""
+        def found(*more):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(scale.main(["scale.py", "measure", str(self.show), str(self.ep / "layout" / "s01_start.jpg"), *more]), 0)
+            return {line.split(":")[0]: "tall" in line for line in out.getvalue().splitlines()}
+        staged.write(self.ep, cast={"cast": [{"id": "child", "key": None, "unkeyed": "a wall as pink as the coat"},
+                                             {"id": "hero", "key": {"hue": [100, 110]}}]})
+        self.assertEqual(found(), {"hero": True, "child": True, "giant": True})
+        self.assertEqual(found(str(self.ep)), {"hero": False, "giant": True})
+
+    def test_whoever_turns_up_in_a_take_that_has_no_place_for_them_is_found(self):
+        """The child is inside the house from the start of this shot to its end."""
+        good = staged.film(self.show, self.ep, "s03", "without", seconds=3)
+        self.assertEqual(scale.take(self.show, self.ep, "s03", good, [(1, 2)]), [])
+        child = next(c for c in staged.CAST if c["id"] == "child")
+        box = f"drawbox=x=300:y=150:w=60:h=110:color={self.colour_of(child)}:t=fill:enable='gt(t,1.4)'"
+        bad = staged.film(self.show, self.ep, "s03", "with", seconds=3, clip=box)
+        self.expect(scale.take(self.show, self.ep, "s03", bad, [(1, 2)]), "s03: the child turns up at 1.")
+
+    def colour_of(self, one):
+        """A colour out of the middle of somebody's key."""
+        import colorsys
+        hue, full, light = (sum(one["key"][k]) / 2 for k in ("hue", "saturation", "value"))
+        return "0x" + "".join(f"{round(c * 255):02x}" for c in colorsys.hsv_to_rgb(hue / 360, full, light))
+
     def test_whoever_cannot_be_measured_is_named(self):
         cast = [dict(c) for c in staged.CAST]
         del cast[1]["key"]
@@ -256,6 +285,15 @@ class Along(unittest.TestCase):
     def test_a_jump_before_they_go_inside_is_still_found(self):
         self.assertEqual(self.lines([1, 1, 1.4, 1.4, 1, 1, 0.5, None, None], end=None, hidden=True),
                          ["s01: the child jumps in size at 0.2 s", "s01: the child jumps in size at 0.3 s"])
+
+    def test_a_door_in_the_colour_of_someone_who_is_not_there_is_not_them(self):
+        """Nobody by the layout, and the still has something in their colour too. Only what is much bigger than that is them after all."""
+        look = lambda size: size and {"tall": size, "root": size, "solid": 0.9, "met": False}  # noqa: E731
+        lines = lambda sizes, *stills: scale.turned_up([look(s) for s in sizes], [look(s) for s in stills], "the child", "s01", 2)  # noqa: E731
+        self.assertEqual(lines([0.1, 0.12, 0.07, 0.1, 0.13], 0.1, None), [])
+        self.assertEqual(lines([None, 0.02, 0.01, 0.02, 0.02], None, None), [])  # too small to be anybody
+        self.assertEqual(lines([0.1, 0.1, 0.3, 0.3, 0.3, 0.3], 0.1, 0.1), ["s01: the child turns up at 2.2 s, and no beat shows them there"])
+        self.assertEqual(lines([0.1, 0.3, 0.1, 0.1], 0.1, 0.1), [])  # a blink
 
     def test_whoever_shrinks_to_nothing_with_no_word_of_it_is_found(self):
         found = self.lines([1, 1, 1, 0.8, 0.7, 0.6, 0.5, 0.2, None, None, None], end=None)

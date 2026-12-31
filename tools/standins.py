@@ -12,6 +12,10 @@ A pose in layout.json has the "file" of its cut-out, or, as long as there is no 
   points are shares of its picture, like the "points" of a pose: ["oval", across, down, how wide, how tall], ["line", how thick, a point,
   a point, ...] (the thickness is a share of its height) and ["shape", a point, a point, a point, ...]. A colour at the end is its own.
 
+- a pose that is nearly one there is already borrows its picture: {"from": "cast/poses/hero_stand.webp", "turn": 180, "parts": [...]}. It is
+  turned upside down, with 180; "room": [left, top, right, bottom] adds so much air round it, in shares of its size, for an arm that goes up;
+  "parts" are drawn over it and "under" behind it, in shares of the picture with its air.
+
 It is drawn in the person's "colour". Whatever stands in for a painting must look like it at a glance: nobody should judge a face by it.
 Nothing is painted from a stand-in: tools/keyframes.py asks for the cut-out first. The pictures lie in the computer's own folder for
 temporary files, never in the show's.
@@ -27,6 +31,8 @@ import math
 import subprocess
 import tempfile
 from pathlib import Path
+
+import beats
 
 TALL = 600  # points
 EYE, BACK = "#1c1a1f", 0.72  # the colour of an eye, and how light an arm or a leg on the far side is
@@ -55,26 +61,59 @@ def shapes(kind, looks):
             ["oval", 0.945, 0.2, 0.1, 0.13], *face]
 
 
-def drawn(spec, looks, colour):
-    """The file of a stand-in, drawn if it isn't there yet."""
-    return _drawn(json.dumps([spec, looks, colour], sort_keys=True))
+def drawn(spec, looks, colour, show="."):
+    """The file of a stand-in, drawn if it isn't there yet. `show` is the folder that holds a picture it borrows."""
+    lends = Path(show) / spec["from"] if isinstance(spec, dict) and "from" in spec else None
+    if lends and not lends.is_file():
+        raise ValueError(f"a stand-in borrows {spec['from']}, but the show has no such picture")
+    return _drawn(json.dumps([spec, looks, colour, *([str(lends), lends.stat().st_mtime] if lends else [])], sort_keys=True))
 
 
 @functools.lru_cache(maxsize=None)
 def _drawn(text):
     import view  # here, because it needs the tools that need this one
-    spec, looks, colour = json.loads(text)
+    spec, looks, colour, *lends = json.loads(text)
     known = isinstance(spec, str)
-    if known and spec not in WIDE or not known and not (spec.get("wide") and spec.get("parts")):
-        raise ValueError(f"a stand-in is one of {', '.join(WIDE)}, or has its 'wide' and its 'parts', not {json.dumps(spec)}")
+    if known and spec not in WIDE or not known and not (lends or spec.get("wide") and spec.get("parts")):
+        raise ValueError(f"a stand-in is one of {', '.join(WIDE)}, or has its 'wide' and its 'parts', "
+                         f"or a picture 'from' the show, not {json.dumps(spec)}")
     folder = Path(tempfile.gettempdir()) / "storywright-stand-ins"
     out = folder / f"{hashlib.sha256((text + Path(__file__).read_text(encoding='utf-8')).encode()).hexdigest()[:16]}.png"
     if out.is_file():
         return str(out)
-    wide = WIDE[spec] if known else spec["wide"]
-    size = round(TALL * wide), TALL
-    layer = view.Layer(size, colour)
-    for what, *rest in shapes(spec, looks) if known else spec["parts"]:
+    folder.mkdir(exist_ok=True)
+    part = out.with_suffix(f".{id(text)}.png")
+    save = ["-frames:v", "1", "-update", "1", str(part)]
+    if lends:
+        (across, down), (left, top, right, bottom) = view.picture_size(lends[0]), spec.get("room", [0, 0, 0, 0])
+        size = round(TALL * across * (1 + left + right) / down / (1 + top + bottom)), TALL
+        own = round(size[0] / (1 + left + right)), round(TALL / (1 + top + bottom))
+        flips = {0: "", 180: ",hflip,vflip"}[spec.get("turn", 0)]
+        with tempfile.TemporaryDirectory() as tmp:
+            sides = []
+            for name in ("under", "parts"):
+                path = Path(tmp) / f"{name}.raw"
+                path.write_bytes(_sketched(spec.get(name, []), size, colour).data)
+                sides += ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", "{}x{}".format(*size), "-i", str(path)]
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", lends[0], *sides, "-filter_complex",
+                            f"[0:v]format=rgba{flips},scale={own[0]}:{own[1]}[a];"
+                            f"[1:v][a]overlay={round(left * own[0])}:{round(top * own[1])}:format=auto[b];"
+                            "[b][2:v]overlay=0:0:format=auto,format=rgba", *save], check=True)
+    else:
+        wide = WIDE[spec] if known else spec["wide"]
+        size = round(TALL * wide), TALL
+        layer = _sketched(shapes(spec, looks) if known else spec["parts"], size, colour, known)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", "{}x{}".format(*size), "-i", "-", *save],
+                       input=bytes(layer.data), check=True)
+    part.replace(out)
+    return str(out)
+
+
+def _sketched(parts, size, colour, known=False):
+    """Some parts as a layer of so many points."""
+    import view
+    layer, wide = view.Layer(size, colour), size[0] / size[1]
+    for what, *rest in parts:
         tint = rest.pop() if isinstance(rest[-1], str) or known and rest[-1] == BACK else colour
         paint = view.shade(colour, tint) if isinstance(tint, float) else tint
         if what == "oval":
@@ -90,12 +129,7 @@ def _drawn(text):
                 layer.shape([(a[0] + nx, a[1] + ny), (b[0] + nx, b[1] + ny), (b[0] - nx, b[1] - ny), (a[0] - nx, a[1] - ny)], paint)
             for x, y in points:
                 layer.oval(x, y, thick / wide, thick, paint)
-    folder.mkdir(exist_ok=True)
-    part = out.with_suffix(f".{id(layer)}.png")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", "{}x{}".format(*size), "-i", "-", "-frames:v", "1",
-                    "-update", "1", str(part)], input=bytes(layer.data), check=True)
-    part.replace(out)
-    return str(out)
+    return layer
 
 
 def waits(thing):
@@ -103,14 +137,14 @@ def waits(thing):
     return "stand_in" in thing and "file" not in thing
 
 
-def put_in(lay):
+def put_in(lay, show="."):
     """A layout with a drawing in the place of every cut-out that it doesn't have yet, marked "waits"."""
     def ready(thing, colour):
         spec, looks = thing["stand_in"], thing.get("looks", "right")
         points = {}
         if isinstance(spec, str):  # those that are there already look right, whichever way the painting will
             points, looks = POINTS.get(spec, {}), "right" if looks == "left" else looks
-        return {**thing, "looks": looks, "file": drawn(spec, looks, colour), "waits": True, "points": {**points, **thing.get("points", {})}}
+        return {**thing, "looks": looks, "file": drawn(spec, looks, colour, show), "waits": True, "points": {**points, **thing.get("points", {})}}
     out = dict(lay)
     if waits(lay.get("landmark", {})):
         out["landmark"] = ready(lay["landmark"], "#6b4a2e")
@@ -119,14 +153,15 @@ def put_in(lay):
     return out
 
 
-def waiting(show, lay, cast):
+def waiting(show, lay, plan, cast):
     """What a layout, as it is written, has no painting of yet: {"poses": [[who, pose]], "cameras": [[place, camera]], "faces": [[who, face]],
-    "landmark": True}, without what isn't missing."""
+    "landmark": True}, without what isn't missing. Of the faces, only those that the beats show: the others are there for other episodes."""
+    shown = beats.faces(plan)
     out = {"poses": [[who, name] for who, man in lay["people"].items() for name, pose in man["poses"].items() if waits(pose)],
            "cameras": [[name, one] for name, place in lay["places"].items() for one, how in place["cameras"].items()
                        if "crop" not in how and not how.get("picture")],
            "faces": [[who, face] for who in lay["people"] for face, sheet in cast.get(who, {}).get("expressions", {}).items()
-                     if not (Path(show) / sheet).is_file()], "landmark": waits(lay["landmark"])}
+                     if (who, face) in shown and not (Path(show) / sheet).is_file()], "landmark": waits(lay["landmark"])}
     return {what: some for what, some in out.items() if some}
 
 

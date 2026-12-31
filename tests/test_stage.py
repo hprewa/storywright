@@ -10,6 +10,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
+import assemble  # noqa: E402
 import beats  # noqa: E402
 import cards  # noqa: E402
 import cuts  # noqa: E402
@@ -47,6 +48,16 @@ class Stages(unittest.TestCase):
 
     def entry(self):
         return stage.where(self.show, self.ep)
+
+    def face(self, who, **faces):
+        """Name faces of somebody in the show's cast.json, or take them out again (None)."""
+        path = self.show / "cast.json"
+        data = json.loads(path.read_text())
+        theirs = next(c for c in data["cast"] if c["id"] == who)["expressions"]
+        theirs.update(faces)
+        for name in [name for name, sheet in theirs.items() if sheet is None]:
+            del theirs[name]
+        path.write_text(json.dumps(data))
 
     def test_an_approval_is_kept_with_its_day_and_their_words(self):
         self.approve("beats", said="Looks good.")
@@ -198,11 +209,110 @@ class Stages(unittest.TestCase):
         self.change("layout", lambda lay: lay.update(ask=["Is the giant too tall?"]))
         stage.need(self.show, self.ep, "keyframes")
 
+    def test_a_face_that_another_episode_needs_ends_no_approval(self):
+        """One boy is in many episodes. A face drawn for the next one made the layout of the last one look changed."""
+        self.approve("beats", "layout", "roughcut")
+        self.face("hero", laughing="cast/faces/hero_laughing.png")
+        stage.need(self.show, self.ep, "keyframes")
+        self.assertNotIn("changed since", "\n".join(stage.told(self.show, self.ep)))
+        self.face("hero", calm="cast/faces/hero_laughing.png")  # but this one its own beats show
+        self.refuses("the layout changed after it was approved on 2026-01-05", stage.need, self.show, self.ep, "keyframes")
+
+    def test_a_face_that_only_the_open_picture_shows_may_still_change(self):
+        self.change("episode", lambda plan: plan["beats"][2]["who"]["giant"].update(face="dazed"))
+        self.face("giant", dazed="cast/faces/giant_shocked.png")
+        self.leave_open("s02_end")
+        self.face("giant", dazed="cast/faces/giant_angry.png")
+        stage.need(self.show, self.ep, "keyframes", "s01")
+        self.face("giant", angry="cast/faces/giant_shocked.png")
+        self.refuses("the layout changed", stage.need, self.show, self.ep, "keyframes", "s01")
+
+    def test_a_layout_sealed_with_every_face_still_holds_and_is_sealed_anew(self):
+        """So it was done until 30 December 2026, and nobody is asked for the same yes twice."""
+        self.face("hero", laughing="cast/faces/hero_laughing.png")
+        self.approve("beats", "layout")
+        entry = self.entry()
+        done = entry["approved"]["layout"]
+        now, older = done["seal"], stage.seal(self.show, self.ep, "layout", unpainted=done["unpainted"], every_face=True)
+        self.assertNotEqual(now, older)
+        done["seal"] = older
+        stage.write(self.show, self.ep, entry)
+        self.assertEqual(stage.changed(self.show, self.ep, self.entry()), [])
+        self.face("hero", sad="cast/faces/hero_laughing.png")
+        self.assertEqual(stage.changed(self.show, self.ep, self.entry()), ["layout"])  # nobody can tell any more which faces it was sealed with
+        self.face("hero", sad=None)
+        self.approve("roughcut")
+        self.assertEqual(self.entry()["approved"]["layout"]["seal"], now)
+        self.face("hero", sad="cast/faces/hero_laughing.png")
+        self.assertEqual(stage.changed(self.show, self.ep, self.entry()), [])
+
+    def test_two_episodes_can_each_have_a_face_of_the_same_name(self):
+        """Both had drawn "calm" for the same boy, each on a sheet of its own, and one cast.json has room for one of them."""
+        def own(sheet):
+            staged.write(self.ep, cast={"cast": [{"id": "hero", "expressions": {"calm": sheet}}]})
+        own("cast/faces/hero_calm.png")
+        self.approve("beats", "layout", "roughcut")
+        self.face("hero", calm="cast/faces/hero_scared.png")  # the other episode's
+        stage.need(self.show, self.ep, "keyframes")
+        own("cast/faces/hero_scared.png")
+        self.refuses("the layout changed after it was approved on 2026-01-05", stage.need, self.show, self.ep, "keyframes")
+
+    def test_only_the_faces_that_its_beats_show_wait_for_a_sheet(self):
+        self.face("child", laughing="cast/faces/none_yet.png", scared="cast/faces/none_yet_either.png")
+        self.approve("beats", "layout")
+        self.assertEqual(self.entry()["approved"]["layout"]["unpainted"]["faces"], [["child", "scared"]])
+
     def test_a_picture_changed_under_its_name_ends_its_approval(self):
         staged.picked(self.show, self.ep)
         self.approve("beats", "layout", "roughcut", "keyframes")
         (self.ep / "stills" / "s02_try1.jpg").write_bytes(b"another picture")
         self.refuses("the keyframes changed after it was approved", stage.need, self.show, self.ep, "animatic")
+
+    def test_an_earlier_take_in_the_edit_ends_the_approval_of_the_edit_and_of_nothing_before_it(self):
+        staged.picked(self.show, self.ep)
+        for name in ("old", "take1"):
+            (self.show / f"{name}.mp4").write_text(name)
+        with images.locked(self.ep) as log:
+            log["picks"]["shots"] = {s["id"]: "take1.mp4" for s in staged.PLAN["shots"]}
+        done = {s: {"on": DAY, "said": "Fine.", "seal": stage.seal(self.show, self.ep, s)} for s in stage.STAGES[:-1]}
+        stage.write(self.show, self.ep, {"at": "final", "approved": done})
+        self.assertEqual(stage.changed(self.show, self.ep, self.entry()), [])
+        with images.locked(self.ep) as log:
+            log["picks"]["instead"] = [
+                {"shots": ["s02"], "show": [{"id": "x1", "take": "old.mp4", "from": 0, "to": 1.5}], "why": "They like it better."}]
+        self.assertEqual(stage.changed(self.show, self.ep, self.entry()), ["edit"])
+        self.assertIn("in the place of s02: x1 (old.mp4): They like it better.", "\n".join(stage.told(self.show, self.ep)))
+        # and it is that take that is approved, not whatever comes under its name later
+        done["edit"]["seal"] = stage.seal(self.show, self.ep, "edit")
+        stage.write(self.show, self.ep, {"at": "final", "approved": done})
+        self.assertEqual(stage.changed(self.show, self.ep, self.entry()), [])
+        (self.show / "old.mp4").write_text("another")
+        self.assertEqual(stage.changed(self.show, self.ep, self.entry()), ["edit"])
+
+    def test_the_gate_of_the_edit_holds_the_film_against_the_edit_with_its_earlier_takes(self):
+        with images.locked(self.ep) as log:
+            log["picks"] = {"instead": [{"shots": ["s02"], "why": "Better.", "show": [
+                {"id": "x1", "take": "old.mp4", "from": 0, "to": 0.5}, {"id": "x2", "take": "old.mp4", "from": 2, "to": 3}]}]}
+        film, seen = staged.rough(self.show, self.ep), []
+        with mock.patch.object(cuts, "checks", side_effect=lambda file, plan: seen.append([s["id"] for s in plan["shots"]]) or {
+                "cuts": [], "settle": [], "jump": []}):
+            found = stage.checks(self.show, self.ep, "edit", film)
+        self.assertEqual((seen, found["instead"]), ([["s01", "x1", "x2", "s03"]], []))
+        with images.locked(self.ep) as log:
+            log["picks"]["instead"][0]["show"].pop()
+        self.assertRegex("; ".join(stage.checks(self.show, self.ep, "edit", film)["instead"]), "lasts 0.5 s, and what it replaces 1.5 s")
+
+    def test_an_earlier_take_that_is_written_wrongly_is_named_and_does_not_stop_the_tool(self):
+        staged.picked(self.show, self.ep)
+        done = {s: {"on": DAY, "said": "Fine.", "seal": stage.seal(self.show, self.ep, s)} for s in stage.STAGES[:-1]}
+        stage.write(self.show, self.ep, {"at": "final", "approved": done})
+        for show in ([{"take": "old.mp4", "from": 0, "to": 1.5}], [{"id": "x1", "from": 0, "to": 1.5}],
+                     [{"id": "x1", "take": "old.mp4", "from": "0", "to": 1.5}], [{"id": "x1", "take": "old.mp4"}], []):
+            with images.locked(self.ep) as log:
+                log["picks"]["instead"] = [{"shots": ["s02"], "show": show, "why": "Better."}]
+            with self.subTest(show=show):
+                self.assertEqual(stage.changed(self.show, self.ep, self.entry()), ["edit"])
+                self.assertIn("in the place of s02: every stretch in 'show' needs", "\n".join(stage.told(self.show, self.ep)))
 
     def test_a_stage_taken_back_takes_the_later_ones_with_it(self):
         self.approve("beats", "layout")
@@ -339,6 +449,22 @@ class Stages(unittest.TestCase):
         self.change("episode", lambda plan: plan.pop("beats"))
         stage.need(self.show, self.ep, "motion")
         self.assertEqual(stage.told(self.show, self.ep), ["episodes/01: made without stages"])
+
+    def test_every_tool_hears_what_is_so_in_this_episode_alone(self):
+        staged.write(self.ep, cast={"cast": [{"id": "hero", "look": "a blue boy with a scarf", "key": None, "expressions": {"calm": "calm_2.png"}},
+                                             {"id": "guest", "name": "Guest", "sheet": "cast/guest.png", "look": "an old man"}]})
+        hero = {"look": "a blue boy with a scarf", "expressions": {"calm": "calm_2.png", "scared": "cast/faces/hero_scared.png"}}
+        for cast in (images.cast_of(self.show, self.ep), layout.opened(self.show, self.ep)[2], assemble.opened(self.show, self.ep)[2],
+                     shots.called_in(self.show, self.ep)[1]):
+            self.assertEqual({k: cast["hero"].get(k) for k in hero}, hero)
+            self.assertNotIn("key", cast["hero"])  # null takes away what the show's cast.json says
+            self.assertEqual((cast["guest"]["look"], cast["giant"]), ("an old man", staged.CAST[2]))
+        self.assertEqual(images.cast_of(self.show), {c["id"]: c for c in staged.CAST})  # and no other episode hears of it
+        self.assertIn("an old man", images.job("sheet", self.show, self.ep, "guest")[1])
+        with mock.patch.object(images, "make", side_effect=lambda *a, using, **kw: using):
+            self.assertEqual(images.fix(self.show, self.ep, "s01", "Put him in.", using=["guest"]), ["cast/guest.png"])
+        staged.write(self.ep, cast={"cast": [{"id": "herro", "expressions": {"calm": "calm_2.png"}}]})
+        self.refuses("the show's cast.json has no 'herro'", images.cast_of, self.show, self.ep)
 
     def test_the_command_says_what_is_wrong_and_fails(self):
         self.assertEqual(stage.main(["stage.py", "approve", str(self.show), str(self.ep), "dance", "Fine."]), 2)

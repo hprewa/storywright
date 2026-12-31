@@ -260,7 +260,7 @@ class Cards(unittest.TestCase):
 
     def sheets(self, *cast, **kw):
         show = self.show(*cast, **kw)
-        return cards.sheet_cards(show, episode.load(show / "episode.json"))
+        return cards.sheet_cards(show, show, episode.load(show / "episode.json"))
 
     CROW = {"id": "crow", "sheet": "cast/crow.png"}
     CLAY = {"id": "clay", "sheet": "cast/clay.png", "sheet_prompt": "The attached crow, in clay.",
@@ -284,6 +284,14 @@ class Cards(unittest.TestCase):
         with self.assertRaises(images.Refused) as e:
             self.sheets(self.CLAY, self.CROW)  # the clay one needs the crow, which comes after it
         self.assertIn("clay attaches cast/crow.png, which isn't in the show and no earlier card makes", str(e.exception))
+
+    def test_a_sheet_card_is_wide_unless_the_entry_says_otherwise(self):
+        show = self.show(self.CROW, {**self.CLAY, "sheet_aspect": "9:16"})
+        plan = episode.load(show / "episode.json")
+        plan.setdefault("settings", {})["aspect"] = "9:16"
+        text = cards.sheet_cards(show, show, plan)
+        self.assertIn("Settings: image, 16:9. Save as `crow.png`", text)
+        self.assertIn("Settings: image, 9:16. Save as `clay.png`", text)
 
     def test_sheet_cards_from_the_command_line(self):
         show = self.show(self.CROW, self.CLAY)

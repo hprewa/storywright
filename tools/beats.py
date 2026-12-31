@@ -570,6 +570,16 @@ def tussle(plan):
             'have the upper hand twice at least, or say in the fight\'s "one_way" why it doesn\'t']
 
 
+def faces(plan):
+    """{(who, face): [the beats that show it]}: every face that has to be on a sheet."""
+    out = {}
+    for beat in plan.get("beats", []):
+        for who, now in beat["who"].items():
+            if "hidden" not in now and now.get("face", FACELESS) != FACELESS:
+                out.setdefault((who, now["face"]), []).append(beat["id"])
+    return out
+
+
 def strikes(plan, shot):
     """[(effect, moment)]: the flashes and impacts that are seen in a shot, and at which moment of what happens in it. Each belongs to the first shot
     that gets to its beat, and an impact is over when that shot is: if its beat is the last one, it takes the last frames. A flash comes after

@@ -451,6 +451,28 @@ class Drawing(Case):
         shade["turn"] = 180  # upside down, as something may fly over
         self.assertGreater(darker(0, -0.42, (self.draw("s01"), plain)), 0.95)
 
+    def test_a_shadow_right_at_the_camera_can_be_drawn(self):
+        place, eye = self.lay["places"]["yard"], view.camera(self.lay["places"]["yard"], "main")
+        shade = {"what": "the giant's shadow", "shape": "shade", "path": str(self.show / "cast" / "giant.png"), "at": [0, 0.31, 1.2], "size": 40}
+        layer, _ = view.drawn_effect(shade, place, eye, [])
+        self.assertGreater(max(layer.data[3::4]), 0)
+
+    def test_a_shadow_over_someone_leaves_their_face_and_lies_on_the_grass_too(self):
+        plain = self.draw("s01")
+        self.plan["beats"][0]["effects"] = [{"what": "the giant's shadow", "shape": "shade", "as": "giant.stand", "of": "giant",
+                                             "at": self.plan["beats"][0]["who"]["hero"]["at"], "size": 5, "on": ["hero"]}]
+        now, (left, top, wide, tall) = self.draw("s01"), self.box("hero")
+        body, grass = (left + 0.5 * wide, top + 0.6 * tall), (left - 0.3 * wide, top + tall)
+        for at, least in ((body, 0.4), (grass, 0.3)):
+            self.assertTrue(least < sum(now(*at)[:3]) / sum(plain(*at)[:3]) < 0.8, (at, now(*at), plain(*at)))
+
+    def test_a_light_out_of_a_face_does_not_hide_it(self):
+        self.plan["beats"][0]["effects"] = [{"what": "the glow", "shape": "glow", "at": "hero.face", "size": 2, "colour": "#ffc94d"}]
+        eye = view.camera(self.yard, "main")
+        people = view.figures(self.show, self.lay, self.plan, staged.frame_of(self.plan, "s01"))
+        layer, _ = view.drawn_effect(self.plan["beats"][0]["effects"][0], self.yard, eye, people)
+        self.assertLess(max(layer.data[3::4]), 130)
+
     def test_a_shadow_that_must_be_seen_has_a_clear_edge(self):
         """Its edge was so soft that nobody could make out the wing it was meant to be."""
         plain, (left, top, wide, tall) = self.draw("s01"), self.box("giant")

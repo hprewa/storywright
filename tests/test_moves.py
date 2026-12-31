@@ -66,6 +66,16 @@ class OnTheWay(Case):
         self.shots[0]["beat_times"] = [1, 1.3]
         self.assertEqual([self.way().nearest(t) for t in (0, 1.05, 1.16)], [0, 0, 1])  # and never before half-way
 
+    def test_the_moment_at_which_a_beat_takes_over_belongs_to_it(self):
+        """Worked out twice, it was 0.65 seconds in one place and a hair later in another. A light began at that moment, in a beat without it."""
+        self.shots[0]["seconds"] = 4
+        for a in range(0, 20):
+            for b in range(a + 1, 40):
+                self.shots[0]["beat_times"] = [a / 10, b / 10]
+                way = self.way()
+                self.assertEqual([way.nearest(t) for t in (way.turns[0] - 1e-6, way.turns[0])], [0, 1], (a, b))
+                self.assertAlmostEqual(way.turns[0], (a + b) / 20)
+
     def test_a_shot_goes_through_all_its_beats(self):
         self.shots[0].update(beats=["b1", "b2", "b3"], does={})
         way = self.way()

@@ -70,6 +70,14 @@ class Shots(unittest.TestCase):
         self.assertEqual(self.sent[0]["response_format"],
                          {"type": "video", "duration": "6s", "resolution": "360p", "aspect_ratio": "16:9"})
 
+    def test_a_take_is_booked_at_what_its_reply_says_was_used(self):
+        """What is sent and what the model thinks is billed too, and once that was five times the video itself."""
+        self.make(answer={**reply(VIDEO), "usage": {"total_input_tokens": 2000, "total_thought_tokens": 60000, "total_output_tokens": 11000}})
+        self.assertAlmostEqual(images.load_takes(self.ep)["calls"][0]["cost"], 0.003 + 0.54 + 0.132)
+        shots.fix(self.show, self.ep, "s01", "Make it night.", go=True,
+                  transport=lambda body: {**reply(VIDEO), "usage": {"total_output_tokens": 10000}})
+        self.assertAlmostEqual(images.load_takes(self.ep)["calls"][1]["cost"], 0.12)
+
     def with_shot(self, **more):
         plan = json.loads((self.ep / "episode.json").read_text(encoding="utf-8"))
         plan["shots"][0].update(more)

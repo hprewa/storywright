@@ -15,8 +15,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import beats  # noqa: E402
 from images import Refused  # noqa: E402
 
-ASPECT, SIZE = 16 / 9, (1280, 720)
-UPRIGHT = 9 / 16 / ASPECT  # how much of a picture's width an upright cut from its middle, 9:16, keeps
+SHAPES = {"16:9": (1280, 720), "9:16": (720, 1280)}
+SIZE = WIDE = SHAPES["16:9"]  # of the pictures of the plan at hand (shape), in points; and of one that is always wide, such as the lineup
+ASPECT = SIZE[0] / SIZE[1]
+UPRIGHT = 9 / 16 / ASPECT  # how much of a wide picture's width an upright cut from its middle, 9:16, keeps
 MIDDLE = 0.5 - UPRIGHT / 2, 0.5 + UPRIGHT / 2  # and where it lies
 NEAR = 0.3  # metres in front of the camera from which something can be seen
 WAYS = "left", "right", "us", "away"
@@ -27,6 +29,8 @@ FADES = 0.82, 0.94  # of a figure's height: from here to there the bright edge o
 SHINE, SHEEN = 1.15, 0.5  # what that light makes of their own colours: so many times as bright, and so much of its own colour over them
 RIM = 1.5, 8, 0.013  # how far that light reaches into a figure: this share of their height, and at least and at most so many points of the picture
 ROWS, FINE = 48, 160  # how finely a cut-out is looked at to throw its shadow, and when the shadow itself is what is to be seen
+ON_SOMEBODY = 120  # how dark a shadow is on somebody: their face can still be read in it
+FINEST = 3000  # rows of an outline, and never more
 INKY, ENOUGH = 70, 0.6  # of 255: as dark as a shape against the sun; and how much of the dark a picture is meant to have it must have
 GLIMPSE, SPECK = 0.02, 0.0005  # how much of someone must be in a picture to be named in its words; and how much of it a beam or a glow must fill
 PUFF = ((0, 0, 0.9, 110), (-0.35, -0.12, 0.6, 120), (0.3, -0.2, 0.65, 120), (0.1, 0.3, 0.6, 130), (-0.25, 0.28, 0.5, 130),
@@ -36,16 +40,39 @@ COLOURS = {"house": "#b98f63", "door": "#6b4a2e", "tree": "#4f6b35", "palm": "#5
            "ground": "#b08d62", "sky": "#bcd3e2", "haze": "#f3dfb8", "roof": "#a88a50", "trunk": "#6e553c"}
 
 
+def aspect_of(plan):
+    """The shape of a plan's pictures, as it is written: "16:9" if it doesn't say."""
+    return plan.get("settings", {}).get("aspect", "16:9")
+
+
+def shape(plan):
+    """From here on every picture is drawn and measured in the shape that this plan's settings ask for."""
+    global SIZE, ASPECT
+    if aspect_of(plan) not in SHAPES:
+        raise Refused(f"no picture can be laid out in the shape {aspect_of(plan)}: it is {' or '.join(SHAPES)}")
+    SIZE = SHAPES[aspect_of(plan)]
+    ASPECT = SIZE[0] / SIZE[1]
+
+
+def small(points):
+    """A size in the shape of the pictures, whose longer side has so many points."""
+    return tuple(round(points * side / max(SIZE)) for side in SIZE)
+
+
 def camera(place, name):
-    """A camera, with a crop worked out: where it stands, its lens, its horizon and middle, and its part of the picture."""
+    """A camera, with a crop worked out: where it stands, its lens, its horizon and middle, and its part of the picture. A crop of a picture
+    in another "shape" takes less of its width than of its height: "narrow" is so many times as much."""
     cam = place["cameras"][name]
     if "crop" not in cam:
         return {"middle": 0.5, "picture": None, "part": (0, 0, 1), **cam, "from": name}
     base, zoom, (u, v) = camera(place, cam["crop"]), cam["zoom"], cam["centre"]
     left, top, share = base["part"]
+    wide, high = SHAPES[base.pop("shape")] if "shape" in base else SIZE
+    less, before = ASPECT * high / wide, base.get("narrow", 1)
     return {**base, **{own: cam[own] for own in ("sun", "light") if own in cam}, "lens": base["lens"] * zoom,
-            "horizon": 0.5 + (base["horizon"] - v) * zoom, "middle": 0.5 + (base["middle"] - u) * zoom,
-            "part": (left + (u - 0.5 / zoom) * share, top + (v - 0.5 / zoom) * share, share / zoom)}
+            "horizon": 0.5 + (base["horizon"] - v) * zoom, "middle": 0.5 + (base["middle"] - u) * zoom / less,
+            "part": (left + (u - 0.5 * less / zoom) * share * before, top + (v - 0.5 / zoom) * share, share / zoom),
+            **({"narrow": before * less} if before * less != 1 else {})}
 
 
 def seen_from(view, point):
@@ -207,6 +234,7 @@ def figure(show, lay, place, view, beat, who, poses={}):
 
 def figures(show, lay, plan, frame):
     """Everyone in one of the plan's pictures, the furthest first."""
+    shape(plan)
     beat = next(b for b in plan["beats"] if b["id"] == frame["beat"])
     place = lay["places"][beat["place"]]
     view = camera(place, frame["camera"])
@@ -266,7 +294,8 @@ def rgb(colour):
 class Layer:
     """A picture of flat shapes, see-through where nothing is drawn. Points are in shares of the picture."""
 
-    def __init__(self, size=SIZE, colour="#000000"):
+    def __init__(self, size=None, colour="#000000"):
+        size = size or SIZE
         self.size, self.data = size, bytearray(bytes((*rgb(colour), 0)) * (size[0] * size[1]))
 
     def shape(self, points, colour, alpha=255):
@@ -355,8 +384,9 @@ def grown(thing, x, y, per, shaded):
              bark), ("shape", star, leaf)]
 
 
-def backdrop(view, place, size=SIZE):
+def backdrop(view, place, size=None):
     """The place in plain shapes, for a camera that has no picture of it."""
+    size = size or SIZE
     layer, line, shaded = Layer(size), view["horizon"], DARK if view.get("against") else 1
     colours = {k: rgb(place.get("colours", {}).get(k, COLOURS[k])) for k in ("sky", "haze", "ground")}
     for row in range(size[1]):
@@ -387,14 +417,15 @@ def backdrop(view, place, size=SIZE):
     return layer
 
 
-def inky(picture, part=(0, 0, 1)):
+def inky(picture, part=(0, 0, 1), narrow=1):
     """How much of a picture (a file, or a part of one; or a Layer) is as dark as a shape against the sun, as a share of it."""
     if isinstance(picture, Layer):
         points = [(3 * r + 6 * g + b) / 10 for r, g, b in zip(*(picture.data[k::4] for k in range(3)))]
     else:
         left, top, share = part
-        run = subprocess.run(["ffmpeg", "-v", "error", "-i", str(picture), "-vf", f"crop=iw*{share:.5f}:ih*{share:.5f}:iw*{left:.5f}:ih*{top:.5f},"
-                              "scale=160:90:flags=area,format=gray", "-frames:v", "1", "-f", "rawvideo", "-"], capture_output=True)
+        run = subprocess.run(["ffmpeg", "-v", "error", "-i", str(picture), "-vf",
+                              f"crop=iw*{share * narrow:.5f}:ih*{share:.5f}:iw*{left:.5f}:ih*{top:.5f},"
+                              "scale={}:{}:flags=area,format=gray".format(*small(160)), "-frames:v", "1", "-f", "rawvideo", "-"], capture_output=True)
         if run.returncode:
             raise Refused(f"can't read the picture {picture}")
         points = run.stdout
@@ -446,7 +477,7 @@ def cast_on(layer, names, place, view, people):
             left, top, wide, tall = f["box"]
             for row, runs in enumerate(outline(f["path"], f["turned"], FINE)):
                 for a, b in runs:
-                    on.shape([(left + p * wide, top + (row + q) / FINE * tall) for p, q in ((a, 0), (b, 0), (b, 1), (a, 1))], white)
+                    on.shape([(left + p * wide, top + (row + q) / FINE * tall) for p, q in ((a, 0), (b, 0), (b, 1), (a, 1))], white, ON_SOMEBODY)
     layer.data[3::4] = bytes(map(min, layer.data[3::4], on.data[3::4]))
 
 
@@ -457,8 +488,9 @@ def in_front(at, place, view, people):
     return seen_from(view, spot(place, at))[1] >= NEAR
 
 
-def drawn_effect(effect, place, view, people, size=SIZE):
+def drawn_effect(effect, place, view, people, size=None):
     """One effect as a layer of its own, and how soft its edges are."""
+    size = size or SIZE
     layer = Layer(size, effect["colour"] if effect["shape"] != "shade" else "#000000")
     if not all(in_front(effect[k], place, view, people) for k in ("at", "from", "to") if k in effect):
         return layer, 1  # it begins or ends behind the camera
@@ -494,17 +526,32 @@ def drawn_effect(effect, place, view, people, size=SIZE):
         if "path" in effect:
             wide, high = picture_size(effect["path"])
             tall, turn = big * high / wide * effect.get("flat", 1), math.radians(effect.get("turn", 0))
-            fine = max(FINE, math.ceil(max(tall, big) * size[1]))  # as fine as the picture itself, or a slanting edge gets steps
-            for row, runs in enumerate(outline(effect["path"], fine=fine)):
-                for a, b in runs:
-                    square = [((p - 0.5) * big, ((row + q) / fine - 0.5) * tall) for p, q in ((a, 0), (b, 0), (b, 1.1), (a, 1.1))]
-                    layer.shape([(x + (dx * math.cos(turn) - dy * math.sin(turn)) / ASPECT, y + dx * math.sin(turn) + dy * math.cos(turn))
-                                 for dx, dy in square], "#000000", 165)
+            # as fine as the picture itself, or a slanting edge gets steps; but the shadow right at a camera's feet is bigger than any file can be
+            fine = min(FINEST, max(FINE, math.ceil(max(tall, big) * size[1])))
+
+            def thrown(over, squash=1):
+                for row, runs in enumerate(outline(effect["path"], fine=fine)):
+                    for a, b in runs:
+                        square = [((p - 0.5) * big, ((row + q) / fine - 0.5) * tall) for p, q in ((a, 0), (b, 0), (b, 1.1), (a, 1.1))]
+                        over.shape([(x + (dx * math.cos(turn) - dy * math.sin(turn)) / ASPECT,
+                                     y + squash * (dx * math.sin(turn) + dy * math.cos(turn)))
+                                    for dx, dy in square], "#000000", 165)
+
+            thrown(layer)
         else:
             layer.oval(x, y, big / ASPECT, big * effect.get("flat", 0.35), "#000000", 120)
         if "on" in effect:
             cast_on(layer, effect["on"], place, view, people)
+            if "path" in effect and str(effect["at"]) in place["spots"] and not any(spot(place, effect["at"])[2:]) and all(
+                    n not in effect["on"] for n in (t.get("name") for t in place.get("things", []))):
+                ground = Layer(size, "#000000")  # whoever stands in it stands on ground that it lies on too, seen as flat as the ground is
+                thrown(ground, min(1, max(0.05, view["at"][2] / seen_from(view, spot(place, effect["at"]))[1])))
+                layer.data[3::4] = bytes(max(a, b * 2 // 3) for a, b in zip(layer.data[3::4], ground.data[3::4]))
         return layer, 1 if "path" in effect else 3 if "on" in effect else 14
+    if str(effect["at"]).endswith(".face"):  # a light that comes out of a face doesn't hide it
+        for k in range(8):
+            layer.oval(x, y, big * (1 - k / 8) / ASPECT, big * (1 - k / 8), effect["colour"], 15)
+        return layer, 10
     for k in range(8):
         layer.oval(x, y, big * (1 - k / 8) / ASPECT, big * (1 - k / 8), effect["colour"] if k < 5 else "#ffffff", 40 + 26 * k)
     return layer, 10
@@ -512,7 +559,7 @@ def drawn_effect(effect, place, view, people, size=SIZE):
 
 def shows(effect, place, view, people, across=(0, 1)):
     """How much of the picture an effect covers, as a share of it, or of a part of it, from here to there `across`."""
-    wide, high = 320, 180
+    wide, high = small(320)
     alpha, (first, last) = drawn_effect(effect, place, view, people, size=(wide, high))[0].data[3::4], (round(at * wide) for at in across)
     return 1 - sum(alpha.count(0, row * wide + first, row * wide + last) for row in range(high)) / (high * (last - first))
 
@@ -522,7 +569,7 @@ def seen_effects(drawn, place, view, people):
     return list(dict.fromkeys(e["what"] for e in drawn if shows(e, place, view, people) > SPECK))
 
 
-def opened(view, place, beat, size=SIZE):
+def opened(view, place, beat, size=None):
     """The doors that stand open in this beat ("state": {"door": "open"}, for the door with that "id"), as dark holes."""
     layer = Layer(size)
     for thing in place.get("things", []):
@@ -531,7 +578,7 @@ def opened(view, place, beat, size=SIZE):
     return layer, 1
 
 
-def shadows(show, place, view, people, size=SIZE):
+def shadows(show, place, view, people, size=None):
     """The shadows on the ground of everyone who stands on it, and how soft their edges are. Everyone is a board that faces the camera."""
     layer, head, sun = Layer(size), math.radians(view["heading"]), sun_over(place, view)
     turn, slope = math.radians(sun["from"]), math.tan(math.radians(max(1, sun["up"])))
@@ -606,10 +653,11 @@ def relit(n, path, tall, turn, keep=SHADED, glows=None, dark=False, stands=False
             f";[o{n}][f{n}][i{n}]maskedmerge[g{n}];[g{n}][m{n}]alphamerge" + (f"[h{n}]" + eyes if glows else ""))
 
 
-def compose(show, back, people, effects, out, size=SIZE, under=(), sun=None):
+def compose(show, back, people, effects, out, size=None, under=(), sun=None):
     """Lay the people over the backdrop, the furthest first, then the effects, and save the picture. `under` are layers that
-    lie on the ground, and `sun` is where it stands for this camera (`light`)."""
-    wide, high = size
+    lie on the ground, and `sun` is where it stands for this camera (`light`). A picture `back` comes with its part, and with how much
+    less of its width than of its height is seen, if it has another shape."""
+    wide, high = size = size or SIZE
     with tempfile.TemporaryDirectory() as tmp:
         inputs, graph = [], []
 
@@ -622,9 +670,9 @@ def compose(show, back, people, effects, out, size=SIZE, under=(), sun=None):
         if isinstance(back, Layer):
             graph.append(f"[{raw(back)}:v]format=rgb24[p0]")
         else:
-            path, (left, top, share) = back
+            path, (left, top, share), narrow = (*back, 1)[:3]
             inputs.append(["-i", str(path)])
-            graph.append(f"[0:v]crop=iw*{share:.5f}:ih*{share:.5f}:iw*{left:.5f}:ih*{top:.5f},"
+            graph.append(f"[0:v]crop=iw*{share * narrow:.5f}:ih*{share:.5f}:iw*{left:.5f}:ih*{top:.5f},"
                          f"scale={wide}:{high}:flags=lanczos,setsar=1,format=rgb24[p0]")
         feet = Layer(size)
         for x, y, broad, deep in (f["stands"] for f in people if f["file"] and f["stands"]):
@@ -664,22 +712,24 @@ def compose(show, back, people, effects, out, size=SIZE, under=(), sun=None):
         raise Refused("ffmpeg failed: " + run.stderr[-600:])
 
 
-def rough(show, lay, plan, frame, out, size=SIZE):
+def rough(show, lay, plan, frame, out, size=None):
     """Draw one of the plan's pictures roughly, everyone at their true size."""
+    shape(plan)
     beat = next(b for b in plan["beats"] if b["id"] == frame["beat"])
     place = lay["places"][beat["place"]]
     view, people = camera(place, frame["camera"]), figures(show, lay, plan, frame)
-    back = (Path(show) / view["picture"], view["part"]) if view["picture"] else backdrop(view, place, size)
+    back = (Path(show) / view["picture"], view["part"], view.get("narrow", 1)) if view["picture"] else backdrop(view, place, size)
     sun, under = light(place, view), [opened(view, place, beat, size)]
     behind, before = ([drawn_effect(e, place, view, people, size) for e in effects(show, lay, beat, frame["bare"]) if bool(e.get("behind")) == lies]
                       for lies in (True, False))
     compose(show, back, people, before, out, size, under + ([shadows(show, place, view, people, size)] if sun else []) + behind, sun)
 
 
-def alone(show, lay, plan, frame, who, out, size=SIZE):
+def alone(show, lay, plan, frame, who, out, size=None):
     """Draw one person of a picture and nothing else, but for the grey shapes of the others, which may cover a part of
     them: what can be seen of them there, in the colours of their sheet, inside the bright edge that a low sun gives them.
     Someone who is "with" another is drawn together with them."""
+    shape(plan)
     beat = next(b for b in plan["beats"] if b["id"] == frame["beat"])
     drawn, place = beat["who"][who].get("with", who), lay["places"][beat["place"]]
     grey = Layer(size)
@@ -688,10 +738,10 @@ def alone(show, lay, plan, frame, who, out, size=SIZE):
             [], out, size, sun=light(place, camera(place, frame["camera"])))
 
 
-def lineup(show, lay, out, only=None, size=SIZE):
+def lineup(show, lay, out, only=None, size=WIDE):
     """Everyone side by side beside the landmark, at their true sizes. Returns [(who, left, wide, tall)] in shares of the
-    picture, the landmark last as (None, ...)."""
-    row = []
+    picture, the landmark last as (None, ...). It is wide, whatever shape the film has: a row is."""
+    row, aspect = [], size[0] / size[1]
     for who, man in sorted(lay["people"].items(), key=lambda p: p[1]["tall"]):
         if only is None or who in only:
             pose = man["poses"]["stand"]
@@ -701,8 +751,8 @@ def lineup(show, lay, out, only=None, size=SIZE):
     wide, high = picture_size(Path(show) / mark["file"])
     row.insert(0, (None, mark["tall"] * wide / high, mark["tall"], mark["file"]))
     gap = 0.12 * sorted(t for _, _, t, _ in row)[len(row) // 2]
-    per = min(0.88 / max(t for _, _, t, _ in row), 0.94 * ASPECT / (sum(w for _, w, _, _ in row) + gap * (len(row) - 1)))
-    back, x = Layer(size), (1 - per * (sum(w for _, w, _, _ in row) + gap * (len(row) - 1)) / ASPECT) / 2
+    per = min(0.88 / max(t for _, _, t, _ in row), 0.94 * aspect / (sum(w for _, w, _, _ in row) + gap * (len(row) - 1)))
+    back, x = Layer(size), (1 - per * (sum(w for _, w, _, _ in row) + gap * (len(row) - 1)) / aspect) / 2
     back.shape([(0, 0), (1, 0), (1, 1), (0, 1)], "#e6e4df")
     back.shape([(0, 0.93), (1, 0.93), (1, 1), (0, 1)], "#cfc8bb")
     for metre in range(1, math.ceil(0.93 / per)):
@@ -710,9 +760,9 @@ def lineup(show, lay, out, only=None, size=SIZE):
                    "#c9c5bc")
     people, placed = [], []
     for who, broad, tall, file in row:
-        people.append({"box": (x, 0.93 - tall * per, broad * per / ASPECT, tall * per), "file": file, "turned": False, "stands": None})
-        placed.append((who, x, broad * per / ASPECT, tall * per))
-        x += (broad + gap) * per / ASPECT
+        people.append({"box": (x, 0.93 - tall * per, broad * per / aspect, tall * per), "file": file, "turned": False, "stands": None})
+        placed.append((who, x, broad * per / aspect, tall * per))
+        x += (broad + gap) * per / aspect
     compose(show, back, people, [], out, size)
     return placed
 

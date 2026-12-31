@@ -78,15 +78,14 @@ def cards(plan, only=None):
     return "\n".join(head) + "\n" + "\n\n".join(body) + "\n".join(tail) + "\n"
 
 
-def sheet_cards(show, plan):
+def sheet_cards(show, ep, plan):
     """One card per sheet in the plan's cast that isn't in the show yet, in the plan's order."""
     show, cards_by_file, body = Path(show), {}, []
-    cast = images.cast_of(show)
-    aspect = plan.get("settings", {}).get("aspect", "16:9")
+    cast = images.cast_of(show, ep)
     for c in plan["cast"]:
         if c["sheet"].startswith("none") or (show / c["sheet"]).is_file():
             continue
-        prompt, refs = images.sheet(show, c["id"])
+        prompt, refs = images.sheet(show, c["id"], ep)
         attach = []
         for ref in refs:
             name = ref.relative_to(show).as_posix()
@@ -96,7 +95,7 @@ def sheet_cards(show, plan):
         cards_by_file[c["sheet"]] = len(body) + 1
         body.append("\n".join([f"## {len(body) + 1}. {cast[c['id']]['name']}", "",
                                f"**Attach:** {', '.join(attach) or '(none)'}", "", f"> {prompt.strip()}", "",
-                               f"Settings: image, {aspect}. Save as `{Path(c['sheet']).name}`."]))
+                               f"Settings: image, {cast[c['id']].get('sheet_aspect', '16:9')}. Save as `{Path(c['sheet']).name}`."]))
     head = [f"# Sheet cards: {plan['show']} episode {plan['episode']}, {plan['title']}", "",
             "Hand route: make each picture with the image model on your own subscription, and send the best one",
             "back in chat with its card's number. Take the cards in order: a later one may attach the picture an",
@@ -202,7 +201,7 @@ def main(argv):
     try:
         if kind == "--sheets":
             stage.paid(*args[:2])
-        text = {"--sheets": lambda: sheet_cards(args[0], plan), "--moves": lambda: move_cards(plan),
+        text = {"--sheets": lambda: sheet_cards(*args[:2], plan), "--moves": lambda: move_cards(plan),
                 "--keyframes": lambda: keyframe_cards(*args[:2], plan), "--motion": lambda: motion_cards(*args[:2], plan),
                 None: lambda: cards(plan, only)}[kind]()
     except images.Refused as e:

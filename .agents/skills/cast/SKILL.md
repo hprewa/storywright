@@ -42,6 +42,10 @@ A model asked for an expression in words invents one: a menacing monster told to
   in one picture came back as twins. Say what must stay: a threat that is shocked is still a threat. Cut each face out to a
   picture of its own, and name it under `expressions` in `cast.json`:
   `{"shocked": "cast/faces/giant_shocked.jpg"}`. Harsh approves them like any other sheet.
+- **What is so in one episode only** goes into a `cast.json` in that episode's folder, with the character's id and only what differs:
+  `{"cast": [{"id": "giant", "expressions": {"shocked": "cast/faces/giant_shocked_2.jpg"}, "unkeyed": null}]}`. It goes before the show's; `null`
+  takes something away. It is for two cases: another episode has a face of the same name on another sheet, or other things stand around
+  somebody there, so that another colour finds them (`tools/scale.py measure SHOW_DIR PICTURE EPISODE_DIR` tries it). All else belongs in the show's.
 - **Poses.** One picture for each pose the beats name, on a plain background, whole, in the view the camera has.
   `tools/layout.py cut` takes it off its sheet (skill `layout`). Two poses to a sheet came out well; eight didn't. Say where the
   camera stands and what they hold: a view from behind needs a drawing of its own.
@@ -64,6 +68,7 @@ and add new ones:
 
 - `sheet_refs`: the character's first sheet, or a clean copy: a plain grey background, no colour swatches.
 - `sheet_prompt`: "Turn this character into ... Keep the design exactly: ..." and then every part by name.
+- `sheet_aspect`: only if the sheet should not be wide (16:9), such as a tall sky for an upright episode: "9:16".
 - One picture per entry. The four views come first. Close-ups of faces, or a pose with the wings spread, are
   a second entry that attaches the first one's picture.
 - Characters who are new to both looks attach a finished sheet in the new look, for its style and build.
