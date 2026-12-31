@@ -2,14 +2,18 @@
 
 import json
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
+import assemble  # noqa: E402
 import board  # noqa: E402
 import layout  # noqa: E402
+import moves  # noqa: E402
+import roughcut  # noqa: E402
 import staged  # noqa: E402
 import view  # noqa: E402
 
@@ -129,6 +133,67 @@ class Clear(Case):
             camera.pop("shape", None)
         self.lay["clear"] = {"below": 0.9, "right": 0.9}
         self.assertFalse([line for line in self.found() if "lies in" in line])
+
+
+class Rough(Case):
+    """The rough cut of an upright film."""
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(roughcut.shape, {})
+        self.out = self.ep / "rough.mp4"
+
+    def make(self):
+        staged.write(self.ep, episode=self.plan, layout=self.lay)
+        return roughcut.make(self.show, self.ep, "en", self.out)
+
+    def colours(self, at, points):
+        """The colour of the film at a moment, at some points of it, in shares."""
+        run = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{at:.3f}", "-i", str(self.out), "-frames:v", "1", "-vf", "scale=360:640",
+                              "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        return [tuple(run[k:k + 3]) for k in (3 * (int(y * 640) * 360 + int(x * 360)) for x, y in points)]
+
+    def test_everyone_is_where_the_layout_has_them(self):
+        self.assertEqual(self.make()[0], [])
+        self.assertEqual(view.picture_size(self.out), (720, 1280))
+        view.shape(self.plan)
+        way = moves.Way(self.lay, self.plan, self.plan["shots"][0])
+        box = {f["who"]: f["box"] for f in way.people(self.show, 0)}
+        points = [(box[who][0] + box[who][2] / 2, box[who][1] + box[who][3] * 0.4) for who in ("hero", "giant")]
+        blue, purple = self.colours(0.05, points)
+        self.assertTrue(blue[2] > blue[1] + 30, blue)
+        self.assertTrue(purple[2] > purple[1] + 25 and purple[0] > purple[1] + 5, purple)
+
+    def test_a_painted_place_lies_as_it_does_in_the_layout(self):
+        """The yard was painted wide, and an upright camera looks through it. Its picture in the rough cut is the one of the layout."""
+        picture = self.show / self.yard["cameras"]["main"]["picture"]
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "gradients=s=1280x720:c0=red:c1=blue:x0=0:y0=0:x1=1279:y1=0:d=1",
+                        "-frames:v", "1", str(picture)], check=True)
+        self.make()
+        view.shape(self.plan)
+        left, _, share = view.camera(self.yard, "up")["part"]
+        wide = share * view.camera(self.yard, "up")["narrow"]
+        for x, seen in zip((0.02, 0.98), self.colours(0.05, [(0.02, 0.2), (0.98, 0.2)])):
+            self.assertAlmostEqual(seen[2] / (seen[0] + seen[2]), left + x * wide, delta=0.05)
+
+    def test_its_words_stay_inside(self):
+        self.plan["beats"][0]["hear"]["sounds"] = ["a very long creak of a very old gate that nobody has oiled since the last great flood"]
+        staged.write(self.ep, episode=self.plan, layout=self.lay)
+        roughcut.shape(self.plan)
+        shot = self.plan["shots"][0]
+        way = moves.Way(self.lay, self.plan, shot)
+        written = roughcut.texts(self.show, way, 0, 36, "He says a line that is quite a lot longer than an upright picture is wide")
+        self.assertGreater(len(written), 5)
+        for text, size, *_ in written:
+            self.assertLess(len(text) * size * roughcut.LETTER, 540, text)
+        heard = [(at, first, last) for _, size, _, at, first, last in written if size == 20]
+        self.assertEqual(len(heard), len(set(heard)))  # nothing is written over something else
+
+    def test_a_wide_rough_cut_is_as_it_was(self):
+        roughcut.shape(self.plan)
+        roughcut.shape({})
+        self.assertEqual((roughcut.WIDE, roughcut.HIGH, roughcut.PLAIN, roughcut.SOFT), (960, 540, (480, 270), (320, 180)))
+        self.assertEqual((assemble.WIDTH, assemble.HEIGHT), (1280, 720))
 
 
 class Pack(Case):

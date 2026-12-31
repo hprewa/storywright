@@ -232,6 +232,10 @@ class TheWords(Case):
         self.assertEqual(len(said), 3)
         self.assertLess(max(end for _, _, end in said), 1.1)
 
+    def test_all_who_are_not_painted_yet_share_one_caption(self):
+        self.assertEqual([roughcut.waiting(names) for names in ([], ["the cat"], ["the cat", "the dog"])],
+                         [[], ["the cat: a stand-in, not painted yet"], ["stand-ins, not painted yet: the cat, the dog"]])
+
     def test_the_captions_keep_clear_of_everyone(self):
         """They stood at the bottom left, whatever was there: over the feet of two who had just thrown somebody, and nobody saw them do it."""
         way = self.way(0)

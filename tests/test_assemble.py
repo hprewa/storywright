@@ -1,5 +1,6 @@
 """The edit step: it refuses a cut with something missing, and its checks catch a bad master."""
 
+import array
 import copy
 import json
 import shutil
@@ -406,6 +407,56 @@ class Assemble(unittest.TestCase):
             run("-i", str(out), "-vf", f"drawbox=enable='between(t,1.75,{end})':color=black:t=fill", "-c:a", "copy",
                 str(bad))
             self.assertEqual(assemble.faults(bad, self.cuts()), says)
+
+    def test_a_finished_film_can_be_a_shot(self):
+        """Its picture and its sound come at the very frame, nothing of it is mirrored or faded, and it rings on into the next shot."""
+        run("-f", "lavfi", "-i", "color=red:s=320x180:r=24:d=1", "-f", "lavfi", "-i", "color=lime:s=320x180:r=24:d=3", "-f", "lavfi",
+            "-i", "sine=f=500:d=4:r=48000", "-filter_complex", "[0][1]concat=n=2:v=1,format=yuv420p[v]", "-map", "[v]", "-map", "2:a",
+            "-af", "volume=enable='lt(t,1)':volume=0", str(self.show / "f.mp4"))
+        self.plan["shots"] = [{"id": "black", "seconds": 1, "picture": "p", "made_in": "edit", "card": ""},
+                              {"id": "old", "seconds": 1.5, "picture": "p", "made_in": "edit",
+                               "film": {"file": "f.mp4", "from": 1, "to": 2.5, "rings": 0.5}},
+                              {"id": "end", "seconds": 1.5, "picture": "p", "made_in": "edit", "card": ""}]
+        out = self.show / "out.mp4"
+        assemble.film(self.show, self.cuts(), None, out)
+        rgb = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, check=True).stdout
+        self.assertEqual([k for k in range(96) if rgb[3 * k + 1] > 100], list(range(24, 60)))  # green, and never the red before it
+        self.assertFalse([k for k in range(96) if rgb[3 * k] > 100])
+        pcm = array.array("h", subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-f", "s16le", "-ac", "1", "-ar", "8000", "-"],
+                                              capture_output=True, check=True).stdout)
+        loud = [max(map(abs, pcm[k:k + 400])) for k in range(0, 8000 * 4 - 400, 400)]  # every 1/20 s
+        self.assertLess(max(loud[:19]), 0.02 * max(loud))
+        self.assertGreater(min(loud[21:49]), 0.8 * max(loud))
+        self.assertGreater(loud[52], 0.3 * max(loud))
+        self.assertLess(max(loud[62:]), 0.02 * max(loud))
+
+    def test_a_finished_film_has_to_fit(self):
+        run("-f", "lavfi", "-i", "color=red:s=320x180:r=24:d=2", str(self.show / "f.mp4"))
+        shot = {"id": "s03", "seconds": 2, "picture": "p", "made_in": "edit", "film": {"file": "f.mp4"}}
+        self.plan["shots"][2] = shot
+        self.assertEqual(self.cuts()[2]["trim"], {"from": 0, "to": 2})
+        shot["seconds"] = 1
+        self.refuses("s03: it shows 2 s of 'f.mp4', but lasts 1 s")
+        shot["seconds"], self.plan["settings"] = 2, {"aspect": "9:16"}
+        self.addCleanup(assemble.shape, {})
+        assemble.shape(self.plan)
+        self.refuses("frame it shot by shot first")
+        shot["film"]["file"] = "g.mp4"
+        self.refuses("s03: there is no file 'g.mp4'")
+
+    def test_a_card_can_be_a_picture(self):
+        """A square with a hole in it, whole, on black: nothing of it is cut off, and the hole is black whatever colour it hides."""
+        run("-f", "lavfi", "-i", "color=yellow:s=200x200", "-frames:v", "1", "-vf",
+            "format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='255*gt(hypot(X-100,Y-100),50)'", str(self.show / "logo.png"))
+        self.plan["shots"] = [{"id": "end", "seconds": 1, "picture": "p", "made_in": "edit", "card_picture": "logo.png", "card_at": 0.25}]
+        out = self.show / "out.mp4"
+        assemble.film(self.show, self.cuts(), None, out)
+        rows = [subprocess.run(["ffmpeg", "-v", "error", "-ss", str(at), "-i", str(out), "-frames:v", "1", "-vf", "scale=1280:720,crop=1280:1:0:360",
+                                "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout for at in (0, 0.9)]
+        self.assertLess(max(rows[0]), 30)
+        self.assertEqual([rows[1][x] > 100 for x in (100, 270, 300, 400, 640, 900, 990, 1010, 1200)],
+                         [False, False, True, True, False, True, True, False, False])
 
 
 if __name__ == "__main__":

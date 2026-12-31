@@ -36,7 +36,12 @@ A shot may set "ambience" (the volume of the take's own sound: 1 is as filmed, 0
 seconds, if not just after the cut), and "continues": true when it goes straight on from the shot before in
 the same take, so the two play as one, with no join in picture or sound. A shot made in the edit can have a
 "card" (the words on a black title card), "card_at" (when they appear, in seconds; they then stay to the last
-frame) and "sound_from" (a shot whose sound rises under it, full as the words appear, and runs to its end).
+frame) and "sound_from" (a shot whose sound rises under it, full as the words appear, and runs to its end). Its "card_picture" is
+a picture that is shown in place of words, whole, on black.
+It can show a finished film too: "film": {"file": "path", "from": 0, "to": 1.5, "rings": 0.5}, a stretch of it, or all, exactly as long as
+the shot, with the sound it has. That goes on for "rings" more seconds and dies away. The film has the shape of this one: a wide film in an
+upright one is framed shot by shot first, never with one crop from its middle.
+The film is 1280x720, or 1080x1920 if the plan's settings ask for "aspect" 9:16.
 The plan's "music_mix" sets how the music sits: "volume" (0.35 of its own, to stay under a narrator), "fade_in"
 (1.5 s) and "fade_out" (2 s).
 A shot's "sounds" are its effects: [{"file": "path", "at": 0.5, "volume": 1}], each heard from that many
@@ -70,10 +75,12 @@ import episode  # noqa: E402
 import grade  # noqa: E402
 import images  # noqa: E402
 import pageturn  # noqa: E402
+import view  # noqa: E402
 import voices  # noqa: E402
 from images import Refused  # noqa: E402
 
 FPS, WIDTH, HEIGHT, LOUDNESS, PEAK, LEAD = 24, 1280, 720, -14, -1, 0.35
+FILMS = {"16:9": (1280, 720), "9:16": (1080, 1920)}  # how large a finished film is, in points
 RATE = 48000  # sound samples a second
 OVERLAP = 1.0  # seconds that two scenes' sounds share at a cut
 SLOWEST = 0.8  # how far a take may be slowed to cover its transitions
@@ -83,6 +90,30 @@ MUSIC = {"volume": 0.35, "fade_in": 1.5, "fade_out": 2}  # how it sits, unless t
 EDGES = (0.1, 0.03)  # left out at the start of a take's sound (a model's starts a blink late), and at its end
 KEEPS = {"narration": "a line", "wordless": "a voice", "grade": "a look", "made_in": "no take"}  # a shot with any of these can't give way
 LEVELS, COMES = ("ambience", "music_volume"), ("transition", "transition_seconds")  # what an earlier take has from the shot it stands in for
+
+
+def shape(plan, small=False):
+    """From here on every film has the shape that this plan's settings ask for. `small` is as large as a rough film is."""
+    global WIDTH, HEIGHT
+    view.shape(plan)
+    size = view.SIZE if small else FILMS[view.aspect_of(plan)]
+    if size[0] < size[1] or WIDTH < HEIGHT:  # a wide film has one size only
+        WIDTH, HEIGHT = size
+
+
+def unfit(show, shot):
+    """What is wrong with the finished film that a shot shows ("film"), or with its picture on a card, as lines of text."""
+    sid, film, card = shot["id"], shot.get("film"), shot.get("card_picture")
+    out = [f"{sid}: there is no file '{file}'" for file in (film and film["file"], card) if file and not (show / file).is_file()]
+    if out or not film:
+        return out
+    wide, high = view.picture_size(show / film["file"])
+    if abs(wide / high - WIDTH / HEIGHT) > 0.02:
+        out.append(f"{sid}: '{film['file']}' is {wide}x{high}, another shape than this film: frame it shot by shot first")
+    long = film.get("to", seconds_of(show / film["file"])) - film.get("from", 0)
+    if abs(long - shot["seconds"]) > 0.5 / FPS:
+        out.append(f"{sid}: it shows {long:g} s of '{film['file']}', but lasts {shot['seconds']:g} s")
+    return out
 
 
 def seconds_of(path):
@@ -200,7 +231,7 @@ def cutting_list(show, plan, takes, cast, lang, review=False, ep=None):
                 "head": 0, "tail": 0, "rise": 0, "sink": 0, "early": 0, "late": 0,
                 "sounds": shot.get("sounds", []), "mix": {**MUSIC, **plan.get("music_mix", {})},
                 "beds": plan.get("beds", []) if not out else [], "sinks_to": "black", "rises_from": "black",
-                "take": None, "voice": None, "effect": None, "grade": shot.get("grade"),
+                "take": None, "voice": None, "effect": None, "grade": shot.get("grade"), "film": None,
                 "trim": picks.get("trims", {}).get(sid)}
         t += secs
         if shot.get("made_in", "video") == "video":
@@ -209,6 +240,14 @@ def cutting_list(show, plan, takes, cast, lang, review=False, ep=None):
                 item.update(pending=True, card=f"{sid} to come", still=images.newest_still(takes, sid, show))
             elif not item["take"] or not (show / item["take"]).is_file():
                 missing.append(f"{sid}: no picked take")
+        elif shot.get("film") or shot.get("card_picture"):
+            missing += unfit(show, shot)
+            if shot.get("film"):
+                a = shot["film"].get("from", 0)
+                item.update(take=shot["film"]["file"], trim={"from": a, "to": a + secs}, film=shot["film"].get("rings", 0),
+                            ambience=shot.get("ambience", 1), card=None)
+            else:
+                item.update(still=shot["card_picture"], card="")
         elif shot.get("sound_from"):
             other = shot["sound_from"]
             item["sound"] = picks.get("shots", {}).get(other)
@@ -238,7 +277,7 @@ def cutting_list(show, plan, takes, cast, lang, review=False, ep=None):
             item["effect"] = cast.get(who, {}).get("effect")
         there = item["take"] and (show / item["take"]).is_file()
         mine = in_pieces(show, ep, plan, takes, shot, item) if shot.get("cuts") and there else [item]
-        if ep and there:
+        if ep and there and item["film"] is None:
             import light  # here, because it needs this file first
             for one in mine:
                 one["take"] = light.lit(show, ep, plan, shot, item["take"], review)
@@ -306,6 +345,14 @@ def faded(way, start, frames, colour):
     return over + fade + over if colour == "white" else fade
 
 
+def whole(source, sid, c):
+    """Filters for the sound of a finished film: as it is, from its first moment to its last, and then on for as long as it "rings"."""
+    a, long, rings = c["trim"]["from"], c["seconds"], c["film"]
+    fade = f"afade=t=out:st={long:.3f}:d={rings:g}," if rings else ""
+    return (f"{source}atrim={a}:{a + long + rings},asetpts=PTS-STARTPTS,aresample={RATE},aformat=channel_layouts=stereo,"
+            f"volume={c['ambience']},afade=t=in:d=0.005,{fade}adelay={round(c['start'] * RATE)}S:all=1[a{sid}]")
+
+
 def scenes(cuts, show, music=None, length_of=seconds_of, marks=""):
     """(ffmpeg inputs, filters for the picture, [v], filters for all that is heard but the lines, [bed]).
 
@@ -349,7 +396,12 @@ def scenes(cuts, show, music=None, length_of=seconds_of, marks=""):
             speed = max(0.5, speed)
             f.append(f"[{i}:v:0]trim={a}:{b},setpts=(PTS-STARTPTS)/{speed:.5f},fps={FPS},{nearer(c['part'])}scale={WIDTH}:{HEIGHT},"
                      f"setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=2,{finish}")
-            done, sound = own_sound(f"[{i}:a:0]", sid, a, b, speed, head - early, early + secs + late)
+            if c["film"] is None:
+                done, sound = own_sound(f"[{i}:a:0]", sid, a, b, speed, head - early, early + secs + late)
+            else:
+                done, sound = [whole(f"[{i}:a:0]", sid, c)], None
+                heard.append(f"[a{sid}]")
+                sounds += done
             steps = "+".join(f"{x['ambience'] - (run[k - 1]['ambience'] if k else 0):g}"
                              f"*gte(t,{early + x['start'] - c['start'] if k else 0:g})" for k, x in enumerate(run))
             level = (f"volume='{steps}':eval=frame" if len({x["ambience"] for x in run}) > 1
@@ -360,9 +412,13 @@ def scenes(cuts, show, music=None, length_of=seconds_of, marks=""):
                 inputs.append(["-loop", "1", "-framerate", str(FPS), "-t", str(long), "-i", str(show / c["still"])])
             else:
                 inputs.append(["-f", "lavfi", "-t", str(long), "-i", f"color=black:s={WIDTH}x{HEIGHT}:r={FPS}"])
-            words = (f"drawtext=text='{text}':fontsize=150:fontcolor=0xF8C43D:x=(w-tw)/2:y=(h-th)/2,"
+            size = 150 if WIDTH > HEIGHT else min(150, round(1.5 * WIDTH / max(1, len(text))))
+            words = (f"drawtext=text='{text}':fontsize={size}:fontcolor=0xF8C43D:x=(w-tw)/2:y=(h-th)/2,"
                      + (f"fade=t=in:st={c['card_at'] + head}:d=0.3," if c["card_at"]
                         else f"fade=t=in:d=0.4,fade=t=out:st={head + secs - 0.7:.2f}:d=0.6,") if text else "")
+            if c["still"] and not c["pending"]:
+                words = (f"format=rgba,premultiply=inplace=1,format=rgb24,scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease:out_range=tv,"
+                         f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2:black,") + (f"fade=t=in:st={c['card_at'] + head}:d=0.3," if c["card_at"] else "")
             if c["pending"]:  # a label for the draft, not a title
                 words = (f"{filled()}drawtext=text='{text}':fontsize=34:fontcolor=white:box=1:boxcolor=black@0.6:"
                          "boxborderw=12:x=30:y=h-th-30,")
@@ -561,6 +617,7 @@ def marks_of(take):
 def make(show, ep, lang, out, review=False):
     show, ep, out = Path(show), Path(ep), Path(out)
     plan, takes, cast = opened(show, ep)
+    shape(plan)
     cuts = cutting_list(show, plan, takes, cast, lang, review, ep)
     return cuts, film(show, cuts, takes.get("picks", {}).get("music"), out)
 

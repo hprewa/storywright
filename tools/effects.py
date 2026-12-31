@@ -55,7 +55,7 @@ import view  # noqa: E402
 from assemble import FPS, about, marks_of, seconds_of  # noqa: E402
 from images import Refused  # noqa: E402
 
-(WIDE, HIGH), ASPECT = view.SIZE, view.ASPECT
+WIDE, HIGH = view.SHAPES["16:9"]
 CELLS = 80, 45  # the light that falls on the picture is worked out for so many parts of it, across and down
 ONE = 16384  # what stands for "as bright as it was" in the map of that light: it can make a place up to four times as bright
 WHITE = (255, 255, 255)
@@ -155,8 +155,8 @@ class Frame:
         for bright, points, colour in sorted(self.shapes, key=lambda one: one[0]):
             there = min(1, max(0, 0.25 + bright * 1.9))  # the edge of a light is thin: the place behind it shows through
             tint = mixed(colour, WHITE, max(0, bright - 0.4) / 0.6)
-            layer.shape([(x / ASPECT, y) for x, y in points], mixed((0, 0, 0), tint, there), round(255 * there))
-            glow.shape([(x / ASPECT / 2, y) for x, y in points], mixed((0, 0, 0), colour, there), round(255 * there))
+            layer.shape([(x / view.ASPECT, y) for x, y in points], mixed((0, 0, 0), tint, there), round(255 * there))
+            glow.shape([(x / view.ASPECT / 2, y) for x, y in points], mixed((0, 0, 0), colour, there), round(255 * there))
         return bytes(layer.data) + bytes(glow.data)
 
     def shone(self):
@@ -167,7 +167,7 @@ class Frame:
         for row in range(down):
             y = (row + 0.5) / down
             for column in range(across):
-                x, lit, hangs = (column + 0.5) / across * ASPECT, [1 - self.dark] * 3, [0, 0, 0]
+                x, lit, hangs = (column + 0.5) / across * view.ASPECT, [1 - self.dark] * 3, [0, 0, 0]
                 for (u, v), reach, colour, power, haze in lamps:
                     near = power / (1 + ((x - u) ** 2 + (y - v) ** 2) / reach ** 2) ** 1.5
                     for i in range(3):
@@ -184,7 +184,7 @@ class Frame:
 
 def tall(point):
     """A place in shares of the picture, as shares of its height."""
-    return point[0] * ASPECT, point[1]
+    return point[0] * view.ASPECT, point[1]
 
 
 def come_and_gone(one, t, grow):
@@ -312,7 +312,7 @@ def rushing(one, k, size=(WIDE, HIGH)):
     while turn < 2 * math.pi:
         half, near = dice.uniform(0.004, 0.022), dice.uniform(0.22, 0.5)
         points = [(x + math.cos(turn + side) * far, y + math.sin(turn + side) * far) for side, far in ((0, near), (half, 2.2), (-half, 2.2))]
-        layer.shape([(u / ASPECT, v) for u, v in points], colour)
+        layer.shape([(u / view.ASPECT, v) for u, v in points], colour)
         turn += half * 2 + dice.uniform(0.02, 0.11)
     return layer
 

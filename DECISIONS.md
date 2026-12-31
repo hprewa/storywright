@@ -475,3 +475,15 @@ Append-only, newest at the bottom.
   as a veil over it. Why: in both the rough picture hid the face, which is what the picture was about.
 - 2026-12-31: The outline of a shadow has at most 3000 rows. Why: one that lies right at a camera's feet asked for a picture of 160,000, and the
   check stopped with an error.
+- 2026-12-31: The edit can show a finished film, or a stretch of it, as a shot (`film`), at its own speed and with its own sound, which may ring on.
+  Why: a video is built around a scene that was finished and approved first, and it should come in untouched. A take's sound is mirrored where it is
+  short, and faded over its cut; a finished film's isn't.
+- 2026-12-31: Such a film must have the shape of the new one, or it is refused. How a wide film is framed for an upright one, shot by shot, stays
+  with the show for now. Why: a crop from the middle would be the easy way, and cuts off whoever stands at the side. One show has done it once; a
+  tool for it can come when a second one needs it.
+- 2026-12-31: A rough cut isn't out of date when the bytes of a film in it change, only when its place in the plan does. Why: some of its shots may
+  be filmed again after the approval, as every take is.
+- 2026-12-31: A rough film that is upright is 720x1280, and the finished one 1080x1920. Why: the first is watched once on a phone and sent there,
+  the second is what is posted.
+- 2026-12-31: In an upright rough cut what we hear is written below the shot's number, in short rows, and all stand-ins share one caption. Why:
+  there is no room beside it, and two lines about what isn't painted yet pushed out what everyone does.

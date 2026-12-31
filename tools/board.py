@@ -83,7 +83,7 @@ summary{cursor:pointer;color:var(--mark)}details ul{margin:.3em 0;padding-left:1
 .more{max-width:420px;margin:0 auto}
 .good{color:#2f6b34}.bad{color:#a3271d}
 .film{position:sticky;top:0;z-index:2;background:var(--paper);padding:6px 0 8px;margin:0 -4px}
-video{display:block;width:100%;max-height:46vh;border-radius:8px;background:#000}
+video{display:block;width:100%;max-height:46vh;border-radius:8px;background:#000}video.tall{max-height:62vh}
 button{font:inherit;font-size:.95rem;color:var(--mark);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 12px;
 cursor:pointer}
 .bar{display:flex;gap:2px;margin-top:6px}.bar button{flex:1 1 0;min-width:0;padding:6px 0;font-size:.72rem;border-radius:4px;overflow:hidden;position:relative}
@@ -438,17 +438,19 @@ film.ontimeupdate = () => document.querySelectorAll("[data-from]").forEach(
 def player(path, moments):
     """(a film that plays in the page, small enough for a phone; the pictures in it at some moments, in seconds, one after the other). The page
     makes a file of the film first: a phone doesn't play one out of a text."""
-    wanted = [round(at * assemble.FPS) for at in moments]
+    wanted, (wide, high) = [round(at * assemble.FPS) for at in moments], view.picture_size(path)
+    across, still = (854, 480) if wide > high else (540, 240)
     with tempfile.TemporaryDirectory() as tmp:
         small = Path(tmp) / "small.mp4"
         chosen = "+".join(f"eq(n,{n})" for n in sorted(set(wanted)))
-        assemble.ffmpeg("-i", str(path), "-vf", "scale='min(854,iw)':-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
+        assemble.ffmpeg("-i", str(path), "-vf", f"scale='min({across},iw)':-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
                         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(small),
-                        "-vf", f"select='{chosen}',scale=480:-2:flags=area", "-fps_mode", "passthrough", "-q:v", "5", str(Path(tmp) / "%04d.jpg"))
+                        "-vf", f"select='{chosen}',scale={still}:-2:flags=area", "-fps_mode", "passthrough", "-q:v", "5", str(Path(tmp) / "%04d.jpg"))
         data = base64.b64encode(small.read_bytes()).decode()
         stills = {n: base64.b64encode(file.read_bytes()).decode() for n, file in zip(sorted(set(wanted)), sorted(Path(tmp).glob("*.jpg")))}
     shown = [f'<img alt="" src="data:image/jpeg;base64,{stills[n]}">' if n in stills else "" for n in wanted]
-    return f'<video id="film" controls playsinline preload="auto"></video><script type="text/plain" id="data">{data}</script>', shown
+    tall = "" if wide > high else ' class="tall"'
+    return f'<video id="film"{tall} controls playsinline preload="auto"></video><script type="text/plain" id="data">{data}</script>', shown
 
 
 def unpainted(show, ep, plan, cast):

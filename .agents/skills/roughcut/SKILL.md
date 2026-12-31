@@ -38,6 +38,8 @@ under it. Whoever has no sheet yet is drawn in plain shapes (`tools/standins.py`
 
 ## Rules
 
+- **A scene that is finished already comes in as a shot of the edit** (`film`: the header of `tools/assemble.py`), with its own sound. In an
+  upright film it is framed upright first, shot by shot.
 - **Judge the story, the lengths and the moves by it, never the looks.** It is rough on purpose. Don't polish it.
 - **The captions say what can't be seen in it.** If a shot reads only by its caption, ask whether it will read as a film.
 - **What can't be heard yet is written at the top right:** the turns of the music, and the key sounds as they come (`hear` in the beats).
