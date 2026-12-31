@@ -65,7 +65,8 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
       once on a real fight (2026-12-31); waiting for Harsh
 - [ ] S.8 Failed checks are logged, and what keeps coming back is named: `tools/fingerprints.py`. Built and tested
 - [ ] S.9 The craft checks (rule 12), the retell test and the reference profile: waiting for the file from Harsh
-- [ ] S.10 A first film made through all nine stages, approved by Harsh
+- [x] S.10 A first film made through all nine stages, approved by Harsh: a fight of 35 seconds (2026-12-31). It is part of a longer video,
+      whose other shots have begun at the first stage
 
 ## Part 1: story
 - [x] 1.1 Story skill used on a first episode of a real show (2026-12-24; script waits for approval)
