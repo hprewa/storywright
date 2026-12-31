@@ -68,6 +68,7 @@ and add new ones:
 
 - `sheet_refs`: the character's first sheet, or a clean copy: a plain grey background, no colour swatches.
 - `sheet_prompt`: "Turn this character into ... Keep the design exactly: ..." and then every part by name.
+- `sheet_aspect`: only if the sheet should not be wide (16:9), such as a tall sky for an upright episode: "9:16".
 - One picture per entry. The four views come first. Close-ups of faces, or a pose with the wings spread, are
   a second entry that attaches the first one's picture.
 - Characters who are new to both looks attach a finished sheet in the new look, for its style and build.

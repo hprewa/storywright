@@ -26,7 +26,8 @@ Several can run at once: the check of the budget and each write to takes.json ar
 A cast entry may set "pose" (default "standing") and "sheet_note", which replaces the line that
 tells the model the attached character is someone else (for a younger version of them, say). It may
 also set "sheet_prompt" and "sheet_refs", its own words and pictures in place of the show's usual
-ones: for a second look beside the first, a place, or a second picture of the same character.
+ones: for a second look beside the first, a place, or a second picture of the same character. A sheet is wide, 16:9, whatever shape the
+episode has, because several views stand beside each other on it; "sheet_aspect" makes it another.
 A shot may list "still_refs": earlier stills its picture must match, such as the same room.
 A call that breaks off after it was sent is recorded at full price, since it may have been billed.
 A finished one is recorded at what its own token counts come to: the model's thinking is billed too.
@@ -244,7 +245,8 @@ def make(kind, show, ep, who, go=False, prices=None, transport=send, change=None
              "attach: " + (", ".join(str(p) for p in attachments) or "(none)"), "prompt: " + prompt]
     if not go:
         return lines + ["not made: add --go to make it"]
-    body = request_body(prompt, attachments, plan_aspect(ep), size)
+    aspect = cast_of(show, ep)[who].get("sheet_aspect", "16:9") if step == "cast" else plan_aspect(ep)
+    body = request_body(prompt, attachments, aspect, size)
     return lines + [paid_call(show, ep, step, who, model, cost, limit, stem, "try",
                               lambda: transport(model, body), image_in,
                               price=lambda reply: used(prices["image"], reply), **notes)]

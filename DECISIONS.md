@@ -487,3 +487,5 @@ Append-only, newest at the bottom.
   the second is what is posted.
 - 2026-12-31: In an upright rough cut what we hear is written below the shot's number, in short rows, and all stand-ins share one caption. Why:
   there is no room beside it, and two lines about what isn't painted yet pushed out what everyone does.
+- 2026-12-31: A sheet is wide, 16:9, whatever shape the episode has, on the API route and on the cards; `sheet_aspect` in the show's cast file makes
+  one another shape. Why: several views stand beside each other on it, and an upright episode would have squeezed them into a narrow picture.

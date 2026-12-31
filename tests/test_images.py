@@ -80,6 +80,18 @@ class Images(unittest.TestCase):
         self.assertEqual(len(body["contents"][0]["parts"]), 2)  # the crow's sheet, then the prompt
         self.assertEqual(body["generationConfig"]["imageConfig"], {"aspectRatio": "16:9", "imageSize": "2K"})
 
+    def test_a_sheet_is_wide_in_an_upright_episode_too(self):
+        plan = json.loads((self.ep / "episode.json").read_text())
+        plan.setdefault("settings", {})["aspect"] = "9:16"
+        (self.ep / "episode.json").write_text(json.dumps(plan))
+        self.make()
+        self.make("sheet", "crow")
+        cast = json.loads((self.show / "cast.json").read_text())
+        cast["cast"][0]["sheet_aspect"] = "9:16"
+        (self.show / "cast.json").write_text(json.dumps(cast))
+        self.make("sheet", "crow")
+        self.assertEqual([body["generationConfig"]["imageConfig"]["aspectRatio"] for _, body in self.sent], ["9:16", "16:9", "9:16"])
+
     def test_the_cost_is_what_the_reply_says_was_used(self):
         used = {"promptTokenCount": 1500, "thoughtsTokenCount": 1000,
                 "candidatesTokensDetails": [{"modality": "IMAGE", "tokenCount": 1120}, {"modality": "TEXT", "tokenCount": 100}]}
