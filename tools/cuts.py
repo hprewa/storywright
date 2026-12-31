@@ -29,9 +29,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import assemble  # noqa: E402
 import beats  # noqa: E402
 import episode  # noqa: E402
 import fingerprints  # noqa: E402
+import images  # noqa: E402
 from images import Refused  # noqa: E402
 
 FPS, WIDE, HIGH = 24, 160, 90
@@ -261,7 +263,7 @@ def main(argv):
         print("usage: cuts.py FILM.mp4 [EPISODE_DIR]")
         return 2
     try:
-        plan = episode.load(Path(argv[2]) / "episode.json") if len(argv) == 3 else alone(argv[1])
+        plan = assemble.as_cut(episode.load(Path(argv[2]) / "episode.json"), images.load_takes(argv[2]))[0] if len(argv) == 3 else alone(argv[1])
         wrong = checks(argv[1], plan)
     except (Refused, OSError, ValueError, KeyError) as e:
         print(f"refused: {e}")

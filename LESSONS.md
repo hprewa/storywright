@@ -155,6 +155,16 @@ From Harsh's fourth review of that layout (26 Dec), which approved all of it but
 - **Try a look on faces and skin, not only on the sky.** A look that makes a pale sky amber did the same to pale blue skin. Leave out what
   is clearly blue, and hold the graded picture beside the first one of the next shot.
 
+From Harsh's look at the finished cut (31 Dec), in which the clash of the two lights was weaker than the one of the first test.
+
+- **A frame that makes a fine thumbnail can be dead as a shot.** The new clash was one long shot from behind the hero, with the monster dark before
+  the sun: a strong still, and in motion a back and a monster that hardly stirred. Measured, 5% of the picture changed from one frame to the
+  next, against 14% in the older one. For every shot that is held, plan what goes on changing in it, and measure that against the version before.
+- **Two powers that push against each other are filmed from the side, with both faces in the picture.** Then both strain, the place where they
+  meet goes to and fro, and everyone sees who is winning. From behind one of them there is only one face, and it is far away.
+- **Light that is drawn over a take has to fall on people too.** Thin beams laid over a take left the faces, the ground and the smoke as they
+  were. The older ones were thick and lit both faces, and that made them strong.
+
 ## The rough cut
 
 From playing the layout of a finished episode as a film, in code (28 Dec).
@@ -343,6 +353,8 @@ From the plans of three finished films (28 Dec).
   hit falls on the beat. Nothing is made up in between, and in quick moves a missing frame is hard to see. (25 Dec)
 - **A new opening for a track that is already right:** ask for one in the same key and at the same beat, and join
   the two on a drum hit. (25 Dec)
+- **A blow is felt after a blink of quiet.** Music and effects hold their breath for a tenth of a second and come back on the frame of the blow. One
+  clash lay on its frame and sounded soft, because the roar before it was as loud as the clash. (31 Dec)
 - **A take's own sound can be an effect.** A monster's growl and screech came out of its takes, cut loose and put on
   their frames like any other effect. (25 Dec)
 - **A small speech detector finds words nobody asked for** in a take or a track, offline and for nothing (Silero).
@@ -350,6 +362,10 @@ From the plans of three finished films (28 Dec).
 
 ## Working
 
+- **What was marked "keep" is laid beside what replaces it, at every gate, until the person has chosen.** The clash of a fight was marked
+  "keep" in a first test. A review of the next layout made one long shot of it, which went through the stills, the takes and the cut, and each
+  of them was approved for what it was. Nobody laid the two next to each other until the person did, and the first was "much better". What is
+  approved step by step isn't approved against what it replaced. (31 Dec)
 - **Keep the show's look.** An episode of a show that already exists uses the look in its bible and the sheets it has. If anything
   points to another look (a prompt, a reference clip, a look test), stop before the first paid picture and ask plainly: the same
   look or a new one? Show the look test beside a frame of the last episode, and say what a new look would redo and roughly what it

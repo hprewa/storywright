@@ -211,6 +211,15 @@ class Films(Case):
         self.write()
         self.assertRegex("; ".join(light.problems(self.show, self.ep)), "s03: the plan has the green ray, and s03_take1.json doesn't")
 
+    def test_an_earlier_take_in_the_place_of_a_shot_has_its_light_in_it(self):
+        self.assertTrue(light.problems(self.show, self.ep))
+        with images.locked(self.ep) as takes:
+            takes["picks"]["instead"] = [{"shots": ["s03"], "show": [{"id": "x1", "take": self.file, "from": 0, "to": 1}], "why": "Better."}]
+        self.assertEqual(light.problems(self.show, self.ep), [])
+        lines, wrong = light.told(self.show, self.ep)
+        self.assertFalse(wrong)
+        self.assertNotIn("s03", " ".join(lines))
+
     def test_the_light_is_part_of_what_is_approved_in_the_edit(self):
         before = stage.content(self.show, self.ep, "edit")
         self.make()

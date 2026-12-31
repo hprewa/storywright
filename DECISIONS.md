@@ -451,3 +451,15 @@ Append-only, newest at the bottom.
   him. One file can't hold both, and whichever had given way would have lost its approval or its measurements.
 - 2026-12-30: A line about somebody whom the show's cast doesn't have is refused in it, unless it is a whole entry with a sheet. Why: with the name
   written wrong nothing would happen, and nobody would know.
+- 2026-12-31: The edit may show earlier takes in the place of planned shots (`picks.instead` in `takes.json`), and the plan and every approval before
+  the edit stay as they are. Why: the person liked a fight of the first test better than the one that had gone through all the stages. Written into
+  the plan as if they had been staged, the old takes would have failed the checks of the beats, the layout and the rough cut, rightly, and either
+  the checks or the record would have had to be bent. What the person did decide is a matter of the edit, and is recorded as that.
+- 2026-12-31: Such a stretch lasts exactly as long as the shots that it replaces, and plays at the speed it was filmed. Why: nothing after it moves,
+  so the approved timing, the sounds and the music hold; and whoever wants another length changes the plan, which is a decision of its own.
+- 2026-12-31: "why" is required, and it is shown wherever the stage is shown. Why: a film that shows something else than its plan has to say so, and
+  who wanted it, or the next session puts it "right" again.
+- 2026-12-31: A shot with a line, a wordless voice or a look can't give way to an earlier take, and neither can one that the next shot goes straight
+  on from. Why: nobody has needed it yet, and it is refused with a plain sentence, not half done.
+- 2026-12-31: Seals that were given before this hold. What an approval of the edit holds changes only for an episode that has such a stretch, and
+  then it holds the old takes' own bytes too. Why: a person isn't asked for a yes again because a tool has changed.

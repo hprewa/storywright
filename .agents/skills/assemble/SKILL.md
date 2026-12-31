@@ -50,6 +50,10 @@ and a file that phones play.
    another length is a change of the plan. **The light of a fight** lies over the takes already (`tools/light.py`), and the tool takes the films
    that have it. It stops where one is missing, or older than its take. Is a light a frame late, or beside the hand it comes from?
    Change its file and draw it again. The same light looks the same in every shot, on both sides of a cut too.
+   **An earlier take that the person likes better** than a planned shot goes in with `picks.instead` (the header of `tools/assemble.py` says
+   how): it lasts as long as what it replaces, the plan and the approvals before the edit stay, and "why" has the person's own words. Nobody
+   has held it against the layout. So try it in a copy of the episode first, and say what it costs before they choose: sizes that change at its
+   cuts, somebody who falls out of the upright crop, light that is painted in.
 3. Lay the narration, then the music under it, lowered while the voice speaks.
 4. Add the title and any cards (the shots marked `"made_in": "edit"`).
 5. Make the Shorts: the strongest 30 to 60 seconds, cropped to 9:16 around the action, with
@@ -58,7 +62,8 @@ and a file that phones play.
    first frame of the next, and at the frames on both sides of the cut in a row. Anyone in both must be in the same
    place and face the same way, and a move that goes on must keep its direction, speed and arc. If not, take a
    shot out, put another scene between, or film the move as one shot. A fight must also pass the five checks in
-   "Story across the cuts" (`LESSONS.md`).
+   "Story across the cuts" (`LESSONS.md`). Does a shot replace one that the person had marked "keep"? Lay the two films of it next to each
+   other, look at how much moves in each, and let them choose before you ask for the approval of the cut.
 7. Run `python3 tools/cuts.py FILM.mp4 EPISODE_DIR`. It names every cut that lands on a picture that has almost stopped, that
    nobody can see, or that the plan doesn't have, and every jump in the sound. Cut on the move: leave the settling frames
    out. A shot that is meant to end still says why (`holds`), and one made of two takes that meet in a flash says so

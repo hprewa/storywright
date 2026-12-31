@@ -60,6 +60,9 @@ Built on the branch `cr-01-staged-production`; everything here waits for Harsh.
       picture. Three lessons with their rules. Built and tested, and run on the small takes of that fight; waiting for Harsh
 - [ ] S.7 Edit and sound: `tools/cuts.py`, the flash, one bed under every cut. Built and tested, and tried on three real films. New: a
       look that turns the light of a shot (`tools/grade.py`, 2026-12-26), asked for in the review of the fourth layout pack
+- [ ] S.7b The edit may show an earlier take in the place of a shot (`picks.instead`), for when the person likes the older one better: as long
+      as what it replaces, with their words as the reason, and with the plan and the approvals before it unchanged. Built and tested, and used
+      once on a real fight (2026-12-31); waiting for Harsh
 - [ ] S.8 Failed checks are logged, and what keeps coming back is named: `tools/fingerprints.py`. Built and tested
 - [ ] S.9 The craft checks (rule 12), the retell test and the reference profile: waiting for the file from Harsh
 - [ ] S.10 A first film made through all nine stages, approved by Harsh

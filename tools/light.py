@@ -232,9 +232,10 @@ def lit(show, ep, plan, shot, file, review=False):
 
 
 def problems(show, ep):
-    """What is wrong with the light of the picked takes, for the approval of the edit, as lines of text."""
+    """What is wrong with the light of the takes that the edit shows, for its approval, as lines of text."""
     lay, plan, _ = layout.opened(show, ep)
-    out, picks = [], images.load_takes(ep).get("picks", {}).get("shots", {})
+    plan, takes = assemble.as_cut(plan, images.load_takes(ep))
+    out, picks = [], takes.get("picks", {}).get("shots", {})
     for shot in plan["shots"]:
         sid, file = shot["id"], picks.get(shot["id"])
         if not file or not (Path(show) / file).is_file():
@@ -316,7 +317,8 @@ def make(show, ep, sid, new=False):
 def told(show, ep):
     """(the lines that say which takes have their light, is anything missing)."""
     lay, plan, _ = layout.opened(show, ep)
-    picks, out = images.load_takes(ep).get("picks", {}).get("shots", {}), []
+    plan, takes = assemble.as_cut(plan, images.load_takes(ep))
+    picks, out = takes.get("picks", {}).get("shots", {}), []
     for shot in plan["shots"]:
         what, file = wanted(show, lay, plan, shot), picks.get(shot["id"])
         if what and file and home(ep, file)[0].is_file():

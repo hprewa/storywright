@@ -171,9 +171,13 @@ def content(show, ep, stage, left=(), unpainted=None, every_face=False):
         return {sid: [file, sum_of(show / file)] for sid, file in picks.get("shots", {}).items()}
     if stage == "edit":
         import light  # here, because it needs this file
-        drawn = {sid: images.read(spec) for sid, file in picks.get("shots", {}).items() for spec in [light.home(ep, file)[0]] if spec.is_file()}
+        stand_in = [one for run in picks.get("instead", []) for one in run.get("show", [])]  # for shots, if they are written right (assemble.misfits)
+        earlier = {one["id"]: one["take"] for one in stand_in if one.get("id") and one.get("take")}
+        used = [*picks.get("shots", {}).items(), *((f"{sid} instead", file) for sid, file in earlier.items())]
+        drawn = {sid: images.read(spec) for sid, file in used for spec in [light.home(ep, file)[0]] if spec.is_file()}
+        sums = {sid: sum_of(show / file) for sid, file in earlier.items()}
         return [[timing(show, s) for s in shots], picks.get("trims", {}), *([picks["cuts"]] if picks.get("cuts") else []),
-                *([{"light": drawn}] if drawn else [])]
+                *([{"instead": picks["instead"], "sums": sums}] if picks.get("instead") else []), *([{"light": drawn}] if drawn else [])]
     said, voices = spoken(plan, picks.get("voices"))
     heard = [[[*(s.get(k) for k in HEARD), said.get(s["id"])] for s in shots], plan.get("music_mix"), plan.get("beds"), picks.get("music"), voices]
     return heard if stage == "sound" else [content(show, ep, "edit"), heard]
@@ -286,9 +290,12 @@ def checks(show, ep, stage, file=None):
         return {"animatic": animatic.problems(show, ep, file)}
     if stage == "motion":
         return takes.picked(show, ep)
-    found = cuts.checks(file, plan)
+    earlier = {"instead": assemble.misfits(plan, images.load_takes(ep))}
+    if any(earlier.values()):
+        return earlier  # nobody can say where its cuts belong
+    found = cuts.checks(file, assemble.as_cut(plan, images.load_takes(ep))[0])
     if stage == "edit":
-        return {**{k: found[k] for k in ("cuts", "settle")}, "light": light.problems(show, ep) if "beats" in plan else []}
+        return {**earlier, **{k: found[k] for k in ("cuts", "settle")}, "light": light.problems(show, ep) if "beats" in plan else []}
     like = next((show / f for f in images.load_takes(ep).get("picks", {}).get("shots", {}).values()), None)
     cut = assemble.cutting_list(show, plan, images.load_takes(ep), images.cast_of(show, ep), episode.languages(plan)[0], True, ep)
     whole = {"file": assemble.faults(file, cut, like)}
@@ -400,6 +407,13 @@ def told(show, ep):
                                   + (", but it has changed since" if s in moved else "") if done
                                   else "<- here" if s == entry["at"] else "none: this episode was past it before there was one"
                                   if s == ROUGH and older(entry) else ""))
+        if s == "edit":
+            import assemble  # here, because it needs this file
+            log = images.load_takes(ep)
+            wrong = assemble.misfits(episode.load(Path(ep) / "episode.json"), log)
+            out += [f"  {'':10}{line}" for line in wrong or [
+                f"in the place of {', '.join(run['shots'])}: " + ", ".join(f"{one['id']} ({Path(one['take']).name})" for one in run["show"])
+                + f": {run['why']}" for run in log.get("picks", {}).get("instead", [])]]
     return [line.rstrip() for line in out + tries(ep)]
 
 

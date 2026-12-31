@@ -1,5 +1,7 @@
 """Films with every fault a cut can have, made of the test episode's own pictures: each must be found, and a flash let be."""
 
+import contextlib
+import io
 import math
 import sys
 import tempfile
@@ -118,6 +120,21 @@ class Films(unittest.TestCase):
         found = self.check("cut inside")["cuts"]
         self.assertEqual(len(found), 1, found)
         self.assertRegex(found[0], r"s01: there is a cut inside it, at 0\.\d+ s, that the plan doesn't have")
+
+    def test_the_cuts_of_earlier_takes_lie_where_the_edit_has_them(self):
+        ep = self.folder / "earlier"
+        ep.mkdir()
+        show = [{"id": "x1", "take": "a.mp4", "from": 0, "to": 0.7}, {"id": "x2", "take": "b.mp4", "from": 1, "to": 1.8}]
+        staged.write(ep, episode=staged.fresh()[0], takes={"calls": [], "picks": {"instead": [{"shots": ["s01"], "show": show, "why": "Better."}]}})
+
+        def said():
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                cuts.main(["cuts.py", str(self.folder / "cut inside.mkv"), str(ep)])
+            return out.getvalue()
+        self.assertIn("4 shots", said())
+        self.assertIn("cuts: ok", said())
+        staged.write(ep, takes={"calls": []})
+        self.assertIn("s01: there is a cut inside it, at 0.71 s, that the plan doesn't have", said())
 
     def test_something_that_sweeps_past_the_camera_is_no_cut(self):
         """Its outlines are elsewhere on every frame. A cut is one change, between two pictures that go on as they were."""

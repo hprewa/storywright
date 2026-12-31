@@ -1,5 +1,6 @@
 """The edit step: it refuses a cut with something missing, and its checks catch a bad master."""
 
+import copy
 import json
 import shutil
 import subprocess
@@ -84,6 +85,58 @@ class Assemble(unittest.TestCase):
         (self.show / "still.jpg").write_bytes(b"x")
         self.takes["calls"] = [{"step": "stills", "id": "s02", "status": "ok", "file": "still.jpg"}]
         self.assertEqual(self.cuts(review=True)[1]["still"], "still.jpg")
+
+    def earlier(self, *show, shots=("s02", "s02b"), **more):
+        """Two shots, of two seconds and of one, for which the edit shows stretches of earlier takes: (id, take, from, to)."""
+        self.plan["shots"].insert(2, {"id": "s02b", "seconds": 1, "picture": "b", "still_prompt": "b", "video_prompt": "b"})
+        self.takes["picks"]["shots"]["s02b"] = "b.mp4"
+        self.takes["picks"]["instead"] = [{"shots": list(shots), "show": [dict(zip(("id", "take", "from", "to"), one)) for one in show],
+                                           "why": "They like the first one better.", **more}]
+
+    def test_the_edit_can_show_earlier_takes_in_the_place_of_shots(self):
+        self.earlier(("x1", "a.mp4", 0.5, 1.5), ("x2", "b.mp4", 0, 2))
+        self.plan["shots"][1].update(transition="dissolve", music_volume=0.5,
+                                     sounds=[{"file": "a.mp4", "at": 0.25}, {"file": "a.mp4", "at": 1, "volume": 2}])
+        self.plan["shots"][2]["sounds"] = [{"file": "b.mp4", "at": 0.5}]
+        before, cuts = copy.deepcopy((self.plan, self.takes)), self.cuts()
+        self.assertEqual([(c["id"], c["start"], c["seconds"], c["take"]) for c in cuts],
+                         [("s01", 0, 2, "a.mp4"), ("x1", 2, 1, "a.mp4"), ("x2", 3, 2, "b.mp4"), ("s03", 5, 1, None)])
+        self.assertEqual([c["trim"] for c in cuts[1:3]], [{"from": 0.5, "to": 1.5}, {"from": 0, "to": 2}])
+        self.assertEqual([c["transition"][0] for c in cuts[1:3]], ["dissolve", None])  # it comes in as what it replaces did
+        self.assertEqual([c["music_volume"] for c in cuts[1:3]], [0.5, 0.5])  # both begin where the first of the two shots was
+        # every sound stays at its moment of the film, whatever the picture does
+        self.assertEqual([(c["id"], s["file"], c["start"] + s["at"], s.get("volume")) for c in cuts for s in c["sounds"]],
+                         [("x1", "a.mp4", 2.25, None), ("x2", "a.mp4", 3, 2), ("x2", "b.mp4", 4.5, None)])
+        self.assertEqual((self.plan, self.takes), before)  # the plan is as it was approved
+
+    def test_an_earlier_take_may_say_what_a_shot_says_to_the_edit(self):
+        self.earlier(("x1", "a.mp4", 0, 3))
+        self.takes["picks"]["instead"][0]["show"][0].update(transition="flash", holds="it ends on a face")
+        shot = assemble.as_cut(self.plan, self.takes)[0]["shots"][1]
+        self.assertEqual((shot["transition"], shot["holds"], shot["seconds"]), ("flash", "it ends on a face", 3))
+        self.assertNotIn("take", shot)
+
+    def test_an_earlier_take_that_does_not_fit_is_refused(self):
+        right = ("x1", "a.mp4", 0, 3)
+        for text, show, shots, change in (
+                ("lasts 2 s, and what it replaces 3 s", ("x1", "a.mp4", 0, 2), ("s02", "s02b"), None),
+                ("must name shots that follow each other", right, ("s02", "s03"), None),
+                ("must name shots that follow each other", right, ("s09",), None),
+                ("must name shots that follow each other", right, (), None),
+                ("why", right, ("s02", "s02b"), lambda plan, run: run.update(why=" ")),
+                ("'from' and 'to'", ("x1", "a.mp4", 3, 3), ("s02", "s02b"), None),
+                ("two shots of the film are called s01", ("s01", "a.mp4", 0, 3), ("s02", "s02b"), None),
+                ("s02b: it has a line", right, ("s02", "s02b"), lambda plan, run: plan[2].update(narration={"en": "three"})),
+                ("s02: it has a look", right, ("s02", "s02b"), lambda plan, run: plan[1].update(grade={"look": "a.mp4"})),
+                ("s03: it goes straight on from s02b", right, ("s02", "s02b"), lambda plan, run: plan[3].update(continues=True)),
+                ("s03: it takes its sound from s02", right, ("s02", "s02b"), lambda plan, run: plan[3].update(sound_from="s02")),
+                ("x1: no picked take", ("x1", "gone.mp4", 0, 3), ("s02", "s02b"), None)):
+            with self.subTest(text):
+                self.setUp()
+                self.earlier(show, shots=shots)
+                if change:
+                    change(self.plan["shots"], self.takes["picks"]["instead"][0])
+                self.refuses(text)
 
     def test_a_card_can_carry_on_the_sound_of_a_shot(self):
         self.plan["shots"][2]["sound_from"] = "s01"

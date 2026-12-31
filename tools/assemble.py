@@ -7,6 +7,7 @@ It reads episode.json for the order and lengths, and takes.json for what was pic
   picks.voices   {"en": {"s01": "path"}}    the recording of each line
   picks.trims    {"s01": {"from": 0, "to": 4.7}}   the good part of a take, retimed to the shot
   picks.cuts     {"s08": [{"from": 1.1, "to": 2.2}, {"from": 2.6, "to": 3.3, "centre": [0.6, 0.4]}]}   see below
+  picks.instead  [{"shots": ["s08", "s09"], "show": [{"id": "x1", "take": "path", "from": 0.5, "to": 4}], "why": "..."}]   see below
   picks.music    "path"                     optional: looped under everything, as "music_mix" in episode.json says
 Paths are relative to SHOW_DIR. --review fills a voice nobody has picked yet with the newest
 recording that fits, so a cut can be watched before its voices are approved.
@@ -23,6 +24,12 @@ A shot with "cuts" (tools/beats.py) is one take that is cut into short pieces: a
 shown as close as the plan says. In a real take a blow never lands at the very moment that was planned, so picks.cuts says where each of its
 pieces lies in the picked take, in seconds; without it they lie where the plan has them. Look at the take frame by frame, and let a piece
 end on the frame after the blow. A closer piece may have its "centre" there too, where the take has the face somewhere else.
+
+The edit may show earlier takes in the place of shots, if the person likes those better: picks.instead. Shots that follow each other give way to
+stretches of other takes, at the speed they have, and exactly as long together, so nothing after them moves; and their sounds stay at their
+moments of the film. The plan stays as it was approved, and so does every stage before the edit: this is a decision of the edit, and "why" says
+whose it is. Such a take was never held against the layout, and has its light in it: look for yourself at sizes and sides on both sides of its
+cuts. A stretch may say what a shot says to the edit ("transition", "holds"). A shot with a line or a look can't give way like that.
 
 A shot may set "ambience" (the volume of the take's own sound: 1 is as filmed, 0 mutes it),
 "voice_volume" and "music_volume" (1 is the usual level for each), "voice_at" (when its line starts, in
@@ -51,6 +58,7 @@ sound at a cut; every line inside its shot.
 
 import functools
 import json
+import math
 import re
 import subprocess
 import sys
@@ -73,6 +81,8 @@ PLAYS = ["h264", "yuv420p", "aac"]  # what every phone and browser opens
 COLOURS = ("color_range", "color_space", "color_transfer", "color_primaries")  # how a file marks its colours
 MUSIC = {"volume": 0.35, "fade_in": 1.5, "fade_out": 2}  # how it sits, unless the plan's "music_mix" says otherwise
 EDGES = (0.1, 0.03)  # left out at the start of a take's sound (a model's starts a blink late), and at its end
+KEEPS = {"narration": "a line", "wordless": "a voice", "grade": "a look", "made_in": "no take"}  # a shot with any of these can't give way
+LEVELS, COMES = ("ambience", "music_volume"), ("transition", "transition_seconds")  # what an earlier take has from the shot it stands in for
 
 
 def seconds_of(path):
@@ -97,6 +107,66 @@ def newest_that_fits(takes, sid, lang, secs, show, words):
     return None
 
 
+def misfits(plan, takes):
+    """What is wrong with the earlier takes that the edit shows in the place of shots (picks.instead), as lines of text."""
+    out, shots, runs = [], plan["shots"], takes.get("picks", {}).get("instead", [])
+    order, gone = [s["id"] for s in shots], {sid for run in runs for sid in run.get("shots", [])}
+    names = [sid for sid in order if sid not in gone] + [one.get("id") for run in runs for one in run.get("show", [])]
+    for run in runs:
+        ids, show = run.get("shots", []), run.get("show", [])
+        called, at = f"in the place of {', '.join(ids) or 'nothing'}", order.index(ids[0]) if ids and ids[0] in order else 0
+        if not ids or order[at:at + len(ids)] != ids:
+            out.append(f"{called}: 'shots' must name shots that follow each other, in their order")
+            continue
+        if not show or not all(one.get("id") and one.get("take") and all(isinstance(one.get(k), (int, float)) for k in ("from", "to"))
+                               and 0 <= one["from"] < one["to"] for one in show):
+            out.append(f"{called}: every stretch in 'show' needs an 'id' and a 'take', and its 'from' and 'to' in seconds")
+            continue
+        if not str(run.get("why", "")).strip():
+            out.append(f"{called}: 'why' must say who likes the earlier take better, and what is better in it")
+        old, after = shots[at:at + len(ids)], shots[at + len(ids):][:1]
+        now, long = sum(one["to"] - one["from"] for one in show), sum(s["seconds"] for s in old)
+        if abs(now - long) > 0.5 / FPS:
+            out.append(f"{called}: what is shown lasts {now:g} s, and what it replaces {long:g} s: make the two the same, or all that follows moves")
+        out += [f"{s['id']}: it has {what}, so it can't give way to an earlier take" for s in old for key, what in KEEPS.items()
+                if s.get(key) and s[key] != "video"]
+        out += [f"{s['id']}: it goes straight on from {ids[-1]}, so that can't give way to an earlier take without it" for s in after
+                if s.get("continues") or s.get("continuous")]
+    out += [f"{s['id']}: it takes its sound from {s['sound_from']}, which gives way to an earlier take" for s in shots if s.get("sound_from") in gone]
+    return out + [f"two shots of the film are called {sid}" for sid in dict.fromkeys(names) if sid and names.count(sid) > 1]
+
+
+def as_cut(plan, takes):
+    """(the plan, the picks) of the film as the edit shows it, with the earlier takes that stand in for shots (picks.instead) as shots of their own.
+    It is for whatever looks at the film: the plan itself, and what was approved before the edit, stay as they are."""
+    picks = takes.get("picks", {})
+    if not picks.get("instead"):
+        return plan, takes
+    if wrong := misfits(plan, takes):
+        raise Refused("; ".join(wrong))
+    runs, gone = {run["shots"][0]: run for run in picks["instead"]}, {sid for run in picks["instead"] for sid in run["shots"]}
+    shots, chosen, trims = [], *({sid: v for sid, v in picks.get(kind, {}).items() if sid not in gone} for kind in ("shots", "trims"))
+    for shot in plan["shots"]:
+        if shot["id"] not in gone:
+            shots.append(shot)
+        if shot["id"] not in runs:
+            continue
+        show, old, at = runs[shot["id"]]["show"], [], 0.0
+        for s in (s for s in plan["shots"] if s["id"] in runs[shot["id"]]["shots"]):
+            old.append((at, s))
+            at += s["seconds"]
+        heard, at = [(begins + x["at"], x) for begins, s in old for x in s.get("sounds", [])], 0.0
+        for n, one in enumerate(show):
+            until = at + one["to"] - one["from"] if n + 1 < len(show) else math.inf
+            under = next(s for begins, s in reversed(old) if begins <= at + 1e-6)
+            mine = [{**x, "at": round(when - at, 4)} for when, x in heard if (at if n else -math.inf) - 1e-6 <= when < until - 1e-6]
+            shots.append({**{k: under[k] for k in LEVELS if k in under}, **{k: shot[k] for k in COMES if k in shot and n == 0},
+                          **{k: v for k, v in one.items() if k not in ("take", "from", "to")}, "seconds": one["to"] - one["from"],
+                          **({"sounds": mine} if mine else {})})
+            chosen[one["id"]], trims[one["id"]], at = one["take"], {"from": one["from"], "to": one["to"]}, until
+    return {**plan, "shots": shots}, {**takes, "picks": {**{k: v for k, v in picks.items() if k != "instead"}, "shots": chosen, "trims": trims}}
+
+
 def in_pieces(show, ep, plan, takes, shot, item):
     """An entry of the cutting list as one for each piece of its shot: stretches of the same take, and the first has all that is heard."""
     import layout  # here, because these need this file first
@@ -116,6 +186,7 @@ def in_pieces(show, ep, plan, takes, shot, item):
 def cutting_list(show, plan, takes, cast, lang, review=False, ep=None):
     """One entry per shot, or per piece of a shot that is cut: what to show, what is heard, and when. Refused if anything is missing. The
     episode's folder, `ep`, has the layout, which knows how close a piece is, and the light that is drawn over the takes (tools/light.py)."""
+    plan, takes = as_cut(plan, takes)
     picks, primary = takes.get("picks", {}), episode.languages(plan)[0]
     out, missing, t = [], [], 0.0
     for shot in plan["shots"]:
