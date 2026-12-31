@@ -81,7 +81,8 @@ picked ones; then by eye (skill `intake`).
 
 - **One thing is wrong in a good take or still:** `fix` in `tools/shots.py` and `tools/images.py`, one change at a time.
 - **Rehearse small, then make it sharp:** try a shot at the "try" resolution until a take is right, pick it, and have the same clip made again in high
-  definition with `fix ... --final`. Say what should be seen, never what shouldn't.
+  definition with `fix ... --final`. Say what should be seen, never what shouldn't. What has to be mended in code, like dust or somebody's size, is
+  mended in the small take first, and that one is picked: the sharp version is then made from it, and has it from the start.
 - **The sharp version is a new take, not a copy.** It can add marks, jewellery, teeth or another colour, and change a size again. Pick it, run
   step 6 once more, and lay it beside the small one. Where the two disagree, enlarge the small take with an upscaler that runs here, which
   is free, and put that part back; if they disagree in much, use the enlarged one for the whole shot.

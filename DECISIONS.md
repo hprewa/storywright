@@ -508,3 +508,6 @@ Append-only, newest at the bottom.
   a fault. A listed cut that isn't seen is a fault too, so the list can't hide a wrong film.
 - 2026-12-31: The checks of the sound and the final stage set the film's shape from the plan first, as making the film does. Why: the first upright
   film to get there passed when it was made, and its own stage then called the upright films inside it another shape.
+- 2026-12-29: `shots.py fix` also takes a pick that was mended in code, and gets its length and resolution from the file. Why: the log only knows what
+  was filmed, so a take with dust laid over it could be picked and edited, but no sharp version could be made from it. Every second that was begun
+  counts as a whole one, so the limit is never passed.
