@@ -34,11 +34,14 @@ the clip is told what the beats have "filmed", and one whose words ask for a bea
 Takes are saved as EPISODE_DIR/takes/s01_take1.mp4 and recorded with their resolution and length.
 
 "fix" changes one thing in a take that is good otherwise: the shot's picked take (takes.json, under
-picks, shots), or its newest. It costs as much as the take did, and is saved as the next one.
+picks, shots), or its newest. It costs as much as the take did, and is saved as the next one. The pick may also be a
+take that was mended in code after it was filmed: two takes joined at a cut, a hand painted out, dust put on somebody. It
+is in no log, so its length and its resolution come from the file.
 """
 
 import base64
 import json
+import math
 import os
 import re
 import sys
@@ -138,6 +141,15 @@ def stays(show, lay, plan, shot, unnamed=()):
         "What has happened to them shows on them all the way through, and doesn't wear off: ", "By the end this shows too, and stays: "), said) if some)
 
 
+def mended(show, file, prices, resolution):
+    """What the log would say of a take that was mended in code after it was filmed: its file, whole seconds and resolution, or the one that takes are
+    tried at if nothing is made at its own."""
+    import assemble  # here, because only this needs all that it reads
+    own = f"{view.picture_size(show / file)[1]}p"
+    return {"file": file, "seconds": math.ceil(round(assemble.seconds_of(show / file), 2)),
+            "resolution": own if own in prices["video"]["per_second"] else resolution}
+
+
 def fix(show, ep, sid, change, go=False, prices=None, transport=send, final=False):
     """Change one thing in a shot's take and keep the rest, at the take's resolution or at the final one. Returns the lines to print."""
     show, ep = Path(show), Path(ep)
@@ -146,6 +158,8 @@ def fix(show, ep, sid, change, go=False, prices=None, transport=send, final=Fals
     made = [c for c in takes["calls"] if c["step"] == "shots" and c["id"] == sid and c.get("status") == "ok"]
     pick = takes.get("picks", {}).get("shots", {}).get(sid)
     source = next((c for c in reversed(made) if c["file"] == (pick or c["file"])), None)
+    if made and pick and not source and (show / pick).is_file():
+        source = mended(show, pick, prices, prod["resolution"]["try"])
     if not source or not (show / source["file"]).is_file():
         raise Refused(f"there is no take of {sid} in the log to change" + (f" (its pick is {pick})" if pick else ""))
     resolution, seconds = prod["resolution"]["final"] if final else source["resolution"], source["seconds"]

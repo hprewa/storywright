@@ -436,3 +436,6 @@ Append-only, newest at the bottom.
   from the film alone, at full speed, and there a boy who grows for a second and a coat that is clean again go by unseen.
 - 2026-12-29: That page shows what the checks found as a number at each shot, to be opened. Why: a phone would have shown a hundred lines before the
   first picture.
+- 2026-12-29: `shots.py fix` also takes a pick that was mended in code, and gets its length and resolution from the file. Why: the log only knows what
+  was filmed, so a take with dust laid over it could be picked and edited, but no sharp version could be made from it. Every second that was begun
+  counts as a whole one, so the limit is never passed.

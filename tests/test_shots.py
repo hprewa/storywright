@@ -3,6 +3,7 @@
 import base64
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -169,6 +170,23 @@ class Shots(unittest.TestCase):
             takes["picks"]["shots"] = {"s01": "episodes/01/takes/s01_take1.mp4"}
         self.fix()
         self.assertTrue(images.load_takes(self.ep)["calls"][-1]["from"].endswith("s01_take1.mp4"))
+
+    def test_a_fix_can_start_from_a_take_that_was_mended_in_code(self):
+        """It is in no log, so how long it is and how big comes from the file: here 6.4 seconds, of which every one that was begun costs."""
+        name = "episodes/01/takes/s01_take1_dusty.mp4"
+        with images.locked(self.ep) as takes:
+            takes["picks"]["shots"] = {"s01": name}
+        self.assertRaisesRegex(images.Refused, "no take of s01", self.fix)  # neither filmed yet, nor there
+        self.make()
+        self.assertRaisesRegex(images.Refused, "no take of s01.*s01_take1_dusty", self.fix)
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=tan:s=640x360:r=25:d=6.4", str(self.show / name)], check=True)
+        for final, resolution in ((False, "360p"), (True, "1080p")):
+            self.sent.clear()
+            self.fix(final=final)
+            call = images.load_takes(self.ep)["calls"][-1]
+            self.assertEqual((call["from"], call["seconds"], call["resolution"]), (name, 7, resolution))
+            self.assertEqual(self.sent_files(), [("video", (self.show / name).read_bytes())])
+        self.assertAlmostEqual(call["cost"], 7 * 0.104)
 
     def test_a_still_nobody_approved_refuses(self):
         self.refuses("no approved still", sid="s03")
