@@ -22,7 +22,8 @@ has the colour in the empty place is left out of both, so a blue door doesn't co
 the empty place can't tell a green skirt from a green tree, so there only those who should be in the picture are looked for. Flagged:
 
 - someone more than 15% bigger or smaller than they should be, or than a moment before;
-- someone gone who should be there, or there while the beats say they are hidden;
+- someone gone who should be there, or there while the beats say they are hidden. A colour that somebody else in the picture has on
+  their own sheet proves nothing there: their other colours still do, and without those it is listed, to be judged by eye;
 - someone in another part of the picture than the layout puts them;
 - whoever a picture is about, outside the upright cut from its middle, or on the way out of it for more than a blink of a take, if the
   layout says that such a cut will be made ("upright");
@@ -440,6 +441,22 @@ def is_someone(now):
     return now["root"] > 0.03 and (now["solid"] >= SOLID or now["root"] * math.sqrt(now["solid"]) > 0.03)
 
 
+def theirs_too(show, cast, who, others):
+    """(the ids of `others` who have one of somebody's colours on their own sheet or faces, the ranges nobody of them has).
+    Yellow eyes as big as a boy are not the boy's yellow skirt: in a picture of those eyes only the blue of his skin shows that he is there."""
+    ranges, by = keys(cast, {who})[who], {}
+    for other in others:
+        c = cast.get(other, {})
+        files = [f for f in (c.get("sheet"), *c.get("expressions", {}).values()) if isinstance(f, str) and (Path(show) / f).is_file()]
+        for file in dict.fromkeys(files):
+            look = next(planes(Path(show) / file, {str(n): [r] for n, r in enumerate(ranges)}))
+            for n, plane in look.items():
+                found = sized(plane)
+                if found and found["solid"] >= SOLID:  # where red eyes meet a purple face there is a thin line of pink, and that is nobody's colour
+                    by.setdefault(int(n), set()).add(other)
+    return sorted(set().union(*by.values())), [r for n, r in enumerate(ranges) if n not in by]
+
+
 def in_one(show, lay, plan, cast, frame, file, outlines=False):
     """(what is wrong with one still against the layout it was made from, who can't be measured in it), as lines of text.
     With `outlines`, whoever's colour is wrong or proves nothing gets a second look, at where their outline runs (`in_place`)."""
@@ -460,6 +477,13 @@ def in_one(show, lay, plan, cast, frame, file, outlines=False):
         if then and not now:
             out.append((who, f"{name}: {called} is not in the picture, and nothing says they are hidden"))
         elif now and "hidden" in beat["who"][who] and is_someone(now) and plate:
+            others, own = theirs_too(show, cast, who, [p for p in shown if p != who])
+            if others:
+                left = own and measured(Path(show) / file, {who: own}, masks)[0][who]
+                if not left or not is_someone(left):
+                    names = ", ".join(lay["people"][p]["name"] for p in others)
+                    unsure.append((who, f"{name}: a colour of {called} shows, but {names} has it too, so judge by eye that they are hidden"))
+                    continue
             out.append((who, f"{name}: {called} shows, but {beat['id']} says they are hidden: {beat['who'][who]['hidden']}"))
         elif now and then:
             if off(times(now, then)):

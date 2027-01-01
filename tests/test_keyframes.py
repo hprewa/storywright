@@ -469,6 +469,14 @@ class Grades(Case):
         self.assertIn("The camera doesn't move.", words)
         self.assertNotIn("the light", words)
 
+    def test_a_take_is_told_who_grows_and_that_everybody_else_does_not(self):
+        shot = self.plan["shots"][0]
+        words = lambda: shots.between(self.show, self.ep, self.plan, shot, images.load_takes(self.ep))[2]  # noqa: E731
+        self.assertIn("Everyone keeps their size.", words())
+        shot["size"] = "the hero grows as tall as the house."
+        self.assertIn("Only this changes size: the small blue boy grows as tall as the house. Everyone else keeps theirs.", words())
+        self.assertNotIn("Everyone keeps their size", words())
+
 
 class OnTheApiRoute(Case):
     def test_a_keyframe_is_made_and_logged_under_its_own_name(self):

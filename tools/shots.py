@@ -237,6 +237,7 @@ def between(show, ep, plan, shot, takes):
     why = told(shot.get("reacts_to", ""))
     happens = f"It starts: {beats.says(shot, 'start', first, filmed=True)} " + (f"Then: {way} " if way else "") + (
         f"It ends: {beats.says(shot, 'end', last, filmed=True)}")
+    grows = keyframes.renamed(shot.get("size", "").strip().rstrip("."), lay)
     feet = "slide only where somebody is pushed, slips or falls" if SLIDES.search(" ".join([happens, *acts])) else "never slide"
     words = " ".join(filter(None, [
         "For about the first second they only go on with what they are doing in the first picture." if before else "",
@@ -251,7 +252,8 @@ def between(show, ep, plan, shot, takes):
             "It moves on at the same speed right up to the last picture, and is still moving there: nobody stops, poses or waits, and the "
             "camera doesn't slow down."),
         f"Fast movements have natural motion blur. Weight is real: feet step and grip the ground and {feet}, and hands, claws "
-        "and wings keep their shape. Everyone keeps their size.",
+        "and wings keep their shape. " + (f"Only this changes size: {grows[:1].lower() + grows[1:]}. Everyone else keeps theirs."
+                                           if grows else "Everyone keeps their size."),
         f"By the end {', and '.join(moved)}. Nobody else appears or disappears." if moved else "Nobody appears or disappears.",
         keyframes.renamed(f"The camera {moves[:1].lower() + moves[1:]}." + (f" It reacts to {why}." if why else ""), lay) if moves
         else "The camera doesn't move.",
