@@ -508,3 +508,6 @@ Append-only, newest at the bottom.
   a fault. A listed cut that isn't seen is a fault too, so the list can't hide a wrong film.
 - 2026-12-31: The checks of the sound and the final stage set the film's shape from the plan first, as making the film does. Why: the first upright
   film to get there passed when it was made, and its own stage then called the upright films inside it another shape.
+- 2027-01-01: A hidden person's colour that somebody else in the picture has on their own sheet or faces is no proof that the hidden one shows. Only
+  the colours nobody else there has are; without those it goes to the eye. Why: a close-up of a monster's yellow eyes was called the yellow cloth of
+  the hero inside it, and a stage that was right could not be approved.

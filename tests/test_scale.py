@@ -258,6 +258,26 @@ class Outlines(Case):
         shutil.move(self.ep / "coat.jpg", file)
         self.expect(scale.stills(self.show, self.ep), "s02 end: the child shows, but b3 says they are hidden: inside the house")
 
+    def test_a_colour_that_somebody_else_in_the_picture_has_is_no_proof_of_someone_hidden(self):
+        """The hero's eyes are as pink as the hidden child's coat, and fill a picture of his face. The child's green hat is still only theirs."""
+        staged.picked(self.show, self.ep)
+        pink, green = next(c["key"] for c in staged.CAST if c["id"] == "child"), {"hue": [110, 140], "saturation": [0.6, 1], "value": [0.4, 1]}
+        staged.write(self.show, cast={"cast": [{**c, "key": [pink, green]} if c["id"] == "child" else c for c in staged.CAST]})
+        box = "drawbox=x=iw/5:y=ih/4:w=iw/24:h=ih/7:color={}:t=fill"
+
+        def paint(file, colour):
+            staged.run("-i", file, "-vf", box.format(colour), "-q:v", "2", self.ep / ("box" + file.suffix))
+            shutil.move(self.ep / ("box" + file.suffix), file)
+        still, shows = self.ep / "stills" / "s02_end_try1.jpg", "s02 end: the child shows, but b3 says they are hidden: inside the house"
+        paint(still, "0xd04f9a")
+        self.expect(scale.stills(self.show, self.ep), shows)  # nobody else has pink yet
+        paint(self.show / "cast" / "hero.png", "0xd04f9a")
+        wrong, eye = scale.seen(self.show, self.ep)
+        self.assertEqual([line for line in wrong if "s02 end" in line], [])
+        self.expect(eye, "s02 end: a colour of the child shows, but the hero has it too")
+        paint(still, "0x20a030")
+        self.expect(scale.stills(self.show, self.ep), shows)
+
 
 class Along(unittest.TestCase):
     """One person through a take, by the sizes that were measured: 1 is as big as they should be, None is not there."""
