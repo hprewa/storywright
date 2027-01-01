@@ -511,3 +511,5 @@ Append-only, newest at the bottom.
 - 2027-01-01: A hidden person's colour that somebody else in the picture has on their own sheet or faces is no proof that the hidden one shows. Only
   the colours nobody else there has are; without those it goes to the eye. Why: a close-up of a monster's yellow eyes was called the yellow cloth of
   the hero inside it, and a stage that was right could not be approved.
+- 2027-01-01: The request for a take whose shot has a "size" says who changes size, instead of "Everyone keeps their size". Why: a shot in which
+  somebody grows asked for that and for its opposite.
